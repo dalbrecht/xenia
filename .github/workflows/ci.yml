@@ -68,6 +68,8 @@ jobs:
         run: python tests/windows_runner.py
       - name: Check web JavaScript
         run: node --check web/app.js
+      - name: Check agent controls
+        run: node --check web/agents.js
       - name: Test runner event presentation
         run: node --test tests/event-format.test.cjs
       - name: Check QR scanner

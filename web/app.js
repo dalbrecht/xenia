@@ -28,7 +28,7 @@ let followTarget = null, followDraft = '';
 let questionDrafts = {};
 let deferredRender = false;
 function renderWhenNotEditing() {
-  if (document.activeElement?.closest('[data-follow-form], [data-question-form]')) { deferredRender = true; return; }
+  if (AgentUI.editing() || document.activeElement?.closest('[data-follow-form], [data-question-form], [data-agent-surface] form')) { deferredRender = true; return; }
   deferredRender = false; render();
 }
 document.addEventListener('focusout', () => setTimeout(() => { if (deferredRender) renderWhenNotEditing(); }, 0));
@@ -76,6 +76,7 @@ const jobStateAppearance = {
   queued:['clock','amber'],running:['spinner','blue'],succeeded:['check','green'],failed:['error','red'],
   canceled:['cancel','slate'],cancel_requested:['stop','amber'],interrupted:['warning','amber'],
   unknown:['question','amber'],awaiting_approval:['pause','purple'],needs_review:['warning','amber'],
+  idle:['clock','slate'],sleeping:['pause','slate'],waiting:['pause','purple'],budget_exhausted:['warning','amber'],blocked:['stop','amber'],completed:['check','green'],
   online:['check','green'],offline:['cancel','slate'],never_connected:['clock','amber'],revoked:['stop','red'],ready:['check','green'],preparing:['spinner','blue'],needs_setup:['warning','amber'],removed:['cancel','slate']
 };
 function status(value) {
@@ -168,10 +169,11 @@ function projectCard(p) {
   return `<article class="project-card"><div class="project-heading"><div><h3><span>${escapeHtml(p.name)}</span> / <span>${escapeHtml(p.repository)}</span></h3><small>${escapeHtml(p.environment?.mode || 'Manual checkout')} ${p.environment ? `· ${escapeHtml(p.environment.ref)}` : ''}</small></div><div class="assignment-actions"><button class="secondary" data-environment="${escapeHtml(p.id)}">Environment</button><button class="primary" data-assign="${escapeHtml(p.id)}" ${p.environment ? '' : 'disabled title="Configure the project environment first"'}>Assign node</button></div></div>${assignments.map(assignmentCard).join('')}</article>`;
 }
 function render() {
-  $('#title').textContent = { conversations:'Conversations', queue:'Work queue', nodes:'Nodes', projects:'Projects' }[view];
+  $('#title').textContent = { conversations:'Conversations', queue:'Work queue', nodes:'Nodes', projects:'Projects', agents:'Agents', attention:'Needs attention' }[view];
   document.querySelectorAll('nav button').forEach(button => (button.classList.toggle('selected', button.dataset.view === view),button.setAttribute('aria-current',button.dataset.view === view ? 'page' : 'false')));
-  const newLabel = view === 'projects' ? 'Add project' : view === 'nodes' ? 'Connect worker' : 'New work';
+  const newLabel = AgentUI.handles(view) ? 'Create agent' : view === 'projects' ? 'Add project' : view === 'nodes' ? 'Connect worker' : 'New work';
   $('#new .toolbar-label').textContent = newLabel; $('#new').setAttribute('aria-label',newLabel); $('#new').title = newLabel;
+  if (AgentUI.handles(view)) { AgentUI.render(); return; }
   let html = '';
   if (view === 'conversations' || view === 'queue') {
     const rows = view === 'queue' ? state.jobs.map(job => ({ id: job.id, jobs: [job] })) : groups();
@@ -324,11 +326,12 @@ async function refresh() {
   const generation = workspaceGeneration, request = ++workspaceRequest;
   try {
     const before = fingerprint(state);
-    const next = await api('workspace', {mode:view, before:workspaceCursor, project_id:projectFilter, node_id:nodeFilter, selected});
+    const next = await api('workspace', {mode:AgentUI.handles(view)?'projects':view, before:workspaceCursor, project_id:projectFilter, node_id:nodeFilter, selected});
     if(generation !== workspaceGeneration || request !== workspaceRequest) return;
     if(next.pinned) next.jobs.push({...next.pinned, pinned:true});
     state = next; $('#notice').textContent = '';
     $('#connection').textContent = 'Connected'; $('#connection').classList.remove('disconnected');
+    if (AgentUI.handles(view)) { await AgentUI.refresh(view); return; }
     if (!$('#content').innerHTML || before !== fingerprint(state)) renderWhenNotEditing();
     if (selected) { await loadTurns(); await loadOutputs(); await loadApprovals(); }
   } catch (error) {
@@ -368,6 +371,7 @@ function updateNodeChoices() {
 $('#jobform select[name=project_id]').addEventListener('change', updateNodeChoices);
 $('#jobform select[name=runner]').addEventListener('change', updateNodeChoices);
 $('#new').onclick = () => {
+  if (AgentUI.handles(view)) { AgentUI.create(); return; }
   if (view === 'nodes') { $('#workerform').hidden = false; $('#worker-result').hidden = true; $('#worker-dialog').showModal(); return; }
   if (view === 'projects' || !state.projects.length) { $('#project-dialog').showModal(); return; }
   $('#jobform select[name=project_id]').innerHTML = state.projects.map(p => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)} / ${escapeHtml(p.repository)}</option>`).join('');
@@ -414,6 +418,7 @@ $('#sign-out').onclick = () => {
   resetWorkspacePage(); authGeneration++; token = ''; sessionStorage.removeItem('xenia-token');
   state = { projects: [], nodes: [], jobs: [], now: 0 }; selected = null;
   outputCache = {}; approvalCache = {}; questionDrafts = {}; approvalGeneration++;
+  AgentUI.reset();
   followTarget = null; followDraft = ''; projectFilter = ''; nodeFilter = '';
   for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
   for (const form of document.querySelectorAll('form')) form.reset();

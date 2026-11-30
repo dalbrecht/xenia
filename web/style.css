@@ -98,3 +98,11 @@ header.app-toolbar { position: sticky; top: 0; z-index: 3; flex-wrap: nowrap; ga
 }
 @media (prefers-reduced-motion: reduce) { .toolbar-button:active { transform: none; } }
 .primary:disabled,.secondary:disabled { opacity: .5; cursor: not-allowed; }
+.agent-list { display:flex;flex-wrap:wrap;gap:8px;margin:16px 0; }
+.agent-list button { max-width:100%;overflow-wrap:anywhere;white-space:normal; }
+.agent-task details { margin-top:18px; }
+[data-agent-surface] form { display:grid;gap:12px;margin:14px 0; }
+[data-agent-surface] pre { max-height:320px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere; }
+[data-agent-surface] .actions { flex-wrap:wrap; }
+[data-agent-surface] small { overflow-wrap:anywhere; }
+@media (max-width:700px) { nav { grid-template-columns:repeat(6,minmax(0,1fr)); } nav button { font-size:9px; } }
