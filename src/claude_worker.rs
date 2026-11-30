@@ -36,7 +36,8 @@ pub fn run(ctx: Context<'_>) -> Result<(String, String, String), String> {
     command
         .env_remove("CLAUDECODE")
         .env("CLAUDE_CODE_SDK_READS_SESSION_STATE", "1");
-    let (mut process, writer, events) = codex_worker::start_command(command, ctx.path)?;
+    let (mut process, writer, events) =
+        codex_worker::start_command(command, ctx.path, ctx.agent_job, ctx.url, ctx.broker)?;
     let (resolved_tx, resolved_rx) = mpsc::sync_channel::<Resolution>(32);
     let actor = Actor::start(ctx.url.to_owned(), ctx.token.to_owned(), resolved_tx);
     let mut protocol = Session::new(ctx.prompt.to_owned());
@@ -83,6 +84,13 @@ pub fn run(ctx: Context<'_>) -> Result<(String, String, String), String> {
     let flow = (|| -> Result<(), String> {
         send(Session::initialize(), None)?;
         loop {
+            if crate::always_on::timed_out(ctx.agent_job, startup) {
+                state = Some((
+                    "failed".into(),
+                    "Run exceeded its configured deadline".into(),
+                ));
+                break;
+            }
             if !saw_init && startup.elapsed() > Duration::from_secs(60) {
                 return Err("Claude initialization timed out".into());
             }

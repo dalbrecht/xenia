@@ -25,6 +25,9 @@ jobs:
       - name: Local integration test
         if: runner.os != 'Windows'
         run: python3 tests/e2e.py
+      - name: Always-on event, timer, waiting and recovery lifecycle
+        if: runner.os != 'Windows'
+        run: python3 tests/always_on.py
       - name: Source archive dependencies
         if: runner.os != 'Windows'
         run: python3 tests/source_archive.py
