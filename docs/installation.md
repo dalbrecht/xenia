@@ -1,5 +1,9 @@
 # Installation and usage (prototype)
 
+For standing agents, event-triggered work, schedules and durable task questions,
+see the [always-on agent guide](always-on-agents.md). The manual-conversation
+workflow below remains available.
+
 Xenia is not yet a production-ready first release. This guide describes the current prototype and its limitations, so it can be evaluated with disposable repositories. The controller listens only on loopback behind a trusted HTTPS proxy. Remote workers connect directly over HTTPS and request approval in the management UI; no SSH is required. Each worker has a separate revocable credential. Plain HTTP worker connections are allowed only on loopback. Local processes on each endpoint remain in the trust boundary. Do not expose the controller directly to a network.
 
 ## Requirements

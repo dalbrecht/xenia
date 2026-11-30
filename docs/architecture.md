@@ -20,6 +20,10 @@ Use Rust for the controller and worker, with a small shared protocol crate. A Ru
 
 ## Core model
 
+The [always-on extension](always-on-agents.md) adds persistent agents, tasks,
+sessions, runs and attempts around jobs, with an inbox, timers, versioned memory,
+deferred task input and an operator outbox. Legacy jobs retain their lifecycle.
+
 - **Project** groups related repositories and conversations. A repository has a stable controller ID and a relative location under a project.
 - **Node** is an enrolled worker with a configured projects root, capabilities, connectivity state, and concurrency limit.
 - **Conversation** contains ordered user and agent messages and links to jobs. A conversation belongs to one project and repository in the first release.

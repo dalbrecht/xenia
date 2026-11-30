@@ -17,3 +17,7 @@ for automated checkouts and Native, Container or Hybrid setup.
 
 Contributor checks, including the Chromium/WebKit mobile browser matrix, are in
 the [development verification guide](docs/verification.md).
+
+Standing agents wake for events and durable timers, preserve progress, request
+input between runs and report through Attention. See [always-on agents](docs/always-on-agents.md)
+for setup, task tools, policy, recovery and the optional credential broker.
