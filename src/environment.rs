@@ -374,6 +374,10 @@ pub fn prepare(
     stop: &dyn Fn() -> bool,
     progress: &mut dyn FnMut(&str),
 ) -> Result<(), String> {
+    if config["mode"] == "container" && std::env::var("XENIA_PROVIDER_BROKER").as_deref() == Ok("1")
+    {
+        return Err("Provider broker requires Native or Hybrid execution; container API-key forwarding is disabled in broker mode".into());
+    }
     match config["mode"].as_str().unwrap_or("native") {
         "native" => native(config, path, stop, progress),
         "container" => container(config, path, stop, progress),

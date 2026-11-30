@@ -27,6 +27,8 @@ pub struct Context<'a> {
     pub url: &'a str,
     pub token: &'a str,
     pub outbox: &'a Db,
+    pub agent_job: &'a Value,
+    pub broker: Option<&'a crate::provider_broker::Broker>,
 }
 
 pub(crate) enum Event {
@@ -114,6 +116,9 @@ impl Drop for Supervised {
 
 fn start(
     cwd: &Path,
+    agent_job: &Value,
+    url: &str,
+    broker: Option<&crate::provider_broker::Broker>,
 ) -> Result<
     (
         Supervised,
@@ -124,12 +129,15 @@ fn start(
 > {
     let mut command = Command::new(crate::find_executable("codex").ok_or("Codex is unavailable")?);
     command.args(["app-server", "--listen", "stdio://"]);
-    start_command(command, cwd)
+    start_command(command, cwd, agent_job, url, broker)
 }
 
 pub(crate) fn start_command(
     mut command: Command,
     cwd: &Path,
+    agent_job: &Value,
+    url: &str,
+    broker: Option<&crate::provider_broker::Broker>,
 ) -> Result<
     (
         Supervised,
@@ -147,6 +155,10 @@ pub(crate) fn start_command(
         command = host;
     }
     crate::scrub_xenia_env(&mut command);
+    crate::always_on::configure(&mut command, agent_job, url)?;
+    if let Some(broker) = broker {
+        broker.configure(&mut command);
+    }
     command
         .current_dir(cwd)
         .stdin(Stdio::piped())
@@ -328,7 +340,7 @@ fn approval_poller(
 }
 
 pub fn run(ctx: Context<'_>) -> Result<(String, String, String), String> {
-    let (mut process, writer, events) = start(ctx.path)?;
+    let (mut process, writer, events) = start(ctx.path, ctx.agent_job, ctx.url, ctx.broker)?;
     let alive = Arc::new(AtomicBool::new(true));
     struct Alive(Arc<AtomicBool>);
     impl Drop for Alive {
@@ -373,6 +385,13 @@ pub fn run(ctx: Context<'_>) -> Result<(String, String, String), String> {
     let flow = (|| -> Result<(), String> {
         send(Session::initialize(), None)?;
         loop {
+            if crate::always_on::timed_out(ctx.agent_job, startup) {
+                result = Some((
+                    "failed".into(),
+                    "Run exceeded its configured deadline".into(),
+                ));
+                break;
+            }
             if !session.is_running() && startup.elapsed() > Duration::from_secs(45) {
                 return Err("Codex app-server did not start the turn in time".into());
             }

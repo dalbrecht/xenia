@@ -1,3 +1,6 @@
+mod always_on;
+#[cfg(test)]
+mod always_on_tests;
 mod approval_actor;
 mod claude_protocol;
 use http_body_util::{BodyExt, Full, Limited};
@@ -28,6 +31,7 @@ mod environment;
 mod history;
 mod pairing;
 mod policy;
+mod provider_broker;
 mod provisioning;
 mod transport;
 
@@ -163,6 +167,7 @@ fn setup(path: &str) -> Result<Connection, String> {
         "ALTER TABLE nodes ADD COLUMN instance_id TEXT",
         "ALTER TABLE nodes ADD COLUMN eligible TEXT NOT NULL DEFAULT '[]'",
         "ALTER TABLE nodes ADD COLUMN policy TEXT NOT NULL DEFAULT '{}'",
+        "ALTER TABLE nodes ADD COLUMN agent_runtime INTEGER NOT NULL DEFAULT 0",
         "ALTER TABLE approval_requests ADD COLUMN delivered INTEGER NOT NULL DEFAULT 0",
         "ALTER TABLE approval_requests ADD COLUMN answers TEXT",
         "ALTER TABLE approval_requests ADD COLUMN withdrawn INTEGER NOT NULL DEFAULT 0",
@@ -188,6 +193,7 @@ fn setup(path: &str) -> Result<Connection, String> {
     }
     tx.commit().map_err(|e| e.to_string())?;
     history::setup(&db)?;
+    always_on::setup(&db)?;
     Ok(db)
 }
 fn list(db: &Connection, sql: &str, names: &[&str]) -> Result<Value, String> {
@@ -298,6 +304,9 @@ fn approval_reviewable(kind: &str, details: &Value) -> bool {
 }
 fn api(db: &Db, method: &Method, path: &str, v: Value) -> Result<Value, String> {
     let db = db.lock().map_err(|e| e.to_string())?;
+    if let Some(result) = always_on::handle(&db, method, path, &v)? {
+        return Ok(result);
+    }
     if let Some(result) = provisioning::handle(&db, method, path, &v)? {
         return Ok(result);
     }
@@ -468,6 +477,16 @@ fn api(db: &Db, method: &Method, path: &str, v: Value) -> Result<Value, String> 
         }
         (&Method::POST, "/api/followup") => {
             let parent = field(&v, "id")?;
+            let agent_run: bool = db
+                .query_row(
+                    "SELECT EXISTS(SELECT 1 FROM agent_runs WHERE job_id=?1)",
+                    [parent],
+                    |r| r.get(0),
+                )
+                .map_err(|e| e.to_string())?;
+            if agent_run {
+                return Err("Send a message to the agent task inbox to continue this run".into());
+            }
             let has_child: bool = db
                 .query_row(
                     "SELECT EXISTS(SELECT 1 FROM jobs WHERE parent_id=?1)",
@@ -534,6 +553,11 @@ fn api(db: &Db, method: &Method, path: &str, v: Value) -> Result<Value, String> 
                 tx.execute("UPDATE project_assignments SET state='unknown',step='Worker restarted; inspect prior setup before retrying',updated=?2 WHERE node_id=?1 AND state='preparing'",params![node,now()]).map_err(|e|e.to_string())?;
             }
             tx.execute("INSERT INTO nodes(id,name,capacity,last_seen,runners,instance_id) VALUES(?1,?2,?3,?4,?5,?6) ON CONFLICT(id) DO UPDATE SET name=excluded.name,last_seen=excluded.last_seen,runners=excluded.runners,instance_id=excluded.instance_id",params![node,name,capacity as i64,now(),serde_json::to_string(runners).unwrap(),instance]).map_err(|e|e.to_string())?;
+            tx.execute(
+                "UPDATE nodes SET agent_runtime=?1 WHERE id=?2",
+                params![v["agent_runtime"].as_u64() == Some(1), node],
+            )
+            .map_err(|e| e.to_string())?;
             if let Some(policy) = v.get("policy") {
                 policy::validate_reported(policy)?;
                 if policy.to_string().len() > 32768 {
@@ -683,6 +707,8 @@ fn api(db: &Db, method: &Method, path: &str, v: Value) -> Result<Value, String> 
             let Some((job, project, repo, prompt, runner, worktree, branch, session, project_id)) =
                 candidates.into_iter().find(|x| {
                     rs.contains(&x.4)
+                        && always_on::claimable(&db, &x.0)
+                        && always_on::worker_supports(&db, node, &x.0)
                         && provisioning::runner_ready(&db, node, &x.8, &x.4)
                         && eligible.iter().any(|p| p.as_str() == Some(&x.8))
                 })
@@ -690,7 +716,7 @@ fn api(db: &Db, method: &Method, path: &str, v: Value) -> Result<Value, String> 
                 return Ok(Value::Null);
             };
             let environment = provisioning::job_environment(&db, &job, &project_id, node)?;
-            let response = json!({"environment":environment,"id":job,"project":project,"repository":repo,"prompt":prompt,"runner":runner,"worktree":worktree,"branch":branch,"session_id":session});
+            let mut response = json!({"environment":environment,"id":job,"project":project,"repository":repo,"prompt":prompt,"runner":runner,"worktree":worktree,"branch":branch,"session_id":session});
             let tx = db.unchecked_transaction().map_err(|e| e.to_string())?;
             let changed = tx
                 .execute(
@@ -701,6 +727,7 @@ fn api(db: &Db, method: &Method, path: &str, v: Value) -> Result<Value, String> 
             if changed != 1 {
                 return Err("Job was claimed concurrently; retry the request".into());
             }
+            always_on::claim(&tx, &job, node, field(&v, "instance_id")?, &mut response)?;
             tx.execute(
                 "INSERT OR REPLACE INTO job_environments VALUES(?1,?2)",
                 params![job, environment.to_string()],
@@ -1083,6 +1110,7 @@ fn api(db: &Db, method: &Method, path: &str, v: Value) -> Result<Value, String> 
                 )
                 .map_err(|e| e.to_string())?;
             }
+            always_on::settle(&tx, job, state)?;
             tx.commit().map_err(|e| e.to_string())?;
             Ok(json!({"ok":true}))
         }
@@ -1117,6 +1145,18 @@ fn controller() -> Result<(), String> {
     let db = Arc::new(Mutex::new(setup(
         &env::var("XENIA_DB").unwrap_or("xenia.db".into()),
     )?));
+    let coordinator = db.clone();
+    thread::spawn(move || loop {
+        match coordinator.lock() {
+            Ok(db) => {
+                if let Err(error) = always_on::tick(&db) {
+                    eprintln!("Agent coordinator: {error}");
+                }
+            }
+            Err(_) => break,
+        }
+        thread::sleep(Duration::from_secs(1));
+    });
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
@@ -1255,6 +1295,31 @@ fn handle_api(
     body: &[u8],
 ) -> Result<HttpResponse, String> {
     let admin = supplied == token || pairing::authorized(db, supplied, token)?;
+    if matches!(path, "/api/agent-tool" | "/api/agent-events") {
+        if method != Method::POST {
+            return Ok(response(405, "POST required", "text/plain"));
+        }
+        let value: Value = match serde_json::from_slice(body) {
+            Ok(value) => value,
+            Err(_) => {
+                return Ok(response(
+                    400,
+                    json!({"error":"Invalid JSON"}).to_string(),
+                    "application/json",
+                ))
+            }
+        };
+        let conn = db.lock().map_err(|e| e.to_string())?;
+        let result = if path == "/api/agent-tool" {
+            always_on::tool(&conn, supplied, &value)
+        } else {
+            always_on::ingest(&conn, supplied, &value)
+        };
+        return Ok(match result {
+            Ok(value) => response(200, value.to_string(), "application/json"),
+            Err(error) => response(400, json!({"error":error}).to_string(), "application/json"),
+        });
+    }
     if let Some(result) = pairing::handle(db, method, path, body, supplied, token, admin)? {
         return Ok(result);
     }
@@ -1769,6 +1834,7 @@ fn work(
     outbox: Db,
 ) {
     let jobid = job["id"].as_str().unwrap_or("").to_string();
+    let run_started = std::time::Instant::now();
     if let Ok(control) = post(
         &url,
         &token,
@@ -1787,6 +1853,7 @@ fn work(
     }
     let mut environment_context: Option<(Value, PathBuf)> = None;
     let mut run = || -> Result<(String, String, String), String> {
+        let mut job = job.clone();
         let project = field(&job, "project")?;
         let repo = field(&job, "repository")?;
         if !component(project) || !component(repo) {
@@ -1871,6 +1938,11 @@ fn work(
             .unwrap_or(json!({"mode":"native"}));
         environment_context = Some((environment.clone(), path.clone()));
         if environment["mode"] == "container"
+            && env::var("XENIA_PROVIDER_BROKER").as_deref() == Ok("1")
+        {
+            return Err("Provider broker requires Native or Hybrid execution".into());
+        }
+        if environment["mode"] == "container"
             && ((job["runner"] == "codex"
                 && env::var("XENIA_CODEX_APP_SERVER").as_deref() == Ok("1"))
                 || (job["runner"] == "claude"
@@ -1881,6 +1953,9 @@ fn work(
         let last_control = std::cell::Cell::new(std::time::Instant::now() - Duration::from_secs(3));
         let cancelled = std::cell::Cell::new(false);
         let stop = || {
+            if always_on::timed_out(&job, run_started) {
+                return true;
+            }
             if last_control.get().elapsed() > Duration::from_secs(2) {
                 last_control.set(std::time::Instant::now());
                 if let Ok(v) = post(
@@ -1909,8 +1984,11 @@ fn work(
         } else {
             environment::prepare(&environment, &path, &stop, &mut progress)?;
         }
+        let _task_bridge = always_on::TaskBridge::start(&path, &mut job, &url)?;
         let runner = field(&job, "runner")?;
-        let prompt = field(&job, "prompt")?;
+        let prompt_text = always_on::worker_prompt(&job)?;
+        let prompt = prompt_text.as_str();
+        let broker = provider_broker::Broker::start()?;
         let session = job.get("session_id").and_then(Value::as_str);
         if session.is_some_and(|session| !valid_runner_session(session)) {
             return Err("Invalid runner session ID".into());
@@ -1929,6 +2007,8 @@ fn work(
                 url: &url,
                 token: &token,
                 outbox: &outbox,
+                agent_job: &job,
+                broker: broker.as_ref(),
             });
         }
         if environment["mode"] != "container"
@@ -1945,6 +2025,8 @@ fn work(
                 url: &url,
                 token: &token,
                 outbox: &outbox,
+                agent_job: &job,
+                broker: broker.as_ref(),
             });
         }
         let mut cmd = match runner {
@@ -2005,6 +2087,10 @@ fn work(
             cmd = host;
         }
         scrub_xenia_env(&mut cmd);
+        always_on::configure(&mut cmd, &job, &url)?;
+        if let Some(broker) = &broker {
+            broker.configure(&mut cmd);
+        }
         cmd.current_dir(&path)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -2074,7 +2160,21 @@ fn work(
             enqueue_output(&outbox, &jobid, &node, &text, session.as_deref(), denied)
         };
         let mut canceled = false;
+        let mut timed_out = false;
         loop {
+            if always_on::timed_out(&job, run_started) {
+                timed_out = true;
+                canceled = true;
+                let _ = child.kill();
+                #[cfg(unix)]
+                unsafe {
+                    libc::kill(-(child.id() as i32), libc::SIGKILL);
+                }
+                #[cfg(windows)]
+                {
+                    let _ = process_job.terminate();
+                }
+            }
             for line in rx.try_iter().take(128) {
                 if let Err(e) = emit(line) {
                     #[cfg(unix)]
@@ -2166,7 +2266,9 @@ fn work(
                     input_result.map_err(|e| format!("Could not send runner prompt: {e}"))?;
                 }
                 return Ok((
-                    if canceled {
+                    if timed_out {
+                        "failed"
+                    } else if canceled {
                         "canceled"
                     } else if status.success() {
                         "succeeded"
@@ -2175,7 +2277,11 @@ fn work(
                     }
                     .into(),
                     String::new(),
-                    String::new(),
+                    if timed_out {
+                        "Run exceeded its configured deadline".into()
+                    } else {
+                        String::new()
+                    },
                 ));
             }
             thread::sleep(Duration::from_millis(500));
@@ -2323,7 +2429,7 @@ fn worker() -> Result<(), String> {
             &url,
             &token,
             "/api/heartbeat",
-            json!({"id":node,"name":name,"capacity":capacity,"runners":runners,"instance_id":instance_id,"policy":policy}),
+            json!({"id":node,"name":name,"capacity":capacity,"runners":runners,"instance_id":instance_id,"policy":policy,"agent_runtime":1}),
         );
         let hb = match hb {
             Ok(hb) => hb,
@@ -2501,6 +2607,7 @@ fn main() {
         Some("controller") => controller(),
         Some("worker") => worker(),
         Some("pair") => enrollment::pair_cli(),
+        Some("agent-tool") => always_on::cli(),
         _ => Err("Usage: xenia controller|worker|pair".into()),
     };
     if let Err(e) = result {
