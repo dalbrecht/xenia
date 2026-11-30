@@ -64,8 +64,8 @@ with its working directory set to this checkout. No hosted account is required.
 
 ## Platform boundaries
 
-The web palette stays light, matching the current product. Airframe checks body
-and primary-action contrast at 4.5:1. Native apps retain system control styling,
+The web palette stays light, matching the current product. Airframe checks body text, primary actions and all seven status palettes at
+4.5:1. Native apps retain system control styling,
 semantic colors and OS appearance behavior; the web palette is not applied to
 native controls. SwiftUI consumes generated `workerGap` and `workerPadding`.
 

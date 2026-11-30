@@ -12,3 +12,38 @@
   kind: min-dimension
   match: worker-*
   min: 16
+- id: status-amber
+  kind: contrast
+  fg: color-805400
+  bg: color-fff4d6
+  min: 4.5
+- id: status-blue
+  kind: contrast
+  fg: color-1d5c9f
+  bg: color-eaf3ff
+  min: 4.5
+- id: status-green
+  kind: contrast
+  fg: color-216842
+  bg: color-e9f5ec
+  min: 4.5
+- id: status-red
+  kind: contrast
+  fg: color-a43138
+  bg: color-fdecee
+  min: 4.5
+- id: status-slate
+  kind: contrast
+  fg: color-5b626f
+  bg: color-eef0f3
+  min: 4.5
+- id: status-purple
+  kind: contrast
+  fg: color-7041a7
+  bg: color-f2ebfa
+  min: 4.5
+- id: status-indigo
+  kind: contrast
+  fg: color-4b5590
+  bg: color-eeeffa
+  min: 4.5
