@@ -1224,6 +1224,11 @@ async fn handle_request(
             ),
             "/" => response(200, HTML, "text/html; charset=utf-8"),
             "/app.js" => response(200, JS, "text/javascript; charset=utf-8"),
+            "/agents.js" => response(
+                200,
+                include_str!("../web/agents.js"),
+                "text/javascript; charset=utf-8",
+            ),
             "/pair-scanner.js" => response(
                 200,
                 include_str!("../web/pair-scanner.js"),
