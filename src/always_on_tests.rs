@@ -464,3 +464,103 @@ fn outcome_quiet_hours_do_not_delay_operator_requests() {
         .unwrap();
     assert!(due > now());
 }
+
+#[test]
+fn recovery_before_coordinator_tick_cannot_be_blocked_by_the_prior_run() {
+    let db = database();
+    let aid = agent(&db, json!({"min_wake_seconds":1}));
+    let tid = task(&db, &aid);
+    let (jid, _) = start(&db, &tid);
+    db.execute("UPDATE jobs SET state='unknown' WHERE id=?1", [&jid])
+        .unwrap();
+    aon::tick(&db).unwrap();
+    // The operator inspects/resolves execution, then immediately starts a new
+    // session before the coordinator has settled the interrupted predecessor.
+    db.execute("UPDATE jobs SET state='interrupted' WHERE id=?1", [&jid])
+        .unwrap();
+    db.execute("UPDATE agent_runs SET created=?1", [now() - 2])
+        .unwrap();
+    api(&db, "new-session", json!({"id":tid}));
+    aon::tick(&db).unwrap();
+    assert_eq!(state(&db, &tid), "running");
+    let next: String = db
+        .query_row(
+            "SELECT job_id FROM agent_runs WHERE task_id=?1 ORDER BY rowid DESC LIMIT 1",
+            [&tid],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_ne!(next, jid);
+    assert!(aon::claimable(&db, &next));
+    let unfinished: i64 = db
+        .query_row(
+            "SELECT count(*) FROM agent_runs WHERE job_id=?1 AND finished IS NULL",
+            [jid],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(unfinished, 0);
+}
+
+#[test]
+fn operator_can_answer_a_wait_with_a_full_ordinary_inbox() {
+    let db = database();
+    let aid = agent(&db, json!({}));
+    let tid = task(&db, &aid);
+    let (jid, r) = start(&db, &tid);
+    aon::tool(
+        &db,
+        capability(&r),
+        &json!({"action":"wait","kind":"question","details":"Proceed?","request_id":"question"}),
+    )
+    .unwrap();
+    finish(&db, &jid, "succeeded");
+    let wait = api(&db, "detail", json!({"id":tid}))["waits"][0]["id"].clone();
+    for n in 0..256 {
+        api(
+            &db,
+            "event",
+            json!({"task_id":tid,"source_id":n.to_string(),"payload":"pending"}),
+        );
+    }
+    assert!(aon::handle(
+        &db,
+        &Method::POST,
+        "/api/agents/event",
+        &json!({"task_id":tid,"source_id":"overflow","payload":"pending"})
+    )
+    .is_err());
+    api(&db, "answer", json!({"id":wait,"answer":"yes"}));
+    assert_eq!(state(&db, &tid), "idle");
+    let answers:i64=db.query_row("SELECT count(*) FROM inbox_events WHERE task_id=?1 AND source='answer' AND state='pending'",[tid],|r|r.get(0)).unwrap();
+    assert_eq!(answers, 1);
+}
+
+#[test]
+fn user_message_ids_cannot_suppress_internal_wait_notifications() {
+    for wait_first in [false, true] {
+        let db = database();
+        let aid = agent(&db, json!({}));
+        let tid = task(&db, &aid);
+        let (jid, r) = start(&db, &tid);
+        let send = json!({"action":"send","request_id":"wait","body":"Outcome"});
+        let wait =
+            json!({"action":"wait","request_id":"question","kind":"question","details":"Proceed?"});
+        let calls = if wait_first {
+            [wait, send]
+        } else {
+            [send, wait]
+        };
+        for call in calls {
+            aon::tool(&db, capability(&r), &call).unwrap();
+        }
+        finish(&db, &jid, "succeeded");
+        let outbox = api(&db, "outbox", json!({}));
+        assert_eq!(outbox.as_array().unwrap().len(), 2);
+        assert!(outbox
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|m| m["kind"] == "request"));
+    }
+}
