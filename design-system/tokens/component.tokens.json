@@ -1,0 +1,47 @@
+{
+  "primary-button-fill": {
+    "$type": "color",
+    "$value": "{action-primary}",
+    "$description": "Primary button fill.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "component",
+        "component": "primary-button",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "primary-button-ink": {
+    "$type": "color",
+    "$value": "{surface-panel}",
+    "$description": "Primary button ink.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "component",
+        "component": "primary-button",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "primary-button-hover": {
+    "$type": "color",
+    "$value": "{action-primary-hover}",
+    "$description": "Primary button hover.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "component",
+        "component": "primary-button",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,15 @@
+"version": 1
+"platforms":
+  "web":
+    "formFactors": ["web-narrow", "web-wide"]
+    "roots": ["web"]
+    "screenFiles": ["index.html"]
+  "macos":
+    "formFactors": ["desktop"]
+    "roots": ["apps/macos-worker/Sources/XeniaWorker/Views"]
+    "screenFiles": ["ContentView.swift"]
+  "windows":
+    "formFactors": ["desktop"]
+    "roots": ["apps/windows-worker"]
+    "screenFiles": ["MainWindow.xaml"]
+"areas": ["workspace", "access", "worker"]

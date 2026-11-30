@@ -1,0 +1,1194 @@
+{
+  "text-body": {
+    "$type": "color",
+    "$value": "{swatch252631}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "surface-canvas": {
+    "$type": "color",
+    "$value": "{swatchf7f7f6}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "surface-navigation": {
+    "$type": "color",
+    "$value": "{swatch22232d}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "text-navigation": {
+    "$type": "color",
+    "$value": "{swatcheaeaf1}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-9697a7": {
+    "$type": "color",
+    "$value": "{swatch9697a7}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-8183c7": {
+    "$type": "color",
+    "$value": "{swatch8183c7}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "text-navigation-muted": {
+    "$type": "color",
+    "$value": "{swatcha8a9b7}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-78b79a": {
+    "$type": "color",
+    "$value": "{swatch78b79a}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-393a49": {
+    "$type": "color",
+    "$value": "{swatch393a49}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "surface-panel": {
+    "$type": "color",
+    "$value": "{swatchfff}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-e5e5e8": {
+    "$type": "color",
+    "$value": "{swatche5e5e8}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-8a8b98": {
+    "$type": "color",
+    "$value": "{swatch8a8b98}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "action-primary": {
+    "$type": "color",
+    "$value": "{swatch52558f}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "action-primary-hover": {
+    "$type": "color",
+    "$value": "{swatch414479}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-dedee4": {
+    "$type": "color",
+    "$value": "{swatchdedee4}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-383a4a": {
+    "$type": "color",
+    "$value": "{swatch383a4a}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-838491": {
+    "$type": "color",
+    "$value": "{swatch838491}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-999aa4": {
+    "$type": "color",
+    "$value": "{swatch999aa4}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-e7e7ea": {
+    "$type": "color",
+    "$value": "{swatche7e7ea}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-f0f0f3": {
+    "$type": "color",
+    "$value": "{swatchf0f0f3}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-e9e9f4": {
+    "$type": "color",
+    "$value": "{swatche9e9f4}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-62649b": {
+    "$type": "color",
+    "$value": "{swatch62649b}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-e8f1ec": {
+    "$type": "color",
+    "$value": "{swatche8f1ec}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-568a6c": {
+    "$type": "color",
+    "$value": "{swatch568a6c}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-8d8e9a": {
+    "$type": "color",
+    "$value": "{swatch8d8e9a}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-747582": {
+    "$type": "color",
+    "$value": "{swatch747582}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-aaaab2": {
+    "$type": "color",
+    "$value": "{swatchaaaab2}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-67ac82": {
+    "$type": "color",
+    "$value": "{swatch67ac82}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-c57b75": {
+    "$type": "color",
+    "$value": "{swatchc57b75}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-d1a45e": {
+    "$type": "color",
+    "$value": "{swatchd1a45e}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-9c9da8": {
+    "$type": "color",
+    "$value": "{swatch9c9da8}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-777886": {
+    "$type": "color",
+    "$value": "{swatch777886}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-888": {
+    "$type": "color",
+    "$value": "{swatch888}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-444": {
+    "$type": "color",
+    "$value": "{swatch444}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-a64646": {
+    "$type": "color",
+    "$value": "{swatcha64646}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-777887": {
+    "$type": "color",
+    "$value": "{swatch777887}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-373847": {
+    "$type": "color",
+    "$value": "{swatch373847}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-8183b5": {
+    "$type": "color",
+    "$value": "{swatch8183b5}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-18182135": {
+    "$type": "color",
+    "$value": "{swatch18182135}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-17182088": {
+    "$type": "color",
+    "$value": "{swatch17182088}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-777": {
+    "$type": "color",
+    "$value": "{swatch777}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-565766": {
+    "$type": "color",
+    "$value": "{swatch565766}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-dedee5": {
+    "$type": "color",
+    "$value": "{swatchdedee5}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-282934": {
+    "$type": "color",
+    "$value": "{swatch282934}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-fff1f0": {
+    "$type": "color",
+    "$value": "{swatchfff1f0}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-ececf0": {
+    "$type": "color",
+    "$value": "{swatchececf0}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-6e7080": {
+    "$type": "color",
+    "$value": "{swatch6e7080}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-e4c67e": {
+    "$type": "color",
+    "$value": "{swatche4c67e}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-fffbef": {
+    "$type": "color",
+    "$value": "{swatchfffbef}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-ede4ce": {
+    "$type": "color",
+    "$value": "{swatchede4ce}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-5b5b64": {
+    "$type": "color",
+    "$value": "{swatch5b5b64}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-626370": {
+    "$type": "color",
+    "$value": "{swatch626370}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-74571c": {
+    "$type": "color",
+    "$value": "{swatch74571c}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-357452": {
+    "$type": "color",
+    "$value": "{swatch357452}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-8b6829": {
+    "$type": "color",
+    "$value": "{swatch8b6829}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-805400": {
+    "$type": "color",
+    "$value": "{swatch805400}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-fff4d6": {
+    "$type": "color",
+    "$value": "{swatchfff4d6}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-eedcaf": {
+    "$type": "color",
+    "$value": "{swatcheedcaf}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-1d5c9f": {
+    "$type": "color",
+    "$value": "{swatch1d5c9f}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-eaf3ff": {
+    "$type": "color",
+    "$value": "{swatcheaf3ff}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-d3e3f6": {
+    "$type": "color",
+    "$value": "{swatchd3e3f6}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-216842": {
+    "$type": "color",
+    "$value": "{swatch216842}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-e9f5ec": {
+    "$type": "color",
+    "$value": "{swatche9f5ec}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-cce5d4": {
+    "$type": "color",
+    "$value": "{swatchcce5d4}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-a43138": {
+    "$type": "color",
+    "$value": "{swatcha43138}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-fdecee": {
+    "$type": "color",
+    "$value": "{swatchfdecee}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-f2cdd1": {
+    "$type": "color",
+    "$value": "{swatchf2cdd1}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-5b626f": {
+    "$type": "color",
+    "$value": "{swatch5b626f}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-eef0f3": {
+    "$type": "color",
+    "$value": "{swatcheef0f3}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-dce0e6": {
+    "$type": "color",
+    "$value": "{swatchdce0e6}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-7041a7": {
+    "$type": "color",
+    "$value": "{swatch7041a7}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-f2ebfa": {
+    "$type": "color",
+    "$value": "{swatchf2ebfa}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-e0d2f1": {
+    "$type": "color",
+    "$value": "{swatche0d2f1}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-4b5590": {
+    "$type": "color",
+    "$value": "{swatch4b5590}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-eeeffa": {
+    "$type": "color",
+    "$value": "{swatcheeeffa}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-dcdff1": {
+    "$type": "color",
+    "$value": "{swatchdcdff1}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-676977": {
+    "$type": "color",
+    "$value": "{swatch676977}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-d9dae1": {
+    "$type": "color",
+    "$value": "{swatchd9dae1}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-f6f6f8": {
+    "$type": "color",
+    "$value": "{swatchf6f6f8}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-e2e2e8": {
+    "$type": "color",
+    "$value": "{swatche2e2e8}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "focus-ring": {
+    "$type": "color",
+    "$value": "{swatch6468b0}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-6e7081": {
+    "$type": "color",
+    "$value": "{swatch6e7081}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "color-ededf6": {
+    "$type": "color",
+    "$value": "{swatchededf6}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "worker-gap": {
+    "$type": "dimension",
+    "$value": "{measure-16}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json",
+          "swift"
+        ]
+      }
+    }
+  },
+  "worker-padding": {
+    "$type": "dimension",
+    "$value": "{measure-24}",
+    "$description": "Existing Xenia UI role; preserve baseline appearance.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json",
+          "swift"
+        ]
+      }
+    }
+  }
+}

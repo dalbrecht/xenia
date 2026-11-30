@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1488" height="948" viewBox="0 0 1488 948" role="img" aria-label="Add project — web-wide">
+<title>Add project — web-wide</title>
+<rect class="card" x="0" y="0" width="1488" height="948" fill="#FFFFFF"/>
+<rect class="parent" x="32" y="32" width="1424" height="48" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
+<rect class="parent" x="32" y="88" width="1424" height="72" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
+<rect class="parent" x="32" y="168" width="1424" height="72" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
+<rect class="parent" x="32" y="248" width="1424" height="72" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
+<rect class="parent" x="32" y="328" width="1424" height="72" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
+<rect class="parent" x="32" y="408" width="1424" height="72" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
+<rect class="parent" x="32" y="488" width="1424" height="72" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
+<rect class="parent" x="32" y="568" width="1424" height="72" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
+<rect class="parent" x="32" y="648" width="1424" height="72" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
+<rect class="parent" x="32" y="728" width="1424" height="72" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
+<rect class="parent" x="32" y="808" width="1424" height="72" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
+<rect class="scrim" x="24" y="24" width="1440" height="900" rx="8" fill="#808080" fill-opacity="0.4"/>
+<rect class="panel" x="168" y="416" width="1152" height="116" rx="12" fill="#FFFFFF" stroke="#9A9A92" stroke-width="2"/>
+<defs><clipPath id="sb-clip"><rect x="176" y="424" width="1136" height="100"/></clipPath></defs>
+<g clip-path="url(#sb-clip)">
+<rect class="region" x="176" y="424" width="1136" height="44" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
+<text class="label" x="184" y="450" font-size="12" font-family="system-ui, -apple-system, Segoe UI, sans-serif" fill="#2E3135">Project and repository directories</text>
+<text class="name" x="1306" y="434" text-anchor="end" font-size="9" font-family="ui-monospace, Menlo, Consolas, monospace" fill="#5B5F66">directory</text>
+<rect class="region" x="176" y="476" width="1136" height="48" rx="4" fill="#C9C9C1" stroke="#9A9A92" stroke-width="1"/>
+<text class="label" x="184" y="504" font-size="12" font-family="system-ui, -apple-system, Segoe UI, sans-serif" fill="#2E3135">Add project</text>
+<text class="name" x="1306" y="486" text-anchor="end" font-size="9" font-family="ui-monospace, Menlo, Consolas, monospace" fill="#5B5F66">save</text>
+</g>
+<rect class="frame" x="24" y="24" width="1440" height="900" rx="8" fill="none" stroke="#9A9A92" stroke-width="2"/>
+</svg>

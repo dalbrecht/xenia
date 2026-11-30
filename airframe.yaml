@@ -1,0 +1,11 @@
+version: 1
+content: design-system
+platforms:
+  web:
+    emit: [css, json]
+    out: {css: web/generated/tokens.css, json: design-system/generated/tokens.json}
+    consumers: [web/style.css]
+  macos:
+    emit: [swift]
+    out: {swift: apps/macos-worker/Sources/XeniaWorker/Generated/DesignTokens.swift}
+    consumers: [apps/macos-worker/Sources/XeniaWorker/Views/ContentView.swift]

@@ -1,0 +1,259 @@
+screens:
+  workspace.add-project:
+    title: Add project
+    area: workspace
+    purpose: Register a project and repository directory.
+    presentation: dialog
+    platforms: [web]
+    platformNote: Desktop worker apps do not implement controller dialogs.
+    states: [ready, error]
+    files:
+      web: [web/index.html, web/app.js]
+    layout:
+      - {region: directory, kind: field, label: Project and repository directories}
+      - {region: save, kind: primary-action, label: Add project, to: workspace.projects}
+  workspace.agents:
+    title: Agents
+    area: workspace
+    purpose: Manage standing instructions, policies, durable tasks, memory, timers and sources.
+    presentation: root
+    platforms: [web]
+    platformNote: The controller runs in the browser; desktop apps configure workers.
+    states: [empty, paused, running, waiting, failed]
+    files:
+      web: [web/index.html, web/agents.js]
+    layout:
+      - region: navigation
+        kind: nav
+        items:
+          - {label: Conversations, to: workspace.conversations}
+          - {label: Work queue, to: workspace.queue}
+          - {label: Nodes, to: workspace.nodes}
+          - {label: Projects, to: workspace.projects}
+          - {label: Agents, to: workspace.agents}
+          - {label: Attention, to: workspace.attention}
+      - {region: agents, kind: list, label: Standing agents}
+      - {region: settings, kind: section, label: Agent instructions and policy}
+      - {region: tasks, kind: list, label: Durable tasks and recovery}
+      - {region: memory, kind: section, label: 'Memory, timers and source credentials'}
+  workspace.assignment:
+    title: Assign project to node
+    area: workspace
+    purpose: Choose an eligible worker to prepare a project within its local permissions.
+    presentation: dialog
+    platforms: [web]
+    platformNote: Desktop worker apps do not implement controller dialogs.
+    states: [ready, error]
+    files:
+      web: [web/index.html, web/app.js]
+    layout:
+      - {region: node, kind: field, label: Eligible worker}
+      - {region: assign, kind: primary-action, label: Assign project, to: workspace.projects}
+  workspace.attention:
+    title: Attention
+    area: workspace
+    purpose: Review operator outcomes and acknowledge notifications.
+    presentation: root
+    platforms: [web]
+    platformNote: The controller runs in the browser; desktop apps configure workers.
+    states: [empty, pending, acknowledged]
+    files:
+      web: [web/index.html, web/agents.js]
+    layout:
+      - region: navigation
+        kind: nav
+        items:
+          - {label: Conversations, to: workspace.conversations}
+          - {label: Work queue, to: workspace.queue}
+          - {label: Nodes, to: workspace.nodes}
+          - {label: Projects, to: workspace.projects}
+          - {label: Agents, to: workspace.agents}
+          - {label: Attention, to: workspace.attention}
+      - {region: outcomes, kind: list, label: Attention outbox}
+      - {region: acknowledge, kind: action, label: Acknowledge outcome}
+  workspace.conversations:
+    title: Conversations
+    area: workspace
+    purpose: Browse executions, open history and send follow-ups.
+    presentation: root
+    platforms: [web]
+    platformNote: The controller runs in the browser; desktop apps configure workers.
+    states: [empty, running, completed, failed, waiting]
+    files:
+      web: [web/index.html, web/app.js]
+    layout:
+      - region: navigation
+        kind: nav
+        items:
+          - {label: Conversations, to: workspace.conversations}
+          - {label: Work queue, to: workspace.queue}
+          - {label: Nodes, to: workspace.nodes}
+          - {label: Projects, to: workspace.projects}
+          - {label: Agents, to: workspace.agents}
+          - {label: Attention, to: workspace.attention}
+      - region: toolbar
+        kind: bar
+        label: Pair phone, sign out and new work
+        children:
+          - {region: new-work, kind: action, label: New work, to: access.compose}
+          - {region: pair-phone, kind: action, label: Pair phone, to: access.pair}
+      - {region: history, kind: list, label: Execution history}
+      - {region: detail, kind: section, label: Timeline and operator decisions}
+  workspace.environment:
+    title: Project environment
+    area: workspace
+    purpose: Choose checkout revision, setup commands, container configuration and services.
+    presentation: dialog
+    platforms: [web]
+    platformNote: Desktop worker apps do not implement controller dialogs.
+    states: [ready, error]
+    files:
+      web: [web/index.html, web/app.js]
+    layout:
+      - {region: checkout, kind: field, label: Repository URL and revision}
+      - {region: mode, kind: field, label: 'Native, Container or Hybrid'}
+      - {region: setup, kind: section, label: Setup scripts and container recipe}
+      - {region: save, kind: primary-action, label: Save environment, to: workspace.projects}
+  workspace.nodes:
+    title: Nodes
+    area: workspace
+    purpose: Review workers, approve enrollment and inspect local policy.
+    presentation: root
+    platforms: [web]
+    platformNote: The controller runs in the browser; desktop apps configure workers.
+    states: [empty, pending, online, offline]
+    files:
+      web: [web/index.html, web/app.js]
+    layout:
+      - region: navigation
+        kind: nav
+        items:
+          - {label: Conversations, to: workspace.conversations}
+          - {label: Work queue, to: workspace.queue}
+          - {label: Nodes, to: workspace.nodes}
+          - {label: Projects, to: workspace.projects}
+          - {label: Agents, to: workspace.agents}
+          - {label: Attention, to: workspace.attention}
+      - {region: nodes, kind: list, label: Workers and enrollment requests}
+      - {region: permissions, kind: section, label: Local worker permissions}
+      - {region: connect, kind: action, label: Connect worker, to: access.worker}
+  workspace.projects:
+    title: Projects
+    area: workspace
+    purpose: Configure project checkouts, execution environments and node assignments.
+    presentation: root
+    platforms: [web]
+    platformNote: The controller runs in the browser; desktop apps configure workers.
+    states: [empty, error]
+    files:
+      web: [web/index.html, web/app.js]
+    layout:
+      - region: navigation
+        kind: nav
+        items:
+          - {label: Conversations, to: workspace.conversations}
+          - {label: Work queue, to: workspace.queue}
+          - {label: Nodes, to: workspace.nodes}
+          - {label: Projects, to: workspace.projects}
+          - {label: Agents, to: workspace.agents}
+          - {label: Attention, to: workspace.attention}
+      - {region: projects, kind: list, label: Project configurations}
+      - {region: environment, kind: section, label: 'Native, container or hybrid execution'}
+      - {region: assignment, kind: section, label: Worker assignment}
+      - {region: add, kind: action, label: Add project, to: workspace.add-project}
+      - {region: edit-environment, kind: action, label: Environment, to: workspace.environment}
+      - {region: assign, kind: action, label: Assign node, to: workspace.assignment}
+  workspace.queue:
+    title: Work queue
+    area: workspace
+    purpose: See queued and running work.
+    presentation: root
+    platforms: [web]
+    platformNote: The controller runs in the browser; desktop apps configure workers.
+    states: [empty, running]
+    files:
+      web: [web/index.html, web/app.js]
+    layout:
+      - region: navigation
+        kind: nav
+        items:
+          - {label: Conversations, to: workspace.conversations}
+          - {label: Work queue, to: workspace.queue}
+          - {label: Nodes, to: workspace.nodes}
+          - {label: Projects, to: workspace.projects}
+          - {label: Agents, to: workspace.agents}
+          - {label: Attention, to: workspace.attention}
+      - {region: runs, kind: list, label: Queued and active executions}
+  access.compose:
+    title: New work
+    area: access
+    purpose: Select a project and runner, then submit a prompt.
+    presentation: dialog
+    platforms: [web]
+    platformNote: The controller runs in the browser; desktop apps configure workers.
+    states: [ready, error]
+    files:
+      web: [web/index.html, web/app.js]
+    layout:
+      - {region: project, kind: field, label: Project and execution environment}
+      - {region: prompt, kind: field, label: Task prompt}
+      - {region: submit, kind: primary-action, label: Start work, to: workspace.conversations}
+  access.connect:
+    title: Connect
+    area: access
+    purpose: Authenticate with a controller token, pairing link or QR scanner.
+    presentation: dialog
+    platforms: [web]
+    platformNote: The controller runs in the browser; desktop apps configure workers.
+    states: [disconnected, scanning, error]
+    files:
+      web: [web/index.html, web/app.js]
+    layout:
+      - {region: credential, kind: field, label: Controller token or pairing link}
+      - {region: scanner, kind: section, label: Camera permission and QR preview}
+      - {region: connect, kind: primary-action, label: Connect, to: workspace.conversations}
+  access.pair:
+    title: Pair phone
+    area: access
+    purpose: Generate a short-lived single-use QR code and manage paired devices.
+    presentation: dialog
+    platforms: [web]
+    platformNote: The controller runs in the browser; desktop apps configure workers.
+    states: [empty, code-ready, expired, error]
+    files:
+      web: [web/index.html, web/app.js]
+    layout:
+      - {region: origin, kind: field, label: Controller HTTPS address}
+      - {region: code, kind: section, label: Single-use pairing code}
+      - {region: devices, kind: list, label: Paired devices}
+  access.worker:
+    title: Connect worker
+    area: access
+    purpose: Explain HTTPS enrollment or create a credential for a headless or legacy worker.
+    presentation: dialog
+    platforms: [web]
+    platformNote: Desktop worker apps do not implement controller dialogs.
+    states: [ready, error]
+    files:
+      web: [web/index.html, web/app.js]
+    layout:
+      - {region: instructions, kind: text, label: Request access in the native app}
+      - {region: manual, kind: section, label: Manual legacy worker credential}
+      - {region: nodes, kind: action, label: Compare enrollment code, to: workspace.nodes}
+  worker.settings:
+    title: Worker settings
+    area: worker
+    purpose: Configure connection, local execution permissions and enrollment; start or stop the worker.
+    presentation: window
+    platforms: [macos, windows]
+    platformNote: Native worker settings use OS controls and credential storage.
+    states: [stopped, starting, running, stopping, pairing, error]
+    files:
+      macos: [apps/macos-worker/Sources/XeniaWorker/Views/ContentView.swift]
+      windows: [apps/windows-worker/MainWindow.xaml]
+    layout:
+      - {region: status, kind: bar, label: Worker status and Start or Stop}
+      - {region: connection, kind: section, label: 'Identity, capacity and connection'}
+      - {region: permissions, kind: section, label: Local execution permissions}
+      - {region: credential, kind: field, label: Worker credential}
+      - {region: enrollment, kind: primary-action, label: Request access}

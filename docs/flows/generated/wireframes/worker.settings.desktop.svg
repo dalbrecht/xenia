@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1328" height="848" viewBox="0 0 1328 848" role="img" aria-label="Worker settings — desktop">
+<title>Worker settings — desktop</title>
+<rect class="card" x="0" y="0" width="1328" height="848" fill="#FFFFFF"/>
+<path class="titlebar" d="M24 32 A8 8 0 0 1 32 24 H1296 A8 8 0 0 1 1304 32 V52 H24 Z" fill="#ECECE6"/>
+<line x1="24" y1="52" x2="1304" y2="52" stroke="#9A9A92" stroke-width="1"/>
+<circle cx="38" cy="38" r="5" fill="#C9C9C1" stroke="#9A9A92" stroke-width="1"/>
+<circle cx="54" cy="38" r="5" fill="#C9C9C1" stroke="#9A9A92" stroke-width="1"/>
+<circle cx="70" cy="38" r="5" fill="#C9C9C1" stroke="#9A9A92" stroke-width="1"/>
+<rect class="region" x="32" y="60" width="1264" height="48" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
+<text class="label" x="40" y="73" font-size="12" font-family="system-ui, -apple-system, Segoe UI, sans-serif" fill="#2E3135">Worker status and Start or Stop</text>
+<text class="name" x="1290" y="70" text-anchor="end" font-size="9" font-family="ui-monospace, Menlo, Consolas, monospace" fill="#5B5F66">status</text>
+<defs><clipPath id="sb-clip"><rect x="32" y="116" width="1264" height="700"/></clipPath></defs>
+<g clip-path="url(#sb-clip)">
+<rect class="region" x="32" y="116" width="1264" height="292" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
+<text class="label" x="40" y="129" font-size="12" font-family="system-ui, -apple-system, Segoe UI, sans-serif" fill="#2E3135">Identity, capacity and connection</text>
+<text class="name" x="1290" y="126" text-anchor="end" font-size="9" font-family="ui-monospace, Menlo, Consolas, monospace" fill="#5B5F66">connection</text>
+<rect class="region" x="32" y="416" width="1264" height="292" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
+<text class="label" x="40" y="429" font-size="12" font-family="system-ui, -apple-system, Segoe UI, sans-serif" fill="#2E3135">Local execution permissions</text>
+<text class="name" x="1290" y="426" text-anchor="end" font-size="9" font-family="ui-monospace, Menlo, Consolas, monospace" fill="#5B5F66">permissions</text>
+<rect class="region" x="32" y="716" width="1264" height="44" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
+<text class="label" x="40" y="742" font-size="12" font-family="system-ui, -apple-system, Segoe UI, sans-serif" fill="#2E3135">Worker credential</text>
+<text class="name" x="1290" y="726" text-anchor="end" font-size="9" font-family="ui-monospace, Menlo, Consolas, monospace" fill="#5B5F66">credential</text>
+<rect class="region" x="32" y="768" width="1264" height="48" rx="4" fill="#C9C9C1" stroke="#9A9A92" stroke-width="1"/>
+<text class="label" x="40" y="796" font-size="12" font-family="system-ui, -apple-system, Segoe UI, sans-serif" fill="#2E3135">Request access</text>
+<text class="name" x="1290" y="778" text-anchor="end" font-size="9" font-family="ui-monospace, Menlo, Consolas, monospace" fill="#5B5F66">enrollment</text>
+</g>
+<rect class="frame" x="24" y="24" width="1280" height="800" rx="8" fill="none" stroke="#9A9A92" stroke-width="2"/>
+</svg>

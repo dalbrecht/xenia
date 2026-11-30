@@ -1,0 +1,14 @@
+- id: body-text
+  kind: contrast
+  fg: text-body
+  bg: surface-canvas
+  min: 4.5
+- id: primary-action-text
+  kind: contrast
+  fg: surface-panel
+  bg: action-primary
+  min: 4.5
+- id: worker-spacing
+  kind: min-dimension
+  match: worker-*
+  min: 16
