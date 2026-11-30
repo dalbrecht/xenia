@@ -51,8 +51,15 @@ const fs=require('node:fs'),net=require('node:net'),os=require('node:os'),path=r
   cleanup=await api('cleanup/claim',{id:'test',instance_id:'instance',claim_id:randomUUID()},credential);await api('cleanup/report',{id:cleanup.id,node_id:'test',state:'succeeded'},credential);await badges(canceled,'canceled','Worktree removed');
   await page.getByRole('button',{name:'Work queue',exact:false}).click();
   await badges(success,'succeeded','Worktree removed');await badges(follow,'succeeded','Worktree removed');await badges(canceled,'canceled','Worktree removed');
-  const colors=await page.locator('.status,.worktree-state').evaluateAll(elements=>elements.map(el=>({foreground:getComputedStyle(el).color,background:getComputedStyle(el).backgroundColor,icon:!!el.querySelector('svg')})));
-  const luminance=color=>color.match(/[\d.]+/g).slice(0,3).map(Number).map(n=>{const c=n/255;return c<=.04045?c/12.92:((c+.055)/1.055)**2.4}).reduce((sum,n,i)=>sum+n*[.2126,.7152,.0722][i],0);
+  // Resolve any CSS color syntax through the browser's sRGB canvas, including
+  // Airframe's OKLCH output. Parsing computed strings as RGB misreads channels.
+  const colors=await page.locator('.status,.worktree-state').evaluateAll(elements=>{
+   const canvas=document.createElement('canvas');canvas.width=canvas.height=1;
+   const context=canvas.getContext('2d',{colorSpace:'srgb',willReadFrequently:true});
+   const rgb=color=>{context.clearRect(0,0,1,1);context.fillStyle=color;context.fillRect(0,0,1,1);const pixel=Array.from(context.getImageData(0,0,1,1).data);if(pixel[3]!==255)throw Error('Status contrast requires opaque colors');return pixel.slice(0,3)};
+   return elements.map(el=>({foreground:rgb(getComputedStyle(el).color),background:rgb(getComputedStyle(el).backgroundColor),icon:!!el.querySelector('svg')}));
+  });
+  const luminance=color=>color.map(n=>{const c=n/255;return c<=.04045?c/12.92:((c+.055)/1.055)**2.4}).reduce((sum,n,i)=>sum+n*[.2126,.7152,.0722][i],0);
   for(const color of colors){const a=luminance(color.foreground),b=luminance(color.background);if(!color.icon||(Math.max(a,b)+.05)/(Math.min(a,b)+.05)<4.5)throw Error('Status badge lacks its icon or sufficient text contrast');}
   if(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth))throw Error('Independent state badges overflow');
   if(process.env.XENIA_WORKTREE_SCREENSHOT)await page.screenshot({path:process.env.XENIA_WORKTREE_SCREENSHOT});

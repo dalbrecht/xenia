@@ -91,3 +91,11 @@ Run `XENIA_TEST_DOCKER=1 python3 tests/project_environments.py`; when system tem
 is not mounted into the engine, set `XENIA_TEST_ROOT` to an already-shared writable
 directory. The test removes its own containers and fixture image. It does not
 change engine mounts, start Docker or install a runtime.
+
+## UI design contracts
+
+Run `npm run ui:install` once with Go 1.27+, then `npm run ui:check`.
+After editing tokens, screen references or rulings, run `npm run ui:generate`
+and review generated changes before checking. CI checks formatting, strict lint,
+generated drift, contrast and the Gantry gate independently of browser behavior.
+See [UI-Jig workflow and platform boundaries](ui-jig.md).

@@ -4,6 +4,22 @@ on:
   pull_request:
 
 jobs:
+  ui-jig:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.x'
+          cache: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install pinned UI-Jig tools
+        run: npm run ui:install
+      - name: Check design tokens, screens, rulings and gates
+        run: npm run ui:check
+
   engine:
     strategy:
       fail-fast: false

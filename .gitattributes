@@ -1,0 +1,6 @@
+* text=auto eol=lf
+docs/design/generated/** -text
+docs/design/evidence/blobs/** filter=lfs diff=lfs merge=lfs -text
+starboard.yaml text eol=lf
+docs/flows/** text eol=lf
+docs/flows/generated/** -text

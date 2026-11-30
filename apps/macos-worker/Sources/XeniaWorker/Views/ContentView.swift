@@ -25,7 +25,7 @@ struct ContentView: View {
     @State private var loadingToken = true
     @State private var savingToken = false
     var body: some View {
-        ScrollView { VStack(alignment: .leading, spacing: 16) {
+        ScrollView { VStack(alignment: .leading, spacing: DesignTokens.workerGap) {
             HStack { Image(systemName: worker.running ? "circle.fill" : "circle").foregroundStyle(worker.running ? .green : .secondary); Text(worker.status); Spacer(); Button(worker.running ? "Stop worker" : "Start worker") { worker.running ? worker.stop() : saveAndStart() }.disabled(worker.stopping || worker.pairing || worker.accessingKeychain || loadingToken || savingToken) }
             Text("Stopping waits for active jobs to finish.").font(.caption).foregroundStyle(.secondary)
             Form {
@@ -60,7 +60,7 @@ struct ContentView: View {
             if !worker.pairingStatus.isEmpty { Text(worker.pairingStatus).font(.callout).textSelection(.enabled) }
             if loadingToken || savingToken { Text("Waiting for Keychain…").font(.caption).foregroundStyle(.secondary) }
             if !message.isEmpty { Text(message).foregroundStyle(.red) }
-        }.padding(24) }.task {
+        }.padding(DesignTokens.workerPadding) }.task {
             worker.accessingKeychain = true
             do {
                 let stored = try await Task.detached { try SecretStore.load() }.value

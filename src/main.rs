@@ -38,7 +38,11 @@ mod transport;
 const HTML: &str = include_str!("../web/index.html");
 const JS: &str = include_str!("../web/app.js");
 const EVENTS_JS: &str = include_str!("../web/event-format.js");
-const CSS: &str = include_str!("../web/style.css");
+const CSS: &str = concat!(
+    include_str!("../web/generated/tokens.css"),
+    "\n",
+    include_str!("../web/style.css")
+);
 const MANIFEST: &str = include_str!("../web/manifest.webmanifest");
 const SW: &str = include_str!("../web/sw.js");
 const WORKER_LEASE_SECONDS: i64 = 30;

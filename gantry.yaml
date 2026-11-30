@@ -1,0 +1,54 @@
+version: 1
+content: docs/design
+platforms:
+  web:
+    label: Web controller
+    tests: [tests/*_ui.cjs]
+  macos:
+    label: macOS worker
+    tests: [tests/macos_*.py, tests/macos_*.swift]
+  windows:
+    label: Windows worker
+    tests: [tests/windows_*.py, tests/windows_*.ps1]
+appearances: [light, dark]
+ids:
+  defect:
+    prefix: "D-"
+    width: 4
+  pass:
+    width: 3
+rulings:
+  owners: [os, system, split]
+  required: [noun, owner, cells, assertion]
+defects:
+  severities: [blocking, polish, future]
+  classes:
+    unruled:
+      owes:
+        anyOf: [amendment]
+    unread:
+      owes:
+        anyOf: [assertion]
+    mistranslated:
+      owes:
+        anyOf: [primer]
+    contested:
+      owes:
+        anyOf: [amendment]
+    unwired:
+      owes:
+        anyOf: [assertion]
+    unseen:
+      owes:
+        anyOf: [gate, assertion]
+        assertionKinds: [ui-test]
+    residue:
+      owes:
+        anyOf: [gate]
+gates:
+  ui-contract:
+    run: python3 scripts/check-ui-contract.py
+    checks: [palette, worker-padding]
+evidence:
+  store:
+    backend: lfs

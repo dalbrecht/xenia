@@ -1,5 +1,5 @@
 <Window x:Class="XeniaWorker.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Xenia Worker" Height="610" Width="560" MinHeight="540" MinWidth="480" Closing="OnClosing">
-  <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="24">
+  <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="{StaticResource DesignWorkerPadding}">
     <DockPanel Margin="0,0,0,15"><Button x:Name="StartStop" DockPanel.Dock="Right" Padding="14,8" Click="OnStartStop">Start worker</Button><TextBlock x:Name="Status" Text="Stopped" VerticalAlignment="Center" TextWrapping="Wrap"/></DockPanel>
     <TextBlock Text="Stopping waits for active work to finish." Foreground="Gray" Margin="0,0,0,15"/>
     <StackPanel x:Name="Settings">

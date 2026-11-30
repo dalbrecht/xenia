@@ -1,0 +1,8 @@
+id: primary-button
+noun: Primary button
+ruling: "@ruling:tokens"
+tokens: [primary-button-fill, primary-button-ink, primary-button-hover]
+owners: [web/style.css]
+implementations:
+  web: web/style.css
+  macos: "n/a: native SwiftUI buttons use OS styling"

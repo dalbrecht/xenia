@@ -1,0 +1,1698 @@
+{
+  "swatch252631": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.272423,
+        0.020376,
+        280.872786
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatchf7f7f6": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.97586,
+        0.001322,
+        106.424078
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatch22232d": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.259541,
+        0.01876,
+        280.516724
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatcheaeaf1": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.939062,
+        0.009371,
+        286.217819
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatch9697a7": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.680787,
+        0.023391,
+        282.909613
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatch8183c7": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.636021,
+        0.101432,
+        281.81679
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatcha8a9b7": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.738409,
+        0.020038,
+        282.634452
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatch78b79a": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.728351,
+        0.077799,
+        163.862726
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatch393a49": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.35365,
+        0.025977,
+        281.981823
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatchfff": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        1,
+        0,
+        0
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatche5e5e8": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.922764,
+        0.004028,
+        286.320423
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatch8a8b98": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.640188,
+        0.019302,
+        282.330986
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatch52558f": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.473851,
+        0.092975,
+        279.968856
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatch414479": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.410207,
+        0.087918,
+        279.31532
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatchdedee4": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.902341,
+        0.008111,
+        286.235985
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatch383a4a": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.35318,
+        0.027879,
+        279.285863
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatch838491": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.616821,
+        0.019488,
+        282.305113
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatch999aa4": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.68857,
+        0.014576,
+        281.441698
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatche7e7ea": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.928827,
+        0.004022,
+        286.321071
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatchf0f0f3": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.95599,
+        0.003993,
+        286.323863
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatche9e9f4": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.937223,
+        0.014753,
+        286.111606
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatch62649b": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.525164,
+        0.086083,
+        281.405706
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatche8f1ec": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.949971,
+        0.011619,
+        162.044203
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatch568a6c": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.587915,
+        0.072761,
+        157.894709
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatch8d8e9a": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.649796,
+        0.017749,
+        282.090613
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatch747582": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.565981,
+        0.019926,
+        282.240066
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatchaaaab2": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.740484,
+        0.01138,
+        286.118519
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatch67ac82": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.686832,
+        0.094215,
+        156.174848
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatchc57b75": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.65959,
+        0.093557,
+        24.923743
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatchd1a45e": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.745521,
+        0.102875,
+        77.162591
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatch9c9da8": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.698672,
+        0.01597,
+        281.82495
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatch777886": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.576598,
+        0.021358,
+        282.455607
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatch888": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.626754,
+        0,
+        0
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatch444": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.386654,
+        0,
+        0
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatcha64646": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.520912,
+        0.127406,
+        22.533006
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatch777887": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.576962,
+        0.022883,
+        282.623348
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatch373847": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.345938,
+        0.026125,
+        281.941317
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatch8183b5": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.627493,
+        0.075016,
+        282.229553
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatch18182135": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.213286,
+        0.017631,
+        284.807562
+      ],
+      "alpha": 0.207843
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatch17182088": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.211691,
+        0.015836,
+        279.363378
+      ],
+      "alpha": 0.533333
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatch777": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.569262,
+        0,
+        0
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatch565766": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.461433,
+        0.024247,
+        282.383379
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatchdedee5": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.902636,
+        0.009466,
+        286.208507
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatch282934": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.284669,
+        0.020146,
+        280.950131
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatchfff1f0": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.96886,
+        0.015216,
+        22.394835
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatchececf0": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.944229,
+        0.005342,
+        286.296885
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatch6e7080": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.549044,
+        0.024858,
+        279.899097
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatche4c67e": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.836325,
+        0.097047,
+        87.678495
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatchfffbef": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.987914,
+        0.016338,
+        91.547426
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatchede4ce": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.920146,
+        0.030804,
+        88.378112
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatch5b5b64": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.474377,
+        0.014353,
+        285.839928
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatch626370": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.503424,
+        0.020538,
+        282.13841
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatch74571c": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.475537,
+        0.083791,
+        81.61238
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatch357452": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.507338,
+        0.085441,
+        157.687701
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatch8b6829": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.540409,
+        0.091224,
+        79.216505
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatch805400": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.482625,
+        0.102226,
+        74.12871
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatchfff4d6": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.968054,
+        0.040868,
+        90.242279
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatcheedcaf": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.898038,
+        0.061958,
+        88.801618
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatch1d5c9f": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.471561,
+        0.125206,
+        253.30921
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatcheaf3ff": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.960905,
+        0.018783,
+        255.532897
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatchd3e3f6": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.909656,
+        0.031184,
+        252.69561
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatch216842": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.462582,
+        0.093945,
+        156.085863
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatche9f5ec": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.958693,
+        0.017389,
+        153.566224
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatchcce5d4": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.898774,
+        0.035061,
+        155.903375
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatcha43138": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.488284,
+        0.15041,
+        21.414119
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatchfdecee": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.957115,
+        0.018622,
+        9.301603
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatchf2cdd1": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.880839,
+        0.041994,
+        10.613971
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatch5b626f": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.494761,
+        0.022536,
+        262.911325
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatcheef0f3": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.954467,
+        0.004559,
+        258.324941
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatchdce0e6": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.90537,
+        0.00925,
+        258.337251
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatch7041a7": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.482048,
+        0.158772,
+        301.99151
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatchf2ebfa": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.949872,
+        0.021269,
+        306.837869
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatche0d2f1": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.884582,
+        0.044577,
+        305.854485
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatch4b5590": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.469033,
+        0.096131,
+        274.810472
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatcheeeffa": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.954552,
+        0.014745,
+        281.952631
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatchdcdff1": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.906741,
+        0.024693,
+        278.345602
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatch676977": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.523991,
+        0.022035,
+        279.159962
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatchd9dae1": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.889638,
+        0.009582,
+        279.67309
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatchf6f6f8": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.973708,
+        0.002648,
+        286.35033
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatche2e2e8": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.914524,
+        0.008084,
+        286.238729
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatch6468b0": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.54659,
+        0.111311,
+        279.622105
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatch6e7081": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.549423,
+        0.0264,
+        280.177992
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "swatchededf6": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.9487,
+        0.012026,
+        286.168226
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
+  },
+  "measure-16": {
+    "$type": "dimension",
+    "$value": {
+      "value": 16,
+      "unit": "px"
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json",
+          "swift"
+        ]
+      }
+    }
+  },
+  "measure-24": {
+    "$type": "dimension",
+    "$value": {
+      "value": 24,
+      "unit": "px"
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json",
+          "swift"
+        ]
+      }
+    }
+  }
+}
