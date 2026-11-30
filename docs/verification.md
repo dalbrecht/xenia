@@ -1,5 +1,10 @@
 # Development verification
 
+Always-on lifecycle coverage is in `python3 tests/always_on.py`, with synthetic
+agents and disposable repositories. `tests/agents_ui.cjs` is included in the
+Chromium/WebKit matrix at 320 and 1440 pixels. See [always-on agents](always-on-agents.md)
+for protocol guarantees, limits, deployment and recovery semantics.
+
 User installations need the Rust binary and the selected agent CLIs, not Node.js
 or browser-test dependencies. The checks below are for contributors and release
 verification. Run them from the source repository with disposable fixtures.
