@@ -71,15 +71,19 @@ const AgentUI = (() => {
   }
   async function update(route,body) {await api('agents/'+route,body);await refresh(view);}
   function bind() {
+    const surface=$('[data-agent-surface]');
+    const displayedTask=surface?.dataset.taskContext||null;
+    const displayedAgent=surface?.dataset.agentContext||null;
+    const displayedAgentRecord=data.agents.find(agent=>agent.id===displayedAgent);
     document.querySelectorAll('[data-agent-surface] form').forEach(form=>{form.addEventListener('input',()=>{form.dataset.dirty='true';});form.addEventListener('pointerdown',()=>{holdUntil=Date.now()+300;setTimeout(()=>{if(deferredRender)renderWhenNotEditing();},350);});});
     const bindAll=(selector,fn)=>document.querySelectorAll(selector).forEach(el=>el.onclick=()=>Promise.resolve(fn(el)).catch(showError));
     bindAll('[data-agent]',async el=>{generation++;activeAgent=el.dataset.agent;sourceSecret=null;activeTask=null;details=null;taskBefore=null;taskPages=[];await refresh(view);});
     bindAll('[data-task]',async el=>{generation++;activeTask=el.dataset.task;detailBefore=null;detailPages=[];await refresh(view);});
     bindAll('[data-aon-job]',el=>{view='queue';resetWorkspacePage();selected=el.dataset.aonJob;return window.refresh();});
     bindAll('[data-aon]',async el=>{
-      if(el.dataset.aon==='pause'){const agent=data.agents.find(a=>a.id===activeAgent);await update('pause',{id:activeAgent,paused:!agent.paused});}
-      if(el.dataset.aon==='cancel'&&window.confirm('Cancel this task and its timers? Running execution will receive a cancellation request.'))await update('cancel-task',{id:activeTask});
-      if(el.dataset.aon==='fresh'&&window.confirm('Start a fresh provider session and worktree using portable memory? This does not restore the old transcript or uncommitted files.'))await update('new-session',{id:activeTask});
+      if(el.dataset.aon==='pause'){await update('pause',{id:displayedAgent,paused:!displayedAgentRecord.paused});}
+      if(el.dataset.aon==='cancel'&&window.confirm('Cancel this task and its timers? Running execution will receive a cancellation request.'))await update('cancel-task',{id:displayedTask});
+      if(el.dataset.aon==='fresh'&&window.confirm('Start a fresh provider session and worktree using portable memory? This does not restore the old transcript or uncommitted files.'))await update('new-session',{id:displayedTask});
     });
     bindAll('[data-ack]',el=>update('ack',{id:el.dataset.ack}));
     bindAll('[data-timer]',el=>update('timer-state',{id:el.dataset.timer,state:el.dataset.state}));
@@ -98,16 +102,16 @@ const AgentUI = (() => {
       if(type==='events'){cursor=detailBefore;history=detailPages;rows=details.events;next=rows[24]?.seq;}
       if(type==='attention'){cursor=attentionBefore;history=attentionPages;rows=data.messages;next=rows[24]?.seq;}
       if(direction==='older'){history.push(cursor);cursor=next;}else if(direction==='newer'){cursor=history.pop();}else{history.length=0;cursor=null;}
-      if(type==='agents'){before=cursor;activeAgent=null;sourceSecret=null;activeTask=null;details=null;}if(type==='tasks')taskBefore=cursor;if(type==='events')detailBefore=cursor;if(type==='attention')attentionBefore=cursor;
+      if(type==='agents'){before=cursor;activeAgent=null;sourceSecret=null;activeTask=null;details=null;taskBefore=null;taskPages=[];detailBefore=null;detailPages=[];}if(type==='tasks')taskBefore=cursor;if(type==='events')detailBefore=cursor;if(type==='attention')attentionBefore=cursor;
       await refresh(view);
     });
     const form=(selector,fn)=>{const el=$(selector);if(el)el.onsubmit=async event=>{event.preventDefault();if(el.dataset.busy)return;el.dataset.busy='true';mutations++;const values=Object.fromEntries(new FormData(el));try{await fn(values,el);delete el.dataset.dirty;if(el.contains(document.activeElement))document.activeElement.blur();await refresh(view);}catch(error){showError(error);}finally{delete el.dataset.busy;mutations--;setTimeout(()=>{if(deferredRender)renderWhenNotEditing();},350);}};};
-    form('[data-aon-task]',async(v,el)=>{const created=await api('agents/task',{agent_id:activeAgent,objective:v.objective,request_id:el.dataset.requestId||=(crypto.randomUUID())});activeTask=created.id;el.reset();delete el.dataset.requestId;});
-    form('[data-aon-event]',async(v,el)=>{await api('agents/event',{task_id:activeTask,source_id:el.dataset.requestId||=(crypto.randomUUID()),payload:{message:v.message}});el.reset();delete el.dataset.requestId;});
-    form('[data-aon-memory]',v=>api('agents/memory',{...v,task_id:activeTask,version:Number(v.version)}));
-    form('[data-aon-timer]',v=>api('agents/timer',{task_id:activeTask,due:Math.floor(new Date(v.due).getTime()/1000),every_seconds:Number(v.every_seconds),payload:{message:v.message}}));
-    form('[data-aon-policy]',(v,el)=>{const agent=data.agents.find(a=>a.id===activeAgent),policy=parse(agent.policy);for(const key of Object.keys(policy))policy[key]=key.startsWith('allow_')?el.elements[key].checked:Number(v[key]);return api('agents/update',{id:activeAgent,version:agent.version,instructions:v.instructions,policy});});
-    form('[data-aon-source]',async(v,el)=>{const source=await api('agents/source',{agent_id:activeAgent,name:v.name});sourceSecret=source.token;const target=$('[data-source-secret]');target.innerHTML='<label>Copy credential now<textarea readonly autocomplete="off" aria-label="Copy credential now"></textarea></label>';target.querySelector('textarea').value=source.token;el.reset();});
+    form('[data-aon-task]',async(v,el)=>{const created=await api('agents/task',{agent_id:displayedAgent,objective:v.objective,request_id:el.dataset.requestId||=(crypto.randomUUID())});if(activeAgent===displayedAgent)activeTask=created.id;el.reset();delete el.dataset.requestId;});
+    form('[data-aon-event]',async(v,el)=>{await api('agents/event',{task_id:displayedTask,source_id:el.dataset.requestId||=(crypto.randomUUID()),payload:{message:v.message}});el.reset();delete el.dataset.requestId;});
+    form('[data-aon-memory]',v=>api('agents/memory',{...v,task_id:displayedTask,version:Number(v.version)}));
+    form('[data-aon-timer]',v=>api('agents/timer',{task_id:displayedTask,due:Math.floor(new Date(v.due).getTime()/1000),every_seconds:Number(v.every_seconds),payload:{message:v.message}}));
+    form('[data-aon-policy]',(v,el)=>{const agent=displayedAgentRecord,policy=parse(agent.policy);for(const key of Object.keys(policy))policy[key]=key.startsWith('allow_')?el.elements[key].checked:Number(v[key]);return api('agents/update',{id:displayedAgent,version:agent.version,instructions:v.instructions,policy});});
+    form('[data-aon-source]',async(v,el)=>{const source=await api('agents/source',{agent_id:displayedAgent,name:v.name});if(activeAgent!==displayedAgent)return;sourceSecret=source.token;const target=$('[data-source-secret]');target.innerHTML='<label>Copy credential now<textarea readonly autocomplete="off" aria-label="Copy credential now"></textarea></label>';target.querySelector('textarea').value=source.token;el.reset();});
     document.querySelectorAll('[data-aon-answer]').forEach(el=>el.onsubmit=async event=>{event.preventDefault();try{const answer=new FormData(el).get('answer');await api('agents/answer',{id:el.dataset.aonAnswer,answer:el.dataset.kind==='approval'?answer==='true':answer});if(el.contains(document.activeElement))document.activeElement.blur();await refresh(view);}catch(error){showError(error);}});
   }
   function create() {

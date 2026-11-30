@@ -127,7 +127,10 @@ fn event(
         [task_id],
         |r| r.get(0),
     ))?;
-    if count >= 256 {
+    // Ordinary sources cannot consume the slots needed to answer a wait or
+    // request recovery. These control sources are assigned only by Xenia.
+    let control = matches!(source, "answer" | "recovery");
+    if count >= if control { 258 } else { 256 } {
         return Err("Task inbox is full".into());
     }
     let eid = id();
@@ -303,7 +306,10 @@ pub fn handle(db: &Connection, method: &Method, path: &str, v: &Value) -> Result
             let busy:bool=sql(db.query_row("SELECT EXISTS(SELECT 1 FROM agent_runs r JOIN jobs j ON j.id=r.job_id WHERE r.task_id=?1 AND j.state IN ('queued','running','cancel_requested','unknown'))",[tid],|r|r.get(0)))?;
             if busy{return Err("Resolve active or uncertain work before starting a fresh session".into());}
             let (_,_,_,_,state)=task(db,tid)?;if state=="canceled"{return Err("Canceled tasks cannot be restarted".into());}
-            let session_id=id();let tx=sql(db.unchecked_transaction())?;sql(tx.execute("INSERT INTO agent_sessions SELECT ?1,?2,COALESCE(MAX(generation),0)+1,?3 FROM agent_sessions WHERE task_id=?2",params![session_id,tid,now()]))?;
+            let session_id=id();let tx=sql(db.unchecked_transaction())?;
+            let prior=list_params(&tx,"SELECT r.job_id,j.state FROM agent_runs r JOIN jobs j ON j.id=r.job_id WHERE r.task_id=?1 AND r.finished IS NULL AND j.state IN ('succeeded','failed','canceled','interrupted')",&["job_id","state"],[tid])?;
+            for run in prior.as_array().unwrap(){settle(&tx,run["job_id"].as_str().unwrap(),run["state"].as_str().unwrap())?;}
+            sql(tx.execute("INSERT INTO agent_sessions SELECT ?1,?2,COALESCE(MAX(generation),0)+1,?3 FROM agent_sessions WHERE task_id=?2",params![session_id,tid,now()]))?;
             sql(tx.execute("UPDATE agent_waits SET state='canceled' WHERE task_id=?1 AND state='pending'",[tid]))?;
             sql(tx.execute("UPDATE agent_tasks SET state='idle',blocker='Fresh provider session requested; portable memory will be loaded' WHERE id=?1 AND state!='canceled'",[tid]))?;
             event(&tx,tid,"recovery",&session_id,&json!({"message":"Operator requested a fresh provider session. Continue the objective from portable progress; previous transcript and uncommitted files are not restored."}))?;
@@ -646,6 +652,7 @@ fn message(
     body: &str,
     p: &Value,
 ) -> Result<()> {
+    let key = format!("{kind}:{key}");
     sql(db.execute("INSERT OR IGNORE INTO operator_outbox(id,task_id,run_id,dedupe_key,kind,body,available,created) VALUES(?1,?2,?3,?4,?5,?6,?7,?8)",params![id(),tid,rid,key,kind,body,available(p,kind=="request"||kind=="error"),now()]))?;
     Ok(())
 }
