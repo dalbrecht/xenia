@@ -59,7 +59,9 @@ not restored. Resume failures are surfaced instead of silently starting over.
 
 Task messages, external events, timer firings, recovery requests and answers go
 through the durable inbox. `(task, source, source_id)` is unique: identical
-replays return the existing event, while conflicting content fails. Processing
+replays return the existing event, while conflicting content fails. Ordinary
+pending events have a 256-event limit; reserved control slots allow operator
+answers and recovery even when those ordinary events fill the inbox. Processing
 is at least once with idempotent database effects; arbitrary external tool side
 effects do not have an exactly-once guarantee.
 

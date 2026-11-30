@@ -120,7 +120,7 @@ The three branches form an ordered review stack: runtime → interface → docum
 
 Validation on macOS ARM64:
 
-- Rust: 49 passed, one opt-in installed-CLI check ignored.
+- Rust: 52 passed after the CI/review follow-up fixes, one opt-in installed-CLI check ignored.
 - Seven runner-event presentation tests passed.
 - Optimized release engine built with the repository's path-remapping checks.
 - Synthetic always-on lifecycle passed against the release engine, including timer wake, session reuse, durable waiting, outcome deduplication and independent deadlines.
@@ -130,3 +130,24 @@ Validation on macOS ARM64:
 - Clippy completes with existing warnings in main.rs/policy.rs; no new-module warnings.
 
 The operator contract and known limits are in [always-on-agents.md](always-on-agents.md). Synthetic fixtures do not establish native Windows runtime or installed-provider broker compatibility. Recurrence is UTC elapsed time; exact runner callback suspension, hard provider cost caps, external push delivery and total-history retention are not claimed.
+
+## Pre-merge CI and review follow-up
+
+The original three PR heads passed Linux/macOS/Windows engine checks and
+Chromium/WebKit browser checks. Automated review identified five additional
+edge cases, each now covered by a regression that fails against the original code:
+
+- Settle interrupted predecessor runs transactionally before resetting a task
+  for a fresh session, so a later coordinator tick cannot block the new run.
+- Reserve inbox capacity for operator answers and recovery events when ordinary
+  source events fill a waiting task's inbox.
+- Namespace outbox identities by notification kind so a caller's request ID
+  cannot suppress an operator question or another notification.
+- Bind message, memory, timer and other mutations to the context displayed by
+  their form while a new task/agent selection is still loading.
+- Clear task pagination cursors and history when agent pagination changes owner.
+
+The three runtime regressions pass with the full 52-test Rust suite. Browser
+selection regressions pass at 320 and 1440 pixels in Chromium and WebKit and are
+included in CI as two additional cases per engine. The initial 18-case matrix
+remains the baseline above; the extended matrix contains 20 cases per engine.
