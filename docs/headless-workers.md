@@ -114,7 +114,11 @@ credentials another way.
 
 ## 4. Keep it running
 
-Xenia does not install a service for headless workers yet. These are starting
+On a Mac, `python3 scripts/xenia-host.py install worker` runs the worker as a launch agent
+from a release and keeps it updated; see [host updates](host-updates.md). The recipes below
+are for Linux or for running a build of your own.
+
+These are starting
 points; they have not been verified on a real machine, so check the worker shows
 online after a reboot before relying on one.
 

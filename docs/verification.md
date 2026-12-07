@@ -28,6 +28,7 @@ python3 tests/node_pairing.py
 python3 tests/worker_transport.py
 python3 tests/project_assignment_api.py
 python3 tests/project_environments.py
+python3 tests/xenia_host.py   # release updater with fake launchd and releases
 ```
 
 The integration tests start temporary controllers and synthetic runners. They do
