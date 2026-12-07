@@ -9,7 +9,7 @@ reference for subsequent changes.
 | --- | --- | --- | --- |
 | [Airframe](https://airframe.uijig.com/) | 0.15.1 | `airframe.yaml`, `design-system/tokens`, components and invariants | Embedded web CSS, resolved JSON, Swift spacing |
 | [Starboard](https://starboard.uijig.com/) | 0.3.2 | `starboard.yaml`, `docs/flows/screens.yaml`, `docs/flows/flows` | Screen catalog, app map and wireframes |
-| [Gantry](https://gantry.uijig.com/) | 0.9.2 | `gantry.yaml`, `docs/design/rulings`, defects, primers and passes | Decision ledger, defect index and platform pages |
+| [Gantry](https://gantry.uijig.com/) | 0.10.1 | `gantry.yaml`, `docs/design/rulings`, defects, primers and passes | Decision ledger, defect index and platform pages |
 
 ## Setup and commands
 
@@ -82,7 +82,17 @@ detector ignores an ID selector. These structural checks complement browser
 interaction tests; they do not prove native visual accessibility or all WCAG
 requirements.
 
-Gantry 0.9.2 reads Starboard's older `name` region field, while Starboard 0.3.2
-writes `region`. Gantry records therefore cite `@screen:id` rather than region
-fragments. Starboard's own flows still validate `@id#region`. Remove this limit
-only after a pinned upgrade verifies region references across both tools.
+Gantry 0.10.1 reads Starboard's `region` field (0.9.2 read only the older
+`name`), so Gantry records cite regions such as `@screen:access.pair#code`, and
+lint checks that each region exists.
+
+## Rulings and their tests
+
+Every controller pattern has a ruling in `docs/design/rulings` (see the
+[ledger](design/generated/ledger.md)). A web cell's `ui-test` assertions name
+tests in `tests/browser.test.js`, which runs each browser script under
+`node:test` with a descriptive name; Gantry indexes `.js` test declarations but
+not the `.cjs` scripts themselves. Renaming a test there means updating the
+rulings that cite it, or `ui:check` fails with `assertion-unresolved`. Native
+cells are asserted by `ui-contract` gate checks, because Gantry does not index
+Python or PowerShell tests and the Swift probes declare no test functions.

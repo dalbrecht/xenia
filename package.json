@@ -5,7 +5,7 @@
   "license": "AGPL-3.0-only",
   "description": "Development-only browser verification for Xenia's embedded PWA",
   "scripts": {
-    "test:browser": "node scripts/test-browser.cjs",
+    "test:browser": "node --test --test-concurrency=1 tests/browser.test.js",
     "ui:install": "bash scripts/ui-jig.sh install",
     "ui:generate": "bash scripts/ui-jig.sh generate",
     "ui:check": "bash scripts/ui-jig.sh check"

@@ -4,9 +4,49 @@
 
 ## Rulings
 
+### [Controller navigation](../../rulings/controller-navigation.md)
+
+n/a: the controller runs in the browser; the macOS app only configures a worker
+
+### [Controller sign-in](../../rulings/controller-sign-in.md)
+
+n/a: the controller runs in the browser; the macOS app only configures a worker
+
 ### [Design tokens](../../rulings/tokens.md)
 
 Use generated worker spacing and native semantic colors.
+
+### [Execution history](../../rulings/execution-history.md)
+
+n/a: the controller runs in the browser; the macOS app only configures a worker
+
+### [New work](../../rulings/new-work.md)
+
+n/a: the controller runs in the browser; the macOS app only configures a worker
+
+### [Offline controller](../../rulings/offline-controller.md)
+
+n/a: the controller runs in the browser; the macOS app only configures a worker
+
+### [Operator approvals](../../rulings/operator-approvals.md)
+
+n/a: the controller runs in the browser; the macOS app only configures a worker
+
+### [Phone pairing](../../rulings/phone-pairing.md)
+
+n/a: the controller runs in the browser; the macOS app only configures a worker
+
+### [Project environments](../../rulings/project-environments.md)
+
+n/a: the controller runs in the browser; the macOS app only configures a worker
+
+### [Standing agents](../../rulings/standing-agents.md)
+
+n/a: the controller runs in the browser; the macOS app only configures a worker
+
+### [Worker enrollment](../../rulings/worker-enrollment.md)
+
+n/a: the controller runs in the browser; the macOS app only configures a worker
 
 ### [Worker settings](../../rulings/worker-settings.md)
 
