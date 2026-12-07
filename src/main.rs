@@ -2478,7 +2478,7 @@ fn cleanup(item: &Value, root: &Path) -> Result<(), String> {
 }
 fn worker() -> Result<(), String> {
     let policy = policy::Policy::load()?;
-    let token = config("XENIA_WORKER_TOKEN")?;
+    let token = enrollment::worker_credential()?;
     let url = config("XENIA_CONTROLLER")?;
     transport::validate(&url)?;
     let node = config("XENIA_NODE_ID")?;

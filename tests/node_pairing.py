@@ -76,12 +76,40 @@ with tempfile.TemporaryDirectory(prefix='xenia-node-pair-') as tmp:
         child=subprocess.Popen([binary,'pair'],env=pairenv|{'XENIA_NODE_ID':'cancel-cli'},stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
         waiting=json.loads(child.stdout.readline());stop.touch();child.communicate(timeout=20);assert child.returncode!=0
         assert not any(x['id']==waiting['id'] for x in api('node-pairing/list'))
+        # Headless pairing: the credential goes to a private file, never stdout,
+        # and `xenia worker` reads that file when XENIA_WORKER_TOKEN is unset.
+        stop.unlink()
+        credential=root/'headless.credential';headenv=pairenv|{'XENIA_NODE_ID':'headless','XENIA_CREDENTIAL_FILE':str(credential)}
+        child=subprocess.Popen([binary,'pair'],env=headenv,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
+        waiting=json.loads(child.stdout.readline());assert credential.exists() and credential.read_text()==''
+        hint=child.stderr.readline();assert waiting['code'] in hint and 'headless' in hint,hint
+        decide(waiting);out,_=child.communicate(timeout=20);assert child.returncode==0
+        completed=json.loads(out.strip().splitlines()[-1]);assert completed=={'state':'completed','node_id':'headless','credential_file':str(credential)},completed
+        token=credential.read_text().strip();assert len(token)==64 and token not in out
+        if os.name=='posix':assert credential.stat().st_mode&0o777==0o600
+        again=subprocess.run([binary,'pair'],env=headenv,capture_output=True,text=True,timeout=10)
+        assert again.returncode!=0 and 'already exists' in again.stderr and credential.read_text().strip()==token
+        assert not any(x['node_id']=='headless' for x in api('node-pairing/list'))
+        workerenv={k:v for k,v in headenv.items() if k!='XENIA_WORKER_TOKEN'}|{'XENIA_WORKER_DB':str(root/'headless.db'),'XENIA_PROJECTS_ROOT':str(root),'XENIA_STOP_FILE':str(root/'headless-stop')}
+        if os.name=='posix':
+            credential.chmod(0o644);loose=subprocess.run([binary,'worker'],env=workerenv,capture_output=True,text=True,timeout=10)
+            assert loose.returncode!=0 and 'readable by other users' in loose.stderr,loose.stderr;credential.chmod(0o600)
+        child=subprocess.Popen([binary,'worker'],env=workerenv,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        for _ in range(100):
+            if any(n['id']=='headless' and n['connected_before'] for n in api('workspace')['nodes']):break
+            time.sleep(.1)
+        else: raise AssertionError('Headless worker did not connect with its credential file')
+        (root/'headless-stop').touch();child.wait(timeout=20)
+        api('workers/revoke',{'id':'headless'})
+        cancelfile=root/'cancelled.credential';child=subprocess.Popen([binary,'pair'],env=headenv|{'XENIA_NODE_ID':'headless-cancel','XENIA_CREDENTIAL_FILE':str(cancelfile)},stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
+        json.loads(child.stdout.readline());stop.touch();child.communicate(timeout=20);assert child.returncode!=0 and not cancelfile.exists(),'An unfinished pairing must not leave a credential file'
+        stop.unlink()
         # Root rotation invalidates unfinished requests, without enrolling them.
         stale,proof=request('stale');decide(stale);p.terminate();p.wait(timeout=5);env['XENIA_TOKEN']='synthetic-rotated-enrollment-admin';admin=env['XENIA_TOKEN'];p=start();poll(stale,proof,400)
         for i in range(32): request('bounded-'+str(i))
         api('node-pairing/request',{'node_id':'overflow','name':'Example','platform':'windows','proof':secrets.token_hex(32)},token='',status=400)
         assert len(api('node-pairing/list'))==32
-        print('Node pairing: approval, proof possession, restart, scope, revoke, expiry, denial, cancellation, rotation and bounds: PASS')
+        print('Node pairing: approval, proof possession, restart, scope, revoke, expiry, denial, cancellation, headless credential file, rotation and bounds: PASS')
     finally:
         if child and child.poll() is None:child.kill();child.wait(timeout=5)
         p.terminate();p.wait(timeout=5)

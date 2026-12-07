@@ -35,6 +35,14 @@ The engine's JSON-lines stdout is a private desktop integration channel: its fin
 line contains the credential. Do not pipe `xenia pair` into logs, paste its final
 output into chats, or treat it as a user-facing key exchange command.
 
+Headless workers set `XENIA_CREDENTIAL_FILE` instead. `xenia pair` then creates
+that file (owner-only on Unix, refusing an existing file) before sending the
+request, prints the comparison code to stderr, writes the credential only to the
+file on completion, and leaves no credential on stdout. An unfinished, rejected,
+expired or cancelled request removes the reserved file. `xenia worker` reads the
+file when `XENIA_WORKER_TOKEN` is unset and refuses one readable by group or other
+users. See [headless workers](headless-workers.md).
+
 `POST /api/node-pairing/cancel` requires the same proof-of-possession credential.
 It cancels pending or approved requests before activation. Desktop **Cancel
 request** uses a stop file so the engine can notify the controller. Closing or
@@ -77,4 +85,4 @@ The raw controller listener remains loopback-only. Plain HTTP is accepted by the
 worker only for loopback diagnostics/local workers. A blank desktop controller
 URL selects the old local-port/optional-SSH configuration, preserving existing
 installations. A supplied HTTPS URL takes precedence and starts no SSH tunnel.
-The manual enrollment API remains available for legacy/headless setup.
+The manual enrollment API remains available for legacy setup.
