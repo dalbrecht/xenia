@@ -168,6 +168,40 @@ where
         .map(|(_, free, total)| (free, total))
 }
 
+/// The newest sample, filled by a background thread so that sampling (which can take
+/// seconds on Windows) never delays a heartbeat. Each sample is sent at most once.
+#[derive(Clone, Default)]
+pub struct Latest(std::sync::Arc<std::sync::Mutex<Option<Value>>>);
+
+impl Latest {
+    /// Removes and returns the waiting sample, if any.
+    pub fn take(&self) -> Option<Value> {
+        self.0.lock().ok().and_then(|mut slot| slot.take())
+    }
+
+    fn put(&self, sample: Value) {
+        if let Ok(mut slot) = self.0.lock() {
+            *slot = Some(sample);
+        }
+    }
+}
+
+/// Starts sampling `root`'s host every [`SAMPLE_INTERVAL`] on its own thread.
+pub fn spawn(root: &Path) -> Latest {
+    let latest = Latest::default();
+    let (shared, root) = (latest.clone(), root.to_path_buf());
+    std::thread::spawn(move || {
+        let mut sampler = Sampler::new(&root);
+        loop {
+            if let Some(sample) = sampler.due() {
+                shared.put(sample);
+            }
+            std::thread::sleep(SAMPLE_INTERVAL);
+        }
+    });
+    latest
+}
+
 /// Worker-side sampler; takes at most one sample per [`SAMPLE_INTERVAL`].
 pub struct Sampler {
     system: Option<sysinfo::System>,
@@ -367,6 +401,29 @@ mod tests {
             disk_for(Path::new("relative"), [(Path::new("/"), 1, 1)]),
             None
         );
+    }
+
+    #[test]
+    fn should_hand_each_background_sample_over_once() {
+        let latest = Latest::default();
+        assert!(latest.take().is_none());
+        latest.put(json!({"cpu_percent": 1}));
+        assert_eq!(latest.take(), Some(json!({"cpu_percent": 1})));
+        assert!(latest.take().is_none());
+    }
+
+    #[test]
+    fn should_sample_in_the_background() {
+        let latest = spawn(Path::new("/"));
+        let deadline = Instant::now() + Duration::from_secs(20);
+        // Why: a host without a disk mounted at "/" (Windows) yields no sample; that is allowed.
+        while cfg!(unix) && Instant::now() < deadline {
+            if let Some(sample) = latest.take() {
+                validate(&sample).unwrap();
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
     }
 
     #[test]
