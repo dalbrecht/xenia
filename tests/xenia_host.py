@@ -155,6 +155,14 @@ class InstallTests(HostCase):
         self.assertIn(xenia_host.UPDATER_LABEL, self.launchd.pids)
         self.assertEqual((self.home / "bin" / "xenia-host.py").read_text(), "# updater v0.2.0\n")
 
+    def test_should_install_from_a_local_tarball(self):
+        self.releases.publish("v0.2.1")
+        archive = self.releases.store / xenia_host.asset_name("v0.2.1", TARGET)
+        self.releases.latest = None  # nothing is downloaded
+        outcome = self.host.install(self.roles, None, self.agents, archive)
+        self.assertEqual(outcome["result"], "updated")
+        self.assertEqual(self.version(), "0.2.1")
+
     def test_should_install_again_after_uninstall(self):
         self.install()
         self.assertEqual(self.host.uninstall()["result"], "uninstalled")

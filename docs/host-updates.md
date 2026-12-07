@@ -19,7 +19,10 @@ python3 scripts/xenia-host.py install worker              # a headless worker
 python3 scripts/xenia-host.py install controller worker   # one Mac doing both
 ```
 
-`--version v0.3.0` installs a specific release; `--listen 127.0.0.1:<port>` moves the
+`--version v0.3.0` installs a specific release; before any release has a tarball for your Mac,
+`./scripts/build-release.sh && ./scripts/package-release.sh v<version> aarch64-apple-darwin target/release/xenia dist`
+and `install … --from-tarball dist/xenia-v<version>-aarch64-apple-darwin.tar.gz` installs a local
+build, and later updates come from GitHub; `--listen 127.0.0.1:<port>` moves the
 controller off 8080. The agents copy this shell's `PATH` and every `XENIA_*` setting except
 tokens (for example `XENIA_ALLOWED_ORIGINS`, `XENIA_PROJECTS_ROOT`, `XENIA_CAPACITY` and the
 local permissions), so set those before installing, or run `uninstall` and `install` again to

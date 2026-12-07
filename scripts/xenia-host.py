@@ -279,6 +279,28 @@ class Host:
 
     # download
 
+    def unpack_local(self, archive: pathlib.Path) -> pathlib.Path:
+        """Unpacks a tarball built on this machine with scripts/package-release.sh, for a first
+        install before a release carries this host's tarball. Later updates come from GitHub."""
+        name = archive.name
+        if not name.endswith(".tar.gz") or not name.startswith("xenia-v"):
+            raise HostError(f"{archive} is not a xenia-<tag>-<target>.tar.gz from scripts/package-release.sh.")
+        self.releases_dir.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=self.releases_dir, prefix=".local-") as scratch:
+            unpacked = pathlib.Path(scratch)
+            safe_extract(archive, unpacked)
+            root = unpacked / name[: -len(".tar.gz")]
+            for required in ("xenia", "VERSION", "run-controller.sh"):
+                if not (root / required).is_file():
+                    raise HostError(f"{name} is missing {required}; not installing it.")
+            version = (root / "VERSION").read_text().strip()
+            parse_version(version)
+            destination = self.releases_dir / version
+            if destination.exists():
+                shutil.rmtree(destination)
+            os.replace(root, destination)
+        return destination
+
     def fetch(self, tag: str) -> pathlib.Path:
         version = ".".join(str(part) for part in parse_version(tag))
         destination = self.releases_dir / version
@@ -489,7 +511,7 @@ class Host:
                 self.state.pop("last_update", None)
             return self.record({**outcome, "manual": True, "database_restored_from": str(database) if database else None})
 
-    def install(self, roles: list, tag, agents: "Agents") -> dict:
+    def install(self, roles: list, tag, agents: "Agents", tarball=None) -> dict:
         with self.lock():
             if self.current.exists():
                 raise HostError("Xenia is already installed here. Use `update`, or `uninstall` first.")
@@ -499,7 +521,9 @@ class Host:
             if "controller" in roles and controller_health(self.settings.get("listen", DEFAULT_LISTEN)) is not None:
                 raise HostError("A controller already answers on that port. Stop it first.")
             self.state["roles"] = roles
-            release = self.fetch(tag or self.releases.latest_tag())
+            release = self.unpack_local(tarball) if tarball else self.fetch(tag or self.releases.latest_tag())
+            if not (release / "xenia-host.py").is_file():
+                raise HostError(f"{release} has no xenia-host.py; package it with this checkout's scripts/package-release.sh.")
             agents.write(self, release)
             outcome = self.switch_to(release)
             if outcome["result"] == "updated":
@@ -597,6 +621,8 @@ def main(argv=None) -> int:
     install = commands.add_parser("install", help="install the latest (or --version) release and the agents")
     install.add_argument("roles", nargs="+", choices=("controller", "worker"))
     install.add_argument("--version", help="release tag, for example v0.2.0")
+    install.add_argument("--from-tarball", type=pathlib.Path,
+                         help="install a tarball built here with scripts/package-release.sh instead of downloading")
     install.add_argument("--listen", default=DEFAULT_LISTEN, help=f"controller address (default {DEFAULT_LISTEN})")
     update = commands.add_parser("update", help="install the latest release if it is newer")
     update.add_argument("--check", action="store_true", help="only report whether an update is available")
@@ -622,7 +648,7 @@ def main(argv=None) -> int:
         if "worker" in args.roles and not (worker_home / "worker.json").exists():
             raise HostError(f"No paired worker in {worker_home}. Run `xenia pair <controller>` first (docs/headless-workers.md).")
         result = host.install(sorted(set(args.roles)), args.version,
-                              Agents(pathlib.Path.home() / "Library/Logs/xenia", dict(os.environ)))
+                              Agents(pathlib.Path.home() / "Library/Logs/xenia", dict(os.environ)), args.from_tarball)
     elif args.command == "update":
         result = host.retry() if args.retry else host.update(check_only=args.check)
     elif args.command == "rollback":
