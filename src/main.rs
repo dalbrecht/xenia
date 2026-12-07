@@ -17,7 +17,7 @@ use std::{
     io::{Read, Write},
     path::{Path, PathBuf},
     process::{Command, Stdio},
-    sync::{Arc, Mutex},
+    sync::{Arc, Mutex, OnceLock},
     thread,
     time::Duration,
 };
@@ -1131,6 +1131,63 @@ fn response(status: u16, content: impl Into<Bytes>, content_type: &str) -> HttpR
         .unwrap()
 }
 
+/// Browser origins allowed to call the API from another site, e.g. the Monti phone app.
+static ALLOWED_ORIGINS: OnceLock<Vec<String>> = OnceLock::new();
+
+/// Parses `XENIA_ALLOWED_ORIGINS`: comma-separated `http(s)://host[:port]` origins. Anything else
+/// (paths, wildcards, other schemes) is dropped, so a typo can never open the API to every site.
+fn parse_allowed_origins(raw: &str) -> Vec<String> {
+    raw.split(',')
+        .map(|origin| origin.trim().trim_end_matches('/'))
+        .filter(|origin| {
+            let rest = origin
+                .strip_prefix("https://")
+                .or_else(|| origin.strip_prefix("http://"));
+            rest.is_some_and(|host| !host.is_empty() && !host.contains(['/', '*', ' ']))
+        })
+        .map(str::to_owned)
+        .collect()
+}
+
+fn allowed_origins() -> &'static [String] {
+    ALLOWED_ORIGINS.get_or_init(|| {
+        parse_allowed_origins(&env::var("XENIA_ALLOWED_ORIGINS").unwrap_or_default())
+    })
+}
+
+/// Returns `origin` when it is exactly one of `allowed`; browsers send no `Origin` for same-site
+/// navigation, and an unlisted origin simply gets no CORS headers, so the browser blocks it.
+fn cors_origin<'a>(origin: Option<&'a str>, allowed: &[String]) -> Option<&'a str> {
+    origin.filter(|origin| allowed.iter().any(|candidate| candidate == origin))
+}
+
+/// Adds the CORS headers that let `origin` read the response with a bearer token. No cookies are
+/// involved, so credentials stay off.
+fn with_cors(mut response: HttpResponse, origin: Option<&str>) -> HttpResponse {
+    if let Some(origin) = origin {
+        if let Ok(value) = hyper::header::HeaderValue::from_str(origin) {
+            let headers = response.headers_mut();
+            headers.insert("Access-Control-Allow-Origin", value);
+            headers.insert(
+                "Access-Control-Allow-Headers",
+                hyper::header::HeaderValue::from_static("authorization, content-type"),
+            );
+            headers.insert(
+                "Access-Control-Allow-Methods",
+                hyper::header::HeaderValue::from_static("GET, POST, OPTIONS"),
+            );
+            headers.insert(
+                "Access-Control-Max-Age",
+                hyper::header::HeaderValue::from_static("600"),
+            );
+        }
+    }
+    response
+        .headers_mut()
+        .append("Vary", hyper::header::HeaderValue::from_static("Origin"));
+    response
+}
+
 fn controller() -> Result<(), String> {
     let token = config("XENIA_TOKEN")?;
     if token.len() < 24 {
@@ -1256,7 +1313,21 @@ async fn handle_request(
         };
         return Ok(result);
     }
+    let origin = cors_origin(
+        req.headers()
+            .get(hyper::header::ORIGIN)
+            .and_then(|value| value.to_str().ok()),
+        allowed_origins(),
+    )
+    .map(str::to_owned);
     let method = req.method().clone();
+    if method == Method::OPTIONS {
+        let status = if origin.is_some() { 204 } else { 403 };
+        return Ok(with_cors(
+            response(status, "", "text/plain"),
+            origin.as_deref(),
+        ));
+    }
     let supplied = req
         .headers()
         .get(hyper::header::AUTHORIZATION)
@@ -1285,14 +1356,15 @@ async fn handle_request(
         handle_api(&db, &token, &method, &path, &supplied, &body)
     })
     .await;
-    Ok(match result {
+    let result = match result {
         Ok(Ok(response)) => response,
         Ok(Err(error)) => {
             eprintln!("Request error: {error}");
             response(500, "Internal error", "text/plain")
         }
         Err(_) => response(500, "Internal error", "text/plain"),
-    })
+    };
+    Ok(with_cors(result, origin.as_deref()))
 }
 
 fn handle_api(
@@ -2628,6 +2700,55 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn allowed_origins_keep_only_exact_http_origins() {
+        assert_eq!(
+            parse_allowed_origins(
+                " https://mac.example.ts.net:5375/ ,http://127.0.0.1:5375,*,https://a/b,ftp://x,,https://"
+            ),
+            vec!["https://mac.example.ts.net:5375", "http://127.0.0.1:5375"]
+        );
+        assert!(parse_allowed_origins("").is_empty());
+    }
+
+    #[test]
+    fn cors_origin_matches_exactly() {
+        let allowed = vec!["https://monti.example:5375".to_owned()];
+        assert_eq!(
+            cors_origin(Some("https://monti.example:5375"), &allowed),
+            Some("https://monti.example:5375")
+        );
+        assert_eq!(
+            cors_origin(Some("https://monti.example:5376"), &allowed),
+            None
+        );
+        assert_eq!(cors_origin(Some("https://evil.example"), &allowed), None);
+        assert_eq!(cors_origin(None, &allowed), None);
+    }
+
+    #[test]
+    fn with_cors_adds_headers_only_for_an_allowed_origin() {
+        let allowed = with_cors(
+            response(200, "{}", "application/json"),
+            Some("https://m.example"),
+        );
+        assert_eq!(
+            allowed.headers()["Access-Control-Allow-Origin"],
+            "https://m.example"
+        );
+        assert_eq!(
+            allowed.headers()["Access-Control-Allow-Headers"],
+            "authorization, content-type"
+        );
+        assert_eq!(allowed.headers()["Vary"], "Origin");
+        let refused = with_cors(response(200, "{}", "application/json"), None);
+        assert!(refused
+            .headers()
+            .get("Access-Control-Allow-Origin")
+            .is_none());
+        assert_eq!(refused.headers()["Vary"], "Origin");
+    }
     #[test]
     #[cfg(windows)]
     fn external_paths_preserve_identity_without_verbatim_prefixes() {
