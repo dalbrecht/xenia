@@ -31,6 +31,7 @@ mod environment;
 mod github_runners;
 mod history;
 mod host_metrics;
+mod job_diffs;
 mod job_messages;
 mod monti_link;
 mod notify;
@@ -207,6 +208,7 @@ fn setup(path: &str) -> Result<Connection, String> {
     always_on::setup(&db)?;
     host_metrics::setup(&db)?;
     job_messages::setup(&db)?;
+    job_diffs::setup(&db)?;
     github_runners::setup(&db)?;
     monti_link::setup(&db)?;
     notify::setup(&db)?;
@@ -378,6 +380,12 @@ fn api_locked(db: &Db, method: &Method, path: &str, v: Value) -> Result<Value, S
         return Ok(result);
     }
     if let Some(result) = github_runners::handle(&db, method, path, &v, now())? {
+        return Ok(result);
+    }
+    if method == Method::POST && path == "/api/diff/report" {
+        return job_diffs::record(&db, &v, now());
+    }
+    if let Some(result) = job_diffs::handle(&db, method, path, &v)? {
         return Ok(result);
     }
     if method == Method::POST && path == "/api/messages/ack" {
@@ -1569,6 +1577,7 @@ fn handle_api(
             | "/api/approval/ack"
             | "/api/approval/withdraw"
             | "/api/messages/ack"
+            | "/api/diff/report"
             | "/api/report"
             | "/api/cleanup/claim"
             | "/api/cleanup/report"
@@ -2071,6 +2080,7 @@ fn work(
         }
     }
     let mut environment_context: Option<(Value, PathBuf)> = None;
+    let mut diff_context: Option<(PathBuf, PathBuf)> = None;
     let mut run = || -> Result<(String, String, String), String> {
         let mut job = job.clone();
         let project = field(&job, "project")?;
@@ -2156,6 +2166,7 @@ fn work(
             .cloned()
             .unwrap_or(json!({"mode":"native"}));
         environment_context = Some((environment.clone(), path.clone()));
+        diff_context = Some((path.clone(), checkout.clone()));
         if environment["mode"] == "container"
             && env::var("XENIA_PROVIDER_BROKER").as_deref() == Ok("1")
         {
@@ -2525,6 +2536,19 @@ fn work(
         ) {
             if control["state"] == "cancel_requested" {
                 outcome = Ok(("canceled".into(), String::new(), String::new()));
+            }
+        }
+    }
+    // Best effort: a review without a diff still works, so a failed capture never changes the outcome.
+    if let (Ok((state, _, _)), Some((worktree, checkout))) = (&outcome, &diff_context) {
+        if state == "succeeded" {
+            match job_diffs::capture(worktree, checkout, &jobid, &node) {
+                Ok(diff) => {
+                    if let Err(error) = enqueue_to(&outbox, "/api/diff/report", diff) {
+                        eprintln!("Could not persist the run's changes: {error}");
+                    }
+                }
+                Err(error) => eprintln!("Could not capture the run's changes: {error}"),
             }
         }
     }

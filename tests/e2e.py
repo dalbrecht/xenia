@@ -106,7 +106,7 @@ try:
  until(lambda:all((pathlib.Path(j['worktree'])/'result.txt').exists() for j in both),10)
  assert [(pathlib.Path(j['worktree'])/'result.txt').read_text() for j in both]==['a','b']
  assert not (repo/'result.txt').exists() and not subprocess.check_output(['git','-C',str(repo),'status','--porcelain'],text=True)
- until(lambda:all(j['state']=='succeeded' for j in parallel_jobs()),20);req('nodes/capacity',{'id':'test','capacity':1});print('parallel jobs use isolated worktrees and preserve the main checkout: PASS')
+ until(lambda:all(j['state']=='succeeded' for j in parallel_jobs()),20);diff=req('diff',{'id':parallel[0]});assert diff['available'] and {'path':'result.txt','added':None,'removed':None,'untracked':True} in diff['files'],diff;print('a finished run reports its changes for review: PASS');req('nodes/capacity',{'id':'test','capacity':1});print('parallel jobs use isolated worktrees and preserve the main checkout: PASS')
  draining=req('jobs',{'project_id':project,'runner':'codex','prompt':'drain'})['id']; drainjob=lambda:next(j for j in req('state')['jobs'] if j['id']==draining)
  until(lambda:drainjob()['state']=='running'); (root/'stop').touch()
  waiting=req('jobs',{'project_id':project,'runner':'codex','prompt':'after stop'})['id']; waitingjob=lambda:next(j for j in req('state')['jobs'] if j['id']==waiting)
