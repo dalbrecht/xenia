@@ -430,6 +430,13 @@ class Host:
 
     def _start_roles(self, version: str) -> list:
         """Starts each role from `current`; returns the roles that did not come up."""
+        try:
+            return self._start_roles_unguarded(version)
+        except (OSError, subprocess.CalledProcessError):
+            # Why: launchctl refusing a start is a failed start too, and must reach the rollback.
+            return [role for role in self.roles]
+
+    def _start_roles_unguarded(self, version: str) -> list:
         failed = []
         if "controller" in self.roles:
             self.services.start(LABELS["controller"])
@@ -498,6 +505,18 @@ class Host:
             if outcome["result"] == "updated":
                 self.services.start(UPDATER_LABEL)
             return self.record({**outcome, "installed": True})
+
+    def uninstall(self) -> dict:
+        """Removes the agents and the `current`/`previous` links, so `install` can run again;
+        downloaded releases, snapshots and all controller and worker data stay."""
+        with self.lock():
+            for label in (UPDATER_LABEL, LABELS["worker"], LABELS["controller"]):
+                self.services.remove(label)
+            for link in (self.current, self.previous):
+                with contextlib.suppress(FileNotFoundError):
+                    link.unlink()
+            self.state.pop("last_update", None)
+            return self.record({"result": "uninstalled", "kept": str(self.home)})
 
     def status(self) -> dict:
         previous = self.previous / "VERSION"
@@ -598,7 +617,9 @@ def main(argv=None) -> int:
             raise HostError("--listen must be 127.0.0.1:<port>; put Tailscale Serve or a proxy in front for other devices.")
         host.settings["listen"] = args.listen
         worker_home = pathlib.Path(os.environ.get("XENIA_WORKER_HOME") or pathlib.Path.home() / ".xenia-worker")
-        if "worker" in args.roles and not (worker_home / "worker.json").exists() and "XENIA_WORKER_TOKEN" not in os.environ:
+        # Why: tokens never go into a plist, so only a worker paired with `xenia pair` (saved to disk)
+        # can run as an agent.
+        if "worker" in args.roles and not (worker_home / "worker.json").exists():
             raise HostError(f"No paired worker in {worker_home}. Run `xenia pair <controller>` first (docs/headless-workers.md).")
         result = host.install(sorted(set(args.roles)), args.version,
                               Agents(pathlib.Path.home() / "Library/Logs/xenia", dict(os.environ)))
@@ -609,9 +630,7 @@ def main(argv=None) -> int:
     elif args.command == "status":
         result = host.status()
     else:
-        for label in (UPDATER_LABEL, LABELS["worker"], LABELS["controller"]):
-            services.remove(label)
-        result = {"result": "uninstalled", "kept": str(home)}
+        result = host.uninstall()
     print(json.dumps(result, indent=2))
     return 1 if result.get("result") == "rolled_back" else 0
 

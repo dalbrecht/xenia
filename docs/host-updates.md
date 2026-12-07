@@ -22,8 +22,9 @@ python3 scripts/xenia-host.py install controller worker   # one Mac doing both
 `--version v0.3.0` installs a specific release; `--listen 127.0.0.1:<port>` moves the
 controller off 8080. The agents copy this shell's `PATH` and every `XENIA_*` setting except
 tokens (for example `XENIA_ALLOWED_ORIGINS`, `XENIA_PROJECTS_ROOT`, `XENIA_CAPACITY` and the
-local permissions), so set those before installing, or install again after `uninstall` to
-change them. The controller keeps its token and database in `~/.local/share/xenia`; the worker
+local permissions), so set those before installing, or run `uninstall` and `install` again to
+change them. Only a worker paired with `xenia pair` can run as an agent, because tokens are
+never written into an agent. The controller keeps its token and database in `~/.local/share/xenia`; the worker
 keeps its identity in `~/.xenia-worker`.
 
 | Agent | What it does | Log (`~/Library/Logs/xenia/`) |
@@ -72,7 +73,7 @@ python3 ~/.local/share/xenia/engine/bin/xenia-host.py status
 python3 ~/.local/share/xenia/engine/bin/xenia-host.py update --check
 python3 ~/.local/share/xenia/engine/bin/xenia-host.py update [--retry]
 python3 ~/.local/share/xenia/engine/bin/xenia-host.py rollback
-python3 ~/.local/share/xenia/engine/bin/xenia-host.py uninstall   # agents only; data stays
+python3 ~/.local/share/xenia/engine/bin/xenia-host.py uninstall   # agents and links; releases and data stay
 ```
 
 ## Not yet verified

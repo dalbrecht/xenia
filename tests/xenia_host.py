@@ -155,6 +155,14 @@ class InstallTests(HostCase):
         self.assertIn(xenia_host.UPDATER_LABEL, self.launchd.pids)
         self.assertEqual((self.home / "bin" / "xenia-host.py").read_text(), "# updater v0.2.0\n")
 
+    def test_should_install_again_after_uninstall(self):
+        self.install()
+        self.assertEqual(self.host.uninstall()["result"], "uninstalled")
+        self.assertEqual(self.launchd.plists, {})
+        self.assertFalse((self.home / "current").exists())
+        self.assertEqual(self.host.install(self.roles, None, self.agents)["result"], "updated")
+        self.assertEqual(self.version(), "0.2.0")
+
     def test_should_refuse_while_the_old_controller_agent_runs(self):
         self.launchd.legacy_loaded = True
         with self.assertRaisesRegex(xenia_host.HostError, "macos-controller.py"):
@@ -231,6 +239,22 @@ class UpdateTests(HostCase):
         self.assertIn(WORKER, self.launchd.pids)
         self.assertEqual(self.host.update()["result"], "skipped")
         self.assertEqual(self.host.retry()["result"], "rolled_back")
+
+    def test_should_roll_back_when_launchd_refuses_to_start_the_new_release(self):
+        import subprocess
+        self.releases.publish("v0.3.0")
+        real_start = self.launchd.start
+
+        def refuse(label):
+            if self.version() == "0.3.0":
+                raise subprocess.CalledProcessError(5, ["launchctl", "bootstrap"])
+            real_start(label)
+        self.launchd.start = refuse
+        outcome = self.host.update()
+        self.assertEqual(outcome["result"], "rolled_back")
+        self.assertTrue(outcome["restored"])
+        self.assertEqual(self.version(), "0.2.0")
+        self.assertEqual((self.data / "controller.db").read_bytes(), b"old")
 
     def test_should_refuse_a_checksum_mismatch_before_touching_services(self):
         self.releases.publish("v0.3.0", bad_checksum=True)
