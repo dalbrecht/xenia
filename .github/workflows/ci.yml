@@ -92,6 +92,9 @@ jobs:
       - name: Native Windows runner launcher
         if: runner.os == 'Windows'
         run: python tests/windows_runner.py
+      - name: Host updater
+        if: runner.os != 'Windows'
+        run: python3 tests/xenia_host.py
       - name: Check web JavaScript
         run: node --check web/app.js
       - name: Check agent controls

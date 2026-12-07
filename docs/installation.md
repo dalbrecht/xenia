@@ -46,6 +46,8 @@ On first launch the script uses OpenSSL to create a random token at `~/.local/sh
 
 ### Run the controller at macOS login
 
+To run the controller from releases and have it update itself, use `python3 scripts/xenia-host.py install controller` instead; see [host updates](host-updates.md). The LaunchAgent below runs your own build.
+
 Instead of keeping a terminal open, install the optional per-user LaunchAgent after building the release engine:
 
 ```sh
