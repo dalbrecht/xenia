@@ -33,7 +33,15 @@ pub trait Monti {
     fn call(&self, method: &str, path: &str, body: Value) -> std::result::Result<Value, Refusal>;
 }
 
+impl<T: Monti + ?Sized> Monti for &T {
+    fn call(&self, method: &str, path: &str, body: Value) -> std::result::Result<Value, Refusal> {
+        (**self).call(method, path, body)
+    }
+}
+
 /// Monti over HTTP, configured by `XENIA_MONTI_URL` and `XENIA_MONTI_TOKEN` (a Monti worker token).
+/// The token is optional: worker agents bring their own (see `worker_agents`).
+#[derive(Clone)]
 pub struct HttpMonti {
     url: String,
     token: String,
@@ -41,20 +49,21 @@ pub struct HttpMonti {
 }
 
 impl HttpMonti {
-    /// Reads the configuration; `None` when Monti is not configured.
+    /// Reads the configuration; `None` when `XENIA_MONTI_URL` is not set.
     pub fn from_env() -> Result<Option<Self>> {
-        let (Ok(url), Ok(token)) = (
-            std::env::var("XENIA_MONTI_URL"),
-            std::env::var("XENIA_MONTI_TOKEN"),
-        ) else {
+        let Ok(url) = std::env::var("XENIA_MONTI_URL") else {
             return Ok(None);
         };
         crate::transport::validate(&url).map_err(|e| format!("XENIA_MONTI_URL: {e}"))?;
-        if token.trim().is_empty() {
-            return Err(
-                "XENIA_MONTI_TOKEN is empty; issue a token for Monti's Xenia worker".into(),
-            );
-        }
+        let token = match std::env::var("XENIA_MONTI_TOKEN") {
+            Ok(token) if token.trim().is_empty() => {
+                return Err(
+                    "XENIA_MONTI_TOKEN is empty; issue a token for Monti's Xenia worker".into(),
+                )
+            }
+            Ok(token) => token,
+            Err(_) => String::new(),
+        };
         let agent = ureq::Agent::config_builder()
             .timeout_global(Some(Duration::from_secs(10)))
             .max_redirects(0)
@@ -68,6 +77,19 @@ impl HttpMonti {
             agent,
         }))
     }
+
+    /// Whether `XENIA_MONTI_TOKEN` was set, which manually started runs need.
+    pub fn has_token(&self) -> bool {
+        !self.token.is_empty()
+    }
+
+    /// The same Monti, called with another worker's token.
+    pub fn with_token(&self, token: &str) -> Self {
+        Self {
+            token: token.to_owned(),
+            ..self.clone()
+        }
+    }
 }
 
 impl Monti for HttpMonti {
@@ -75,6 +97,7 @@ impl Monti for HttpMonti {
         let url = format!("{}{path}", self.url);
         let auth = format!("Bearer {}", self.token);
         let sent = match method {
+            "GET" => self.agent.get(&url).header("Authorization", &auth).call(),
             "PUT" => self
                 .agent
                 .put(&url)
@@ -114,7 +137,20 @@ impl Monti for HttpMonti {
 
 pub fn setup(db: &Connection) -> Result<()> {
     db.execute_batch("CREATE TABLE IF NOT EXISTS monti_links(job_id TEXT PRIMARY KEY, ticket_id TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'claimed', error TEXT, updated INTEGER NOT NULL);")
-        .map_err(|e| e.to_string())
+        .map_err(|e| e.to_string())?;
+    // `agent_id`: the worker agent whose Monti token claimed the ticket; NULL for manual runs.
+    // `agent_counted`: whether the agent's failure count has seen this run's outcome.
+    for sql in [
+        "ALTER TABLE monti_links ADD COLUMN agent_id TEXT",
+        "ALTER TABLE monti_links ADD COLUMN agent_counted INTEGER NOT NULL DEFAULT 0",
+    ] {
+        if let Err(e) = db.execute(sql, []) {
+            if !e.to_string().contains("duplicate column name") {
+                return Err(e.to_string());
+            }
+        }
+    }
+    Ok(())
 }
 
 /// Monti ticket ids are UUIDs; anything else is refused before it reaches a URL.
@@ -188,6 +224,7 @@ pub fn prepare(
 pub fn settle(
     db: &crate::Db,
     monti: Option<&dyn Monti>,
+    agent: Option<&str>,
     pending: Option<Pending>,
     created: &Result<Value>,
     at: i64,
@@ -200,8 +237,8 @@ pub fn settle(
             .lock()
             .map_err(|e| e.to_string())?
             .execute(
-                "INSERT INTO monti_links(job_id,ticket_id,updated) VALUES(?1,?2,?3)",
-                params![pending.job_id, pending.ticket_id, at],
+                "INSERT INTO monti_links(job_id,ticket_id,updated,agent_id) VALUES(?1,?2,?3,?4)",
+                params![pending.job_id, pending.ticket_id, at, agent],
             )
             .map(|_| ())
             .map_err(|e| e.to_string()),
@@ -227,17 +264,24 @@ struct Due {
     branch: Option<String>,
     worktree: Option<String>,
     error: Option<String>,
+    /// The claiming worker agent's Monti token; `None` means the controller's own token.
+    token: Option<String>,
 }
 
 const LIVE: [&str; 4] = ["queued", "running", "cancel_requested", "unknown"];
 
+/// Returns the Monti to call with a worker agent's token, or with the controller's own token
+/// when given `None`. `None` back means that Monti cannot be called.
+pub type Connect<'a> = dyn Fn(Option<&str>) -> Option<Box<dyn Monti + 'a>> + 'a;
+
 /// Refreshes claims of live runs and reports finished ones. Safe to call repeatedly: a report
-/// that Monti could not receive is retried next time, and a refused one is recorded.
-pub fn tick(db: &crate::Db, monti: &dyn Monti, at: i64) -> Result<()> {
+/// that Monti could not receive is retried next time, and a refused one is recorded. Each run
+/// talks to Monti as the worker that claimed it, so a worker agent's claim stays its own.
+pub fn tick(db: &crate::Db, connect: &Connect<'_>, at: i64) -> Result<()> {
     let due: Vec<Due> = {
         let db = db.lock().map_err(|e| e.to_string())?;
         let mut stmt = db
-            .prepare("SELECT l.job_id,l.ticket_id,j.state,j.node_id,j.branch,j.worktree,j.error FROM monti_links l JOIN jobs j ON j.id=l.job_id WHERE l.state='claimed' ORDER BY l.updated")
+            .prepare("SELECT l.job_id,l.ticket_id,j.state,j.node_id,j.branch,j.worktree,j.error,a.monti_token FROM monti_links l JOIN jobs j ON j.id=l.job_id LEFT JOIN worker_agents a ON a.id=l.agent_id WHERE l.state='claimed' ORDER BY l.updated")
             .map_err(|e| e.to_string())?;
         let rows = stmt
             .query_map([], |r| {
@@ -249,19 +293,36 @@ pub fn tick(db: &crate::Db, monti: &dyn Monti, at: i64) -> Result<()> {
                     branch: r.get(4)?,
                     worktree: r.get(5)?,
                     error: r.get(6)?,
+                    token: r.get(7)?,
                 })
             })
             .map_err(|e| e.to_string())?;
         rows.collect::<std::result::Result<_, _>>()
             .map_err(|e| e.to_string())?
     };
-    if due.iter().any(|d| LIVE.contains(&d.state.as_str())) {
+    let mut beating: Vec<Option<&str>> = Vec::new();
+    for run in due.iter().filter(|d| LIVE.contains(&d.state.as_str())) {
+        if !beating.contains(&run.token.as_deref()) {
+            beating.push(run.token.as_deref());
+        }
+    }
+    for token in beating {
+        let Some(monti) = connect(token) else {
+            continue;
+        };
         if let Err(refusal) = monti.call("POST", "/api/v1/heartbeat", json!({})) {
             eprintln!("Monti heartbeat: {}", refusal.message);
         }
     }
     for run in due.iter().filter(|d| !LIVE.contains(&d.state.as_str())) {
-        let outcome = report(monti, run);
+        let Some(monti) = connect(run.token.as_deref()) else {
+            eprintln!(
+                "Monti report for job {}: no Monti token for this run",
+                run.job_id
+            );
+            continue;
+        };
+        let outcome = report(monti.as_ref(), run);
         let (state, error) = match outcome {
             Ok(state) => (state, None),
             Err(refusal) if refusal.is_final() => ("failed", Some(refusal.message)),
@@ -325,7 +386,7 @@ pub fn handle(db: &Connection, method: &Method, path: &str) -> Result<Option<Val
     if method != Method::GET || path != "/api/monti-links" {
         return Ok(None);
     }
-    let links = crate::list(db, "SELECT job_id,ticket_id,state,error,updated FROM monti_links ORDER BY updated DESC LIMIT 200", &["job_id", "ticket_id", "state", "error", "updated"])?;
+    let links = crate::list(db, "SELECT job_id,ticket_id,state,error,updated,agent_id FROM monti_links ORDER BY updated DESC LIMIT 200", &["job_id", "ticket_id", "state", "error", "updated", "agent_id"])?;
     Ok(Some(json!({"links":links})))
 }
 
@@ -387,6 +448,7 @@ mod tests {
         let db = Connection::open_in_memory().unwrap();
         db.execute_batch("CREATE TABLE jobs(id TEXT PRIMARY KEY, state TEXT NOT NULL, node_id TEXT, branch TEXT, worktree TEXT, error TEXT);").unwrap();
         setup(&db).unwrap();
+        crate::worker_agents::setup(&db).unwrap();
         Arc::new(Mutex::new(db))
     }
 
@@ -494,11 +556,20 @@ mod tests {
                 job_id: "j1".into(),
             })
         };
-        settle(&db, Some(&monti), pending(), &Ok(json!({"id":"j1"})), 5).unwrap();
+        settle(
+            &db,
+            Some(&monti),
+            None,
+            pending(),
+            &Ok(json!({"id":"j1"})),
+            5,
+        )
+        .unwrap();
         assert_eq!(link_state(&db, "j1"), ("claimed".into(), None));
         settle(
             &db,
             Some(&monti),
+            None,
             pending(),
             &Err("Project not found".into()),
             5,
@@ -508,8 +579,8 @@ mod tests {
             monti.calls.borrow()[0].2["reason"],
             "Xenia could not create the job: Project not found"
         );
-        settle(&db, None, None, &Ok(json!({})), 5).unwrap();
-        settle(&db, None, pending(), &Err("x".into()), 5).unwrap();
+        settle(&db, None, None, None, &Ok(json!({})), 5).unwrap();
+        settle(&db, None, None, pending(), &Err("x".into()), 5).unwrap();
     }
 
     #[test]
@@ -519,7 +590,7 @@ mod tests {
         job(&db, "live", "running");
         job(&db, "done", "succeeded");
         job(&db, "broken", "failed");
-        tick(&db, &monti, 10).unwrap();
+        tick(&db, &|_| Some(Box::new(&monti) as Box<dyn Monti>), 10).unwrap();
         let paths = monti.paths();
         assert_eq!(paths[0], "POST /api/v1/heartbeat");
         assert!(paths.contains(&format!("PUT /api/v1/tickets/{TICKET}/run")));
@@ -549,16 +620,16 @@ mod tests {
             .unwrap();
         monti.refuse("/release", 0);
         monti.refuse("/heartbeat", 0);
-        tick(&db, &monti, 20).unwrap();
+        tick(&db, &|_| Some(Box::new(&monti) as Box<dyn Monti>), 20).unwrap();
         assert_eq!(link_state(&db, "live").0, "claimed", "an outage retries");
         monti.refuse("/release", 409);
-        tick(&db, &monti, 30).unwrap();
+        tick(&db, &|_| Some(Box::new(&monti) as Box<dyn Monti>), 30).unwrap();
         assert_eq!(
             link_state(&db, "live"),
             ("failed".into(), Some("refused 409".into()))
         );
         monti.calls.borrow_mut().clear();
-        tick(&db, &monti, 40).unwrap();
+        tick(&db, &|_| Some(Box::new(&monti) as Box<dyn Monti>), 40).unwrap();
         assert!(monti.calls.borrow().is_empty(), "nothing left to do");
     }
 

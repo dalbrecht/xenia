@@ -304,7 +304,51 @@ worktree; a failed, canceled or interrupted job releases the claim with the
 reason. A report Monti cannot receive is retried; one it refuses is recorded.
 `GET /api/monti-links` lists each linked job's `ticket_id`, `state` (`claimed`,
 `reported`, `released` or `failed`) and `error`. Without the two variables,
-jobs work as before and a `monti_ticket_id` is refused.
+jobs work as before and a `monti_ticket_id` is refused (it is also refused
+when only `XENIA_MONTI_URL` is set).
+
+### Worker agents
+
+A worker agent is a standing worker that works Monti's ready queue without
+anyone pressing **Run with an agent**. Each agent is bound to one machine and
+one runner, and acts as its own Monti worker. See the
+[spec](worker-agents-spec.md) for the full design.
+
+1. In Monti, register a worker for the agent (`POST /api/v1/workers`) with the
+   resource tags it should take as capabilities. Then issue its actor a token
+   with write scope.
+2. Start the controller with `XENIA_MONTI_URL`. `XENIA_MONTI_TOKEN` is only
+   needed for manually started runs.
+3. Create the agent with
+   `POST /api/worker-agents {"name","node_id","runner","monti_token"}`, plus
+   optional `instructions`, `max_concurrent` (default 1, up to the machine's
+   capacity) and `poll_seconds` (default 60, range 15–3600).
+
+Every 5 seconds the controller checks which agents are due. An agent is due
+when it is not paused, its machine is online and reports the runner, and it is
+below `max_concurrent`. Each due agent asks `GET /api/v1/ready-work` with its
+own token. It takes the first ticket whose Monti project has the same name as a
+Xenia project checked out on that machine, then claims it and creates the job,
+as for `monti_ticket_id` above. The prompt is the agent's instructions, the
+ticket title and plan, and a fixed closing. Heartbeats and the final report use
+the agent's token.
+
+After a run that does not succeed, that agent leaves the ticket alone for 24
+hours. After 3 failed or interrupted runs in a row, the agent pauses itself. A
+401 or 403 from Monti also pauses it.
+
+`GET /api/worker-agents` lists each agent with:
+
+- `status`: `idle`, `working`, `paused` or `offline`
+- `live_jobs`
+- `last_note`, which says what the last poll did or why nothing started
+- `failures` and `pause_reason`
+- `token_hint`, the last 4 characters of the token, which is never returned in
+  full
+
+To manage an agent, `POST /api/worker-agents/{id}` updates it, and
+`/pause`, `/resume` and `/delete` do what they say. Delete is refused while the
+agent holds a claim.
 
 ### History API compatibility
 

@@ -37,6 +37,7 @@ mod policy;
 mod provider_broker;
 mod provisioning;
 mod transport;
+mod worker_agents;
 
 const HTML: &str = include_str!("../web/index.html");
 const JS: &str = include_str!("../web/app.js");
@@ -204,6 +205,7 @@ fn setup(path: &str) -> Result<Connection, String> {
     host_metrics::setup(&db)?;
     github_runners::setup(&db)?;
     monti_link::setup(&db)?;
+    worker_agents::setup(&db)?;
     Ok(db)
 }
 fn list(db: &Connection, sql: &str, names: &[&str]) -> Result<Value, String> {
@@ -312,8 +314,8 @@ fn approval_reviewable(kind: &str, details: &Value) -> bool {
         _ => false,
     }
 }
-/// Monti, when this controller is configured to report to it.
-fn monti() -> Option<&'static (dyn monti_link::Monti + Sync)> {
+/// Monti's address, when this controller is configured to work with Monti.
+fn monti_base() -> Option<&'static monti_link::HttpMonti> {
     static MONTI: std::sync::OnceLock<Option<monti_link::HttpMonti>> = std::sync::OnceLock::new();
     MONTI
         .get_or_init(|| match monti_link::HttpMonti::from_env() {
@@ -324,6 +326,11 @@ fn monti() -> Option<&'static (dyn monti_link::Monti + Sync)> {
             }
         })
         .as_ref()
+}
+/// Monti with the controller's own worker token, which manually started runs use.
+fn monti() -> Option<&'static (dyn monti_link::Monti + Sync)> {
+    monti_base()
+        .filter(|monti| monti.has_token())
         .map(|monti| monti as &(dyn monti_link::Monti + Sync))
 }
 fn api(db: &Db, method: &Method, path: &str, mut v: Value) -> Result<Value, String> {
@@ -338,6 +345,7 @@ fn api(db: &Db, method: &Method, path: &str, mut v: Value) -> Result<Value, Stri
     monti_link::settle(
         db,
         monti().map(|m| m as &dyn monti_link::Monti),
+        None,
         pending,
         &result,
         now(),
@@ -347,6 +355,9 @@ fn api(db: &Db, method: &Method, path: &str, mut v: Value) -> Result<Value, Stri
 fn api_locked(db: &Db, method: &Method, path: &str, v: Value) -> Result<Value, String> {
     let db = db.lock().map_err(|e| e.to_string())?;
     if let Some(result) = monti_link::handle(&db, method, path)? {
+        return Ok(result);
+    }
+    if let Some(result) = worker_agents::handle(&db, method, path, &v, now())? {
         return Ok(result);
     }
     if let Some(result) = always_on::handle(&db, method, path, &v)? {
@@ -1279,13 +1290,31 @@ fn controller() -> Result<(), String> {
         }
         thread::sleep(Duration::from_secs(1));
     });
-    if let Some(monti) = monti() {
+    if let Some(base) = monti_base() {
         let reporter = db.clone();
-        thread::spawn(move || loop {
-            if let Err(error) = monti_link::tick(&reporter, monti, now()) {
-                eprintln!("Monti link: {error}");
+        thread::spawn(move || {
+            let connect = |token: Option<&str>| -> Option<Box<dyn monti_link::Monti>> {
+                match token {
+                    Some(token) => Some(Box::new(base.with_token(token))),
+                    None => base.has_token().then(|| Box::new(base.clone()) as Box<_>),
+                }
+            };
+            let mut last_tick = 0;
+            loop {
+                let at = now();
+                if let Err(error) =
+                    worker_agents::pass(&reporter, &|token| Box::new(base.with_token(token)), at)
+                {
+                    eprintln!("Worker agents: {error}");
+                }
+                if at - last_tick >= monti_link::TICK_INTERVAL.as_secs() as i64 {
+                    last_tick = at;
+                    if let Err(error) = monti_link::tick(&reporter, &connect, at) {
+                        eprintln!("Monti link: {error}");
+                    }
+                }
+                thread::sleep(worker_agents::PASS_INTERVAL);
             }
-            thread::sleep(monti_link::TICK_INTERVAL);
         });
     }
     let runtime = tokio::runtime::Builder::new_current_thread()

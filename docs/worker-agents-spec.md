@@ -70,9 +70,10 @@ using the global token.
 
 ### Loop
 
-A controller thread runs every 5 seconds. It considers each agent that is not
+A controller thread runs every 5 seconds. It runs whenever `XENIA_MONTI_URL`
+is set, and `XENIA_MONTI_TOKEN` is now optional. It considers each agent that is not
 paused and whose next poll is due. An agent is skipped when its node is offline
-(heartbeat older than 90 seconds), lacks the runner, or already has
+(no heartbeat in the last 15 seconds, the PWA's rule), lacks the runner, or already has
 `max_concurrent` live jobs. For each remaining agent, the thread does this:
 
 1. Call `GET /api/v1/ready-work` with the agent's token. This happens outside
@@ -101,8 +102,10 @@ succeeds, #19 moves the ticket to `in_review` with the branch in the note.
 - **Cooldown.** A ticket whose job failed, was canceled or was interrupted is
   released by #19 and becomes ready again. That agent skips it for 24 hours, so
   it doesn't loop on the same ticket. Other agents may still take it.
-- **Circuit breaker.** After 3 consecutive failed jobs, the agent pauses itself
-  with `pause_reason` and raises an Attention item. A success resets the count.
+- **Circuit breaker.** After 3 consecutive failed or interrupted jobs, the agent
+  pauses itself with `pause_reason`, which the Workers list shows. A success
+  resets the count. An operator cancel puts the ticket in cooldown but doesn't
+  count toward the 3.
 - **Monti refusals.** A refused claim, such as `already_claimed` when another
   agent got there first, is logged and the agent moves on. An unreachable Monti
   counts as no work, not as a failure.
@@ -116,11 +119,14 @@ succeeds, #19 moves the ticket to `in_review` with the branch in the note.
 - `GET /api/worker-agents` returns each agent with its status: `idle`,
   `working` (with live job ids), `paused`, `node offline`, the last poll time,
   the last skip reason and the failure count.
-- `POST /api/worker-agents` creates an agent.
-  `PUT /api/worker-agents/{id}` updates name, instructions, limits and token.
-  `DELETE /api/worker-agents/{id}` deletes it, but is refused while it has live
-  jobs.
-- `POST /api/worker-agents/{id}/pause` and `/resume`.
+- `POST /api/worker-agents` creates an agent, and
+  `POST /api/worker-agents/{id}` updates its name, machine, runner,
+  instructions, limits or token.
+- `POST /api/worker-agents/{id}/pause`, `/resume` and `/delete`. Delete is
+  refused while the agent still holds a Monti claim.
+
+Only GET and POST are used, like the rest of the controller API, because CORS
+allows only those methods.
 
 These use the same authentication as the rest of the controller API.
 
