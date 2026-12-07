@@ -42,7 +42,7 @@ From the repository on the controller machine, build the release binary and star
 ./scripts/run-controller.sh
 ```
 
-On first launch the script uses OpenSSL to create a random token at `~/.local/share/xenia/controller-token` with a restrictive umask; it reuses that token on later launches and stores the controller database alongside it. It listens on `127.0.0.1:8080` by default. Keep the terminal open; stopping this process stops the controller. The data directory, database path, and listen address can be overridden with `XENIA_DATA_DIR`, `XENIA_DB`, and `XENIA_LISTEN`. Inspect the existing directory permissions if it was created previously.
+On first launch the script uses OpenSSL to create a random token at `~/.local/share/xenia/controller-token` with a restrictive umask; it reuses that token on later launches and stores the controller database alongside it. It listens on `127.0.0.1:8080` by default. Keep the terminal open; stopping this process stops the controller. The data directory, database path, and listen address can be overridden with `XENIA_DATA_DIR`, `XENIA_DB`, and `XENIA_LISTEN`. To let the Monti phone app call this controller from its own address, set `XENIA_ALLOWED_ORIGINS` to Monti's exact origin, for example `https://mac.example.ts.net:5375` (comma-separate several). Other sites get no cross-origin access, and every request still needs a Xenia token. Inspect the existing directory permissions if it was created previously.
 
 ### Run the controller at macOS login
 
