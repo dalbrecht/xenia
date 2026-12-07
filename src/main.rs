@@ -31,6 +31,7 @@ mod environment;
 mod github_runners;
 mod history;
 mod host_metrics;
+mod monti_link;
 mod pairing;
 mod policy;
 mod provider_broker;
@@ -202,6 +203,7 @@ fn setup(path: &str) -> Result<Connection, String> {
     always_on::setup(&db)?;
     host_metrics::setup(&db)?;
     github_runners::setup(&db)?;
+    monti_link::setup(&db)?;
     Ok(db)
 }
 fn list(db: &Connection, sql: &str, names: &[&str]) -> Result<Value, String> {
@@ -310,8 +312,43 @@ fn approval_reviewable(kind: &str, details: &Value) -> bool {
         _ => false,
     }
 }
-fn api(db: &Db, method: &Method, path: &str, v: Value) -> Result<Value, String> {
+/// Monti, when this controller is configured to report to it.
+fn monti() -> Option<&'static (dyn monti_link::Monti + Sync)> {
+    static MONTI: std::sync::OnceLock<Option<monti_link::HttpMonti>> = std::sync::OnceLock::new();
+    MONTI
+        .get_or_init(|| match monti_link::HttpMonti::from_env() {
+            Ok(monti) => monti,
+            Err(error) => {
+                eprintln!("Monti link disabled: {error}");
+                None
+            }
+        })
+        .as_ref()
+        .map(|monti| monti as &(dyn monti_link::Monti + Sync))
+}
+fn api(db: &Db, method: &Method, path: &str, mut v: Value) -> Result<Value, String> {
+    // Why: claiming a Monti ticket is a network call, so it happens before the lock.
+    let pending = monti_link::prepare(
+        monti().map(|m| m as &dyn monti_link::Monti),
+        method,
+        path,
+        &mut v,
+    )?;
+    let result = api_locked(db, method, path, v);
+    monti_link::settle(
+        db,
+        monti().map(|m| m as &dyn monti_link::Monti),
+        pending,
+        &result,
+        now(),
+    )?;
+    result
+}
+fn api_locked(db: &Db, method: &Method, path: &str, v: Value) -> Result<Value, String> {
     let db = db.lock().map_err(|e| e.to_string())?;
+    if let Some(result) = monti_link::handle(&db, method, path)? {
+        return Ok(result);
+    }
     if let Some(result) = always_on::handle(&db, method, path, &v)? {
         return Ok(result);
     }
@@ -485,7 +522,8 @@ fn api(db: &Db, method: &Method, path: &str, v: Value) -> Result<Value, String> 
                     );
                 }
             }
-            let id = id();
+            // `_job_id` is set only by `monti_link::prepare`, which strips any a client sends.
+            let id = v["_job_id"].as_str().map_or_else(id, str::to_owned);
             db.execute("INSERT INTO jobs(id,project_id,prompt,runner,node_id,state,created) VALUES(?1,?2,?3,?4,?5,'queued',?6)",params![id,project,prompt,runner,node,now()]).map_err(|e|e.to_string())?;
             Ok(json!({"id":id}))
         }
@@ -1241,6 +1279,15 @@ fn controller() -> Result<(), String> {
         }
         thread::sleep(Duration::from_secs(1));
     });
+    if let Some(monti) = monti() {
+        let reporter = db.clone();
+        thread::spawn(move || loop {
+            if let Err(error) = monti_link::tick(&reporter, monti, now()) {
+                eprintln!("Monti link: {error}");
+            }
+            thread::sleep(monti_link::TICK_INTERVAL);
+        });
+    }
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
