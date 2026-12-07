@@ -41,7 +41,7 @@ import Foundation
         let stop = FileManager.default.temporaryDirectory.appendingPathComponent("xenia-pair-stop-\(UUID().uuidString)")
         var environment = ProcessInfo.processInfo.environment.filter { !$0.key.uppercased().hasPrefix("XENIA_") }
         environment["XENIA_CONTROLLER"] = url; environment["XENIA_NODE_ID"] = node
-        environment["XENIA_NODE_NAME"] = name.isEmpty ? node : name; environment["XENIA_PAIR_STOP_FILE"] = stop.path
+        environment["XENIA_NODE_NAME"] = name.isEmpty ? node : name; environment["XENIA_PAIR_STOP_FILE"] = stop.path; environment["XENIA_PAIR_OUTPUT"] = "token"
         process.environment = environment
         try process.run(); pairProcess = process; pairStop = stop; pairing = true; pairingStatus = "Requesting access…"
         defer { if process.isRunning { process.terminate() }; pairing = false; pairProcess = nil; pairStop = nil; try? FileManager.default.removeItem(at: stop) }

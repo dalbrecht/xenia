@@ -11,10 +11,11 @@ with tempfile.TemporaryDirectory(prefix='xenia-worker-tls-') as tmp:
             self.send_response(302);self.send_header('Location',f'http://127.0.0.1:{self.server.server_port}/unexpected');self.send_header('Content-Length','0');self.end_headers()
     server=http.server.ThreadingHTTPServer(('127.0.0.1',0),Handler)
     thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
-    env=os.environ|{'XENIA_CONTROLLER':f'http://127.0.0.1:{server.server_port}','XENIA_NODE_ID':'transport-test'}
+    env=os.environ|{'XENIA_CONTROLLER':f'http://127.0.0.1:{server.server_port}','XENIA_NODE_ID':'transport-test','XENIA_WORKER_HOME':str(root/'worker-home')}
     try:
         result=subprocess.run([binary,'pair'],env=env,capture_output=True,text=True,timeout=20)
         assert result.returncode!=0 and '302' in result.stderr and requests==['/api/node-pairing/request'],(result.stderr,requests)
+        assert not (root/'worker-home'/'credential').exists() and not (root/'worker-home'/'worker.json').exists(),'A failed pairing must not leave a credential'
     finally: server.shutdown();server.server_close();thread.join()
     subprocess.run(['openssl','req','-x509','-newkey','rsa:2048','-nodes','-keyout',str(root/'key.pem'),'-out',str(root/'cert.pem'),'-days','1','-subj','/CN=localhost'],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
     server=http.server.ThreadingHTTPServer(('127.0.0.1',0),Handler)

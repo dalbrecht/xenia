@@ -17,13 +17,13 @@
 <defs><clipPath id="sb-clip"><rect x="176" y="414" width="1136" height="120"/></clipPath></defs>
 <g clip-path="url(#sb-clip)">
 <rect class="region" x="176" y="414" width="1136" height="24" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
-<text class="label" x="184" y="430" font-size="12" font-family="system-ui, -apple-system, Segoe UI, sans-serif" fill="#2E3135">Request access in the native app</text>
+<text class="label" x="184" y="430" font-size="12" font-family="system-ui, -apple-system, Segoe UI, sans-serif" fill="#2E3135">Run xenia pair or use Request access</text>
 <text class="name" x="1306" y="424" text-anchor="end" font-size="9" font-family="ui-monospace, Menlo, Consolas, monospace" fill="#5B5F66">instructions</text>
 <rect class="region" x="176" y="446" width="1136" height="40" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
 <text class="label" x="184" y="459" font-size="12" font-family="system-ui, -apple-system, Segoe UI, sans-serif" fill="#2E3135">Manual legacy worker credential</text>
 <text class="name" x="1306" y="456" text-anchor="end" font-size="9" font-family="ui-monospace, Menlo, Consolas, monospace" fill="#5B5F66">manual</text>
 <rect class="region" x="176" y="494" width="1136" height="40" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
-<text class="label" x="184" y="518" font-size="12" font-family="system-ui, -apple-system, Segoe UI, sans-serif" fill="#2E3135">Compare enrollment code</text>
+<text class="label" x="184" y="518" font-size="12" font-family="system-ui, -apple-system, Segoe UI, sans-serif" fill="#2E3135">Enter the worker&#39;s code</text>
 <text class="name" x="1306" y="504" text-anchor="end" font-size="9" font-family="ui-monospace, Menlo, Consolas, monospace" fill="#5B5F66">nodes</text>
 </g>
 <rect class="frame" x="24" y="24" width="1440" height="900" rx="8" fill="none" stroke="#9A9A92" stroke-width="2"/>

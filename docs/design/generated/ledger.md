@@ -9,6 +9,7 @@ One row per pattern. Read its row before changing the UI it names.
 | Pattern | Owner | Web controller | macOS worker | Windows worker | Assertions | Open defects |
 | --- | --- | --- | --- | --- | --- | --- |
 | [Design tokens](../rulings/tokens.md) | split | ✓ | ✓ | ✓ | 3 | - |
+| [Worker pairing code](../rulings/worker-pairing-code.md) | split | ✓ | n/a | n/a | 1 | - |
 | [Worker settings](../rulings/worker-settings.md) | split | ✓ | ✓ | ✓ | 3 | - |
 
 ### Design tokens
@@ -16,6 +17,12 @@ One row per pattern. Read its row before changing the UI it names.
 - Web controller: Use Airframe semantic colors; retain the existing light appearance.
 - macOS worker: Use generated worker spacing and native semantic colors.
 - Windows worker: Use WPF spacing resources adapted from the Airframe JSON contract; keep native control themes.
+
+### Worker pairing code
+
+- Web controller: The operator types the worker's eight-character code in Nodes, sees the matching worker, then selects Connect worker. Waiting requests are listed without their codes.
+- macOS worker: n/a: the worker app only shows the code after Request access; approval happens in the web controller
+- Windows worker: n/a: the worker app only shows the code after Request access; approval happens in the web controller
 
 ### Worker settings
 
