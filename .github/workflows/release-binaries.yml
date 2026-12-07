@@ -31,13 +31,18 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     steps:
+      # The released source goes in src/; packaging scripts and the updater come from this
+      # workflow's own commit, so a backfill of an older tag still packages with them.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           ref: ${{ inputs.tag || github.sha }}
+          path: src
       - run: rustup default stable
       - run: ./scripts/build-release.sh --locked
+        working-directory: src
       - name: Package
-        run: ./scripts/package-release.sh "${{ inputs.tag || 'v0.0.0-ci' }}" "${{ matrix.target }}" target/release/xenia dist
+        run: ./scripts/package-release.sh "${{ inputs.tag || 'v0.0.0-ci' }}" "${{ matrix.target }}" src/target/release/xenia dist
       - name: Smoke test the packaged engine
         shell: bash
         run: |
