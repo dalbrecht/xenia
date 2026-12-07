@@ -9,6 +9,7 @@ One row per pattern. Read its row before changing the UI it names.
 | Pattern | Owner | Web controller | macOS worker | Windows worker | Assertions | Open defects |
 | --- | --- | --- | --- | --- | --- | --- |
 | [Design tokens](../rulings/tokens.md) | split | ✓ | ✓ | ✓ | 3 | - |
+| [Monti workers](../rulings/monti-workers.md) | split | ✓ | n/a | n/a | 1 | - |
 | [Worker settings](../rulings/worker-settings.md) | split | ✓ | ✓ | ✓ | 3 | - |
 
 ### Design tokens
@@ -16,6 +17,12 @@ One row per pattern. Read its row before changing the UI it names.
 - Web controller: Use Airframe semantic colors; retain the existing light appearance.
 - macOS worker: Use generated worker spacing and native semantic colors.
 - Windows worker: Use WPF spacing resources adapted from the Airframe JSON contract; keep native control themes.
+
+### Monti workers
+
+- Web controller: List Monti workers on the Agents screen with a status chip, the last poll note and any pause reason; add and edit them in inline forms. The Monti token is entered as a password and shown only as its last four characters.
+- macOS worker: n/a: the desktop worker apps do not show controller agents
+- Windows worker: n/a: the desktop worker apps do not show controller agents
 
 ### Worker settings
 

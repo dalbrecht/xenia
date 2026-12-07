@@ -35,7 +35,7 @@ Used in flows:
 
 ### Agents (`workspace.agents`)
 
-- Purpose: Manage standing instructions, policies, durable tasks, memory, timers and sources.
+- Purpose: Manage standing agents (instructions, policies, durable tasks, memory, timers and sources) and the Monti workers that take ready tickets.
 - Presentation: root
 - Status: shipped
 - Platforms: web
@@ -70,6 +70,7 @@ Reached from:
 
 Used in flows:
 
+- [Add a Monti worker](../flows/monti-worker.md)
 - [Operate a standing agent](../flows/standing-agent.md)
 
 ### Assign project to node (`workspace.assignment`)
@@ -336,6 +337,7 @@ Reached from:
 
 Used in flows:
 
+- [Add a Monti worker](../flows/monti-worker.md)
 - [Run and supervise work](../flows/run-work.md)
 
 ## access

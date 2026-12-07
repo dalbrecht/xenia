@@ -8,6 +8,10 @@
 
 Use WPF spacing resources adapted from the Airframe JSON contract; keep native control themes.
 
+### [Monti workers](../../rulings/monti-workers.md)
+
+n/a: the desktop worker apps do not show controller agents
+
 ### [Worker settings](../../rulings/worker-settings.md)
 
 Use a scrolling WPF form with local permissions and Credential Manager-backed credentials.

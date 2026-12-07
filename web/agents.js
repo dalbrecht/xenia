@@ -1,6 +1,6 @@
 // Durable agent controls, using the existing authenticated API and page chrome.
 const AgentUI = (() => {
-  let data = {agents:[], tasks:[], messages:[]}, activeAgent = null, activeTask = null;
+  let data = {agents:[], tasks:[], messages:[], workers:[]}, activeAgent = null, activeTask = null;
   let details = null, before = null, pages = [], taskBefore = null, taskPages = [], detailBefore = null, detailPages = [], attentionBefore = null, attentionPages = [];
   let sourceSecret = null, mutations = 0, holdUntil = 0;
   let sources = [], generation = 0, request = 0;
@@ -8,7 +8,7 @@ const AgentUI = (() => {
   const e = value => escapeHtml(value);
   const parse = value => typeof value === 'string' ? JSON.parse(value) : value;
   const date = value => new Date(value * 1000).toLocaleString();
-  function reset() { generation++; request++; data={agents:[],tasks:[],messages:[]};activeAgent=null;activeTask=null;details=null;before=null;pages=[];taskBefore=null;taskPages=[];detailBefore=null;detailPages=[];attentionBefore=null;attentionPages=[];sources=[];sourceSecret=null; }
+  function reset() { generation++; request++; data={agents:[],tasks:[],messages:[],workers:[]};activeAgent=null;activeTask=null;details=null;before=null;pages=[];taskBefore=null;taskPages=[];detailBefore=null;detailPages=[];attentionBefore=null;attentionPages=[];sources=[];sourceSecret=null; }
   async function refresh(mode) {
     const current=++request, gen=generation;
     const listed=await api('agents/list',{before,selected:activeAgent});
@@ -16,14 +16,15 @@ const AgentUI = (() => {
     if(listed.pinned)listed.agents.push(listed.pinned);
     if(activeAgent&&!listed.agents.some(a=>a.id===activeAgent)){activeAgent=null;activeTask=null;details=null;}
     activeAgent ||= listed.agents[0]?.id || null;
-    const [tasks,messages,newSources] = await Promise.all([
+    const [tasks,messages,newSources,workers] = await Promise.all([
       activeAgent ? api('agents/tasks',{agent_id:activeAgent,before:taskBefore}) : [],
       api('agents/outbox',{before:attentionBefore}),
-      activeAgent ? api('agents/sources',{agent_id:activeAgent}) : []
+      activeAgent ? api('agents/sources',{agent_id:activeAgent}) : [],
+      mode==='agents' ? api('worker-agents').then(r=>r.agents) : data.workers
     ]);
     const detail=activeTask ? await api('agents/detail',{id:activeTask,before:detailBefore}) : null;
     if(gen!==generation||current!==request||!handles(view))return;
-    const next={...listed,tasks,messages}; const changed=JSON.stringify([data,details,sources])!==JSON.stringify([next,detail,newSources]);
+    const next={...listed,tasks,messages,workers}; const changed=JSON.stringify([data,details,sources])!==JSON.stringify([next,detail,newSources]);
     data=next;details=detail;sources=newSources;
     if(changed||!$('#content [data-agent-surface]'))renderWhenNotEditing();
   }
@@ -47,6 +48,18 @@ const AgentUI = (() => {
       <details><summary>Event inbox</summary>${details.events.slice(0,25).map(event=>`<article class="assignment-card"><strong>${e(event.source)} · ${e(event.state)}</strong><pre>${e(event.payload)}</pre></article>`).join('')}${pager('events',details.events.length>25,detailPages)}</details>
     </section>`;
   }
+  // Monti workers: dedicated workers that take ready Monti tickets on one machine.
+  function workersSection() {
+    const nodes=state.nodes||[];
+    const limits=w=>`<label>Runs at once<input name="max_concurrent" type="number" min="1" max="64" value="${w?.max_concurrent??1}" required></label><label>Check Monti every (seconds)<input name="poll_seconds" type="number" min="15" max="3600" value="${w?.poll_seconds??60}" required></label>`;
+    const rows=data.workers.map(w=>`<article class="project-card" data-worker-row="${e(w.id)}"><h3>${e(w.name)}</h3><p>${status(w.status)} · ${e(w.runner==='claude'?'Claude Code':'Codex')} on ${e(w.node_name||w.node_id)} · up to ${e(w.max_concurrent)} at once · token …${e(w.token_hint)}</p>
+      ${w.pause_reason?`<p class="error">${e(w.pause_reason)}</p>`:''}${w.last_note?`<p class="form-help">${e(w.last_note)}</p>`:''}
+      <div class="actions"><button class="secondary" data-worker-pause="${e(w.id)}" data-paused="${w.paused}">${w.paused?'Resume worker':'Pause worker'}</button><button class="secondary" data-worker-delete="${e(w.id)}">Delete worker</button></div>
+      <details><summary>Edit worker</summary><form data-aon-worker-edit="${e(w.id)}"><label>Worker instructions<textarea name="instructions" maxlength="20000">${e(w.instructions)}</textarea></label>${limits(w)}<label>Replace Monti token<input name="monti_token" type="password" autocomplete="off" placeholder="Leave blank to keep the current token"></label><button class="secondary">Save worker</button></form></details></article>`).join('');
+    return `<div class="section-heading"><div><h2>Monti workers</h2><p>Each worker takes ready tickets from Monti on one machine and hands them back for review.</p></div></div>
+      ${rows||'<div class="empty"><h3>No Monti workers yet</h3><p>Register a worker in Monti, issue it a token, then add it here.</p></div>'}
+      <details><summary>Add a Monti worker</summary><form data-aon-worker-create><label>Worker name<input name="name" required maxlength="80"></label><label>Machine<select name="node_id" required>${nodes.map(n=>`<option value="${e(n.id)}">${e(n.name)}</option>`).join('')}</select></label><label>Runner<select name="runner"><option value="claude">Claude Code</option><option value="codex">Codex</option></select></label><label>Monti worker token<input name="monti_token" type="password" autocomplete="off" required></label><label>Worker instructions<textarea name="instructions" maxlength="20000" placeholder="Optional guidance placed before every ticket"></textarea></label>${limits(null)}<p class="form-help">In Monti, register a worker for this machine with the resource tags it should take, then issue its actor a write token. Monti decides which tickets this worker is offered.</p><button class="primary">Add worker</button></form></details>`;
+  }
   function render() {
     const surface=$('[data-agent-surface]');
     const drafts=surface?.dataset.agentContext===(activeAgent||'') && surface?.dataset.taskContext===(activeTask||'') ? [...surface.querySelectorAll('form[data-dirty="true"]')].filter(f=>!f.dataset.busy).map(f=>({attribute:[...f.attributes].find(a=>a.name.startsWith('data-aon-')),fields:[...f.elements].filter(x=>x.name).map(x=>({name:x.name,value:x.value,checked:x.checked}))})) : [];
@@ -60,7 +73,7 @@ const AgentUI = (() => {
         <details><summary>Instructions and coordination policy</summary><p>Node and runner permissions remain the execution boundary. Exact pending tool-call suspension and provider cost caps are unavailable.</p><form data-aon-policy><label>Standing instructions<textarea name="instructions" required maxlength="16000">${e(agent.instructions)}</textarea></label>${['max_runs_per_day','max_concurrent','min_wake_seconds','run_timeout_seconds','quiet_start_utc','quiet_end_utc','digest_seconds'].map(k=>`<label>${e(k.replaceAll('_',' '))}<input name="${k}" type="number" value="${policy[k]}" required></label>`).join('')}${['allow_memory','allow_timers','allow_messages'].map(k=>`<label><input type="checkbox" name="${k}" ${policy[k]?'checked':''}> ${e(k.replaceAll('_',' '))}</label>`).join('')}<button class="secondary">Save instructions and policy</button></form></details>
         <details ${sourceSecret?'open':''}><summary>Event sources</summary><p>Source credentials can append events to this agent's tasks. Copy a newly created credential once and keep it private.</p>${sources.map(s=>`<div class="actions"><span>${e(s.name)} · ${s.revoked?'Revoked':'Active'}</span>${s.revoked?'':`<button class="secondary" data-source-revoke="${e(s.id)}">Revoke source</button>`}</div>`).join('')}<form data-aon-source><label>Source name<input name="name" required maxlength="128"></label><button class="secondary">Create source credential</button></form><div data-source-secret>${sourceSecret?`<label>Copy credential now<textarea readonly autocomplete="off" aria-label="Copy credential now">${e(sourceSecret)}</textarea></label>`:''}</div></details>
         <form data-aon-task><label>Task objective<textarea name="objective" required maxlength="16000" placeholder="Watch CI for this change and report when it needs attention"></textarea></label><button class="primary">Start task</button></form></section>
-        <div class="agent-list">${data.tasks.slice(0,25).map(t=>`<button class="secondary" data-task="${e(t.id)}">${e(t.objective.slice(0,90))} · ${e(t.state)}</button>`).join('')}</div>${pager('tasks',data.tasks.length>25,taskPages)}${taskDetail()}`:''}</div>`;
+        <div class="agent-list">${data.tasks.slice(0,25).map(t=>`<button class="secondary" data-task="${e(t.id)}">${e(t.objective.slice(0,90))} · ${e(t.state)}</button>`).join('')}</div>${pager('tasks',data.tasks.length>25,taskPages)}${taskDetail()}`:''}${workersSection()}</div>`;
     }
     bind();
     for(const draft of drafts){
@@ -86,6 +99,9 @@ const AgentUI = (() => {
       if(el.dataset.aon==='fresh'&&window.confirm('Start a fresh provider session and worktree using portable memory? This does not restore the old transcript or uncommitted files.'))await update('new-session',{id:displayedTask});
     });
     bindAll('[data-ack]',el=>update('ack',{id:el.dataset.ack}));
+    const worker=async(id,action,body={})=>{await api(`worker-agents/${encodeURIComponent(id)}${action?'/'+action:''}`,body);await refresh(view);};
+    bindAll('[data-worker-pause]',el=>worker(el.dataset.workerPause,el.dataset.paused==='true'?'resume':'pause'));
+    bindAll('[data-worker-delete]',el=>{if(window.confirm('Delete this Monti worker? Its Monti worker and token are not changed.'))return worker(el.dataset.workerDelete,'delete');});
     bindAll('[data-timer]',el=>update('timer-state',{id:el.dataset.timer,state:el.dataset.state}));
     bindAll('[data-source-revoke]',el=>update('revoke-source',{id:el.dataset.sourceRevoke}));
     bindAll('[data-open-task]',async el=>{
@@ -106,6 +122,9 @@ const AgentUI = (() => {
       await refresh(view);
     });
     const form=(selector,fn)=>{const el=$(selector);if(el)el.onsubmit=async event=>{event.preventDefault();if(el.dataset.busy)return;el.dataset.busy='true';mutations++;const values=Object.fromEntries(new FormData(el));try{await fn(values,el);delete el.dataset.dirty;if(el.contains(document.activeElement))document.activeElement.blur();await refresh(view);}catch(error){showError(error);}finally{delete el.dataset.busy;mutations--;setTimeout(()=>{if(deferredRender)renderWhenNotEditing();},350);}};};
+    const numbers=v=>({...v,max_concurrent:Number(v.max_concurrent),poll_seconds:Number(v.poll_seconds)});
+    form('[data-aon-worker-create]',async(v,el)=>{await api('worker-agents',numbers(v));el.reset();});
+    document.querySelectorAll('[data-aon-worker-edit]').forEach(el=>form(`[data-aon-worker-edit="${CSS.escape(el.dataset.aonWorkerEdit)}"]`,v=>{const body=numbers(v);if(!body.monti_token)delete body.monti_token;return api(`worker-agents/${encodeURIComponent(el.dataset.aonWorkerEdit)}`,body);}));
     form('[data-aon-task]',async(v,el)=>{const created=await api('agents/task',{agent_id:displayedAgent,objective:v.objective,request_id:el.dataset.requestId||=(crypto.randomUUID())});if(activeAgent===displayedAgent)activeTask=created.id;el.reset();delete el.dataset.requestId;});
     form('[data-aon-event]',async(v,el)=>{await api('agents/event',{task_id:displayedTask,source_id:el.dataset.requestId||=(crypto.randomUUID()),payload:{message:v.message}});el.reset();delete el.dataset.requestId;});
     form('[data-aon-memory]',v=>api('agents/memory',{...v,task_id:displayedTask,version:Number(v.version)}));

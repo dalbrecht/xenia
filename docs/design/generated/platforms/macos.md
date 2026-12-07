@@ -8,6 +8,10 @@
 
 Use generated worker spacing and native semantic colors.
 
+### [Monti workers](../../rulings/monti-workers.md)
+
+n/a: the desktop worker apps do not show controller agents
+
 ### [Worker settings](../../rulings/worker-settings.md)
 
 Use a scrolling native form with local permissions and Keychain-backed credentials.

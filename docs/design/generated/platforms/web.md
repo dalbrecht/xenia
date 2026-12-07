@@ -8,6 +8,10 @@
 
 Use Airframe semantic colors; retain the existing light appearance.
 
+### [Monti workers](../../rulings/monti-workers.md)
+
+List Monti workers on the Agents screen with a status chip, the last poll note and any pause reason; add and edit them in inline forms. The Monti token is entered as a password and shown only as its last four characters.
+
 ### [Worker settings](../../rulings/worker-settings.md)
 
 The controller displays local policy in Nodes; it cannot increase worker permissions.

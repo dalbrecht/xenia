@@ -17,6 +17,8 @@ const cases=[
  ['agent_selection_ui.cjs',{XENIA_TEST_WIDTH:'1440'}],
  ['agents_ui.cjs',{XENIA_TEST_WIDTH:'320'}],
  ['agents_ui.cjs',{XENIA_TEST_WIDTH:'1440'}],
+ ['monti_workers_ui.cjs',{XENIA_TEST_WIDTH:'320'}],
+ ['monti_workers_ui.cjs',{XENIA_TEST_WIDTH:'1440'}],
  ['toolbar_ui.cjs',{}],
  ['project_environments_ui.cjs',{XENIA_TEST_WIDTH:'320'}],
  ['project_environments_ui.cjs',{XENIA_TEST_WIDTH:'1440'}],
