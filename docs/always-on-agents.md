@@ -26,6 +26,13 @@ already executing runner. **Cancel task** requests running-job cancellation and
 cancels pending events, timers and requests. Completion/cancellation never
 deletes worktrees or branches; cleanup remains explicit.
 
+`POST /api/agents/detail {id}` returns the task with its memory, shared notes,
+inbox events, timers, waits, runs and `messages`: the agent's last 50 messages to
+you (`seq`, `id`, `run_id`, `kind`, `body`, `created`, `acked`), newest first.
+Unlike `/api/agents/outbox`, which lists only unacknowledged messages across all
+tasks, these stay after you acknowledge them, so a client can show the task as a
+conversation.
+
 ## Model, dispatch and recovery
 
 An **agent** owns project/runner selection, instructions and versioned policy.

@@ -564,3 +564,27 @@ fn user_message_ids_cannot_suppress_internal_wait_notifications() {
             .any(|m| m["kind"] == "request"));
     }
 }
+
+#[test]
+fn should_keep_agent_messages_in_task_detail_after_they_are_acknowledged() {
+    let db = database();
+    let aid = agent(&db, json!({}));
+    let tid = task(&db, &aid);
+    let (jid, response) = start(&db, &tid);
+    let token = capability(&response);
+    aon::tool(
+        &db,
+        token,
+        &json!({"action":"send","body":"Tests are green","request_id":"send"}),
+    )
+    .unwrap();
+    finish(&db, &jid, "succeeded");
+    let message = api(&db, "detail", json!({"id":tid}))["messages"][0].clone();
+    assert_eq!(message["body"], "Tests are green");
+    assert_eq!(message["acked"], Value::Null);
+    api(&db, "ack", json!({"id":message["id"]}));
+    assert!(api(&db, "outbox", json!({})).as_array().unwrap().is_empty());
+    let kept = api(&db, "detail", json!({"id":tid}))["messages"][0].clone();
+    assert_eq!(kept["body"], "Tests are green");
+    assert!(kept["acked"].is_i64());
+}
