@@ -1,0 +1,7 @@
+id: assignment-card
+noun: Assignment card
+ruling: "@ruling:project-environments"
+shared: true
+implementations:
+  web: web/app.js
+  macos: "n/a: the macOS app is a worker and has no controller views"

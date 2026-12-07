@@ -3,7 +3,7 @@ content: docs/design
 platforms:
   web:
     label: Web controller
-    tests: [tests/*_ui.cjs]
+    tests: [tests/browser.test.js]
   macos:
     label: macOS worker
     tests: [tests/macos_*.py, tests/macos_*.swift]

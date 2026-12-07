@@ -1,0 +1,7 @@
+id: app-toolbar
+noun: App toolbar
+ruling: "@ruling:controller-navigation"
+shared: true
+implementations:
+  web: web/index.html
+  macos: "n/a: the macOS app is a worker and has no controller views"

@@ -1,0 +1,7 @@
+id: enrollment-card
+noun: Enrollment card
+ruling: "@ruling:worker-nodes"
+shared: true
+implementations:
+  web: web/app.js
+  macos: "n/a: the macOS app is a worker and has no controller views"
