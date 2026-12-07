@@ -86,6 +86,9 @@ jobs:
       - name: Experimental Claude control transport
         if: runner.os != 'Windows'
         run: python3 tests/claude_control_e2e.py
+      - name: Steer, queue and interrupt delivery
+        if: runner.os != 'Windows'
+        run: python3 tests/job_messages_e2e.py
       - name: Unix runner supervision
         if: runner.os != 'Windows'
         run: python3 tests/supervision.py

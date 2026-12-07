@@ -31,6 +31,7 @@ mod environment;
 mod github_runners;
 mod history;
 mod host_metrics;
+mod job_messages;
 mod monti_link;
 mod notify;
 mod pairing;
@@ -177,6 +178,7 @@ fn setup(path: &str) -> Result<Connection, String> {
         "ALTER TABLE nodes ADD COLUMN eligible TEXT NOT NULL DEFAULT '[]'",
         "ALTER TABLE nodes ADD COLUMN policy TEXT NOT NULL DEFAULT '{}'",
         "ALTER TABLE nodes ADD COLUMN agent_runtime INTEGER NOT NULL DEFAULT 0",
+        "ALTER TABLE nodes ADD COLUMN interactive TEXT NOT NULL DEFAULT '[]'",
         "ALTER TABLE approval_requests ADD COLUMN delivered INTEGER NOT NULL DEFAULT 0",
         "ALTER TABLE approval_requests ADD COLUMN answers TEXT",
         "ALTER TABLE approval_requests ADD COLUMN withdrawn INTEGER NOT NULL DEFAULT 0",
@@ -204,6 +206,7 @@ fn setup(path: &str) -> Result<Connection, String> {
     history::setup(&db)?;
     always_on::setup(&db)?;
     host_metrics::setup(&db)?;
+    job_messages::setup(&db)?;
     github_runners::setup(&db)?;
     monti_link::setup(&db)?;
     notify::setup(&db)?;
@@ -375,6 +378,12 @@ fn api_locked(db: &Db, method: &Method, path: &str, v: Value) -> Result<Value, S
         return Ok(result);
     }
     if let Some(result) = github_runners::handle(&db, method, path, &v, now())? {
+        return Ok(result);
+    }
+    if method == Method::POST && path == "/api/messages/ack" {
+        return job_messages::acknowledge(&db, &v, now());
+    }
+    if let Some(result) = job_messages::handle(&db, method, path, &v, now())? {
         return Ok(result);
     }
     if method == Method::GET && path == "/api/state" {
@@ -621,6 +630,11 @@ fn api_locked(db: &Db, method: &Method, path: &str, v: Value) -> Result<Value, S
             tx.execute(
                 "UPDATE nodes SET agent_runtime=?1 WHERE id=?2",
                 params![v["agent_runtime"].as_u64() == Some(1), node],
+            )
+            .map_err(|e| e.to_string())?;
+            tx.execute(
+                "UPDATE nodes SET interactive=?1 WHERE id=?2",
+                params![job_messages::reported_interactive(&v)?, node],
             )
             .map_err(|e| e.to_string())?;
             if let Some(policy) = v.get("policy") {
@@ -1150,7 +1164,9 @@ fn api_locked(db: &Db, method: &Method, path: &str, v: Value) -> Result<Value, S
                 )
                 .optional()
                 .map_err(|e| e.to_string())?;
-            Ok(json!({"state": state.ok_or("Unknown job")?}))
+            let state = state.ok_or("Unknown job")?;
+            let messages = job_messages::take_for_worker(&db, job, now())?;
+            Ok(json!({"state": state, "messages": messages}))
         }
         (&Method::POST, "/api/report") => {
             let job = field(&v, "id")?;
@@ -1189,6 +1205,7 @@ fn api_locked(db: &Db, method: &Method, path: &str, v: Value) -> Result<Value, S
                 .map_err(|e| e.to_string())?;
             }
             always_on::settle(&tx, job, state)?;
+            job_messages::settle(&tx, job, state, now())?;
             tx.commit().map_err(|e| e.to_string())?;
             Ok(json!({"ok":true}))
         }
@@ -1551,6 +1568,7 @@ fn handle_api(
             | "/api/approval/poll"
             | "/api/approval/ack"
             | "/api/approval/withdraw"
+            | "/api/messages/ack"
             | "/api/report"
             | "/api/cleanup/claim"
             | "/api/cleanup/report"
@@ -2639,7 +2657,7 @@ fn worker() -> Result<(), String> {
             &url,
             &token,
             "/api/heartbeat",
-            json!({"id":node,"name":name,"capacity":capacity,"runners":runners,"instance_id":instance_id,"policy":policy,"agent_runtime":1,"metrics":metrics.take(),"github_runners":github_runners.take_report(),"runner_results":runner_results}),
+            json!({"id":node,"name":name,"capacity":capacity,"runners":runners,"instance_id":instance_id,"policy":policy,"agent_runtime":1,"interactive":job_messages::interactive_runners(),"metrics":metrics.take(),"github_runners":github_runners.take_report(),"runner_results":runner_results}),
         );
         let hb = match hb {
             Ok(hb) => {
@@ -3774,6 +3792,114 @@ mod tests {
         )
         .unwrap()
         .is_null());
+    }
+    #[test]
+    fn delivers_messages_through_the_control_poll_and_settles_them_when_the_run_ends() {
+        let db = Arc::new(Mutex::new(setup(":memory:").unwrap()));
+        let project = api(
+            &db,
+            &Method::POST,
+            "/api/projects",
+            json!({"name":"example","repository":"repo"}),
+        )
+        .unwrap()["id"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        api(&db, &Method::POST, "/api/heartbeat", json!({"id":"one","name":"one","capacity":1,"runners":["claude"],"instance_id":"instance-1","interactive":["claude"]})).unwrap();
+        let job = api(
+            &db,
+            &Method::POST,
+            "/api/jobs",
+            json!({"project_id":project,"runner":"claude","prompt":"first"}),
+        )
+        .unwrap()["id"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        let early = api(
+            &db,
+            &Method::POST,
+            "/api/messages/send",
+            json!({"id":job,"body":"before it starts","mode":"queue"}),
+        )
+        .unwrap();
+        api(
+            &db,
+            &Method::POST,
+            "/api/claim",
+            json!({"id":"one","instance_id":"instance-1","eligible":[project],"claim_id":id()}),
+        )
+        .unwrap();
+        api(
+            &db,
+            &Method::POST,
+            "/api/report",
+            json!({"id":job,"node_id":"one","state":"running"}),
+        )
+        .unwrap();
+        let steer = api(
+            &db,
+            &Method::POST,
+            "/api/messages/send",
+            json!({"id":job,"body":"focus"}),
+        )
+        .unwrap();
+        assert_eq!(steer["mode"], "steer");
+        let control = api(
+            &db,
+            &Method::POST,
+            "/api/control",
+            json!({"id":job,"node_id":"one"}),
+        )
+        .unwrap();
+        assert_eq!(control["state"], "running");
+        assert_eq!(control["messages"].as_array().unwrap().len(), 2);
+        assert_eq!(control["messages"][0]["id"], early["id"]);
+        api(
+            &db,
+            &Method::POST,
+            "/api/messages/ack",
+            json!({"node_id":"one","job_id":job,"message_id":early["id"],"outcome":"delivered"}),
+        )
+        .unwrap();
+        let late = api(
+            &db,
+            &Method::POST,
+            "/api/messages/send",
+            json!({"id":job,"body":"never arrives"}),
+        )
+        .unwrap();
+        api(
+            &db,
+            &Method::POST,
+            "/api/report",
+            json!({"id":job,"node_id":"one","state":"succeeded"}),
+        )
+        .unwrap();
+        let listed = api(&db, &Method::POST, "/api/messages/list", json!({"id":job})).unwrap();
+        let states: Vec<_> = listed["messages"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|m| (m["id"].clone(), m["state"].clone()))
+            .collect();
+        assert_eq!(
+            states,
+            vec![
+                (early["id"].clone(), json!("delivered")),
+                (steer["id"].clone(), json!("undelivered")),
+                (late["id"].clone(), json!("undelivered"))
+            ]
+        );
+        assert!(api(
+            &db,
+            &Method::POST,
+            "/api/messages/send",
+            json!({"id":job,"body":"too late"})
+        )
+        .unwrap_err()
+        .contains("follow-up"));
     }
     #[test]
     fn cancel_and_followup_preserve_worktree_exclusivity() {
