@@ -1,11 +1,12 @@
 //! Experimental supervised Codex app-server transport.
 use crate::{
     codex_protocol::{Action, Session},
+    job_messages::{self, Inbox, Incoming},
     Db,
 };
 use serde_json::{json, Value};
 use std::{
-    collections::{HashSet, VecDeque},
+    collections::{HashMap, HashSet, VecDeque},
     io::{BufRead, BufReader, Read, Write},
     path::Path,
     process::{Child, Command, Stdio},
@@ -363,6 +364,17 @@ pub fn run(ctx: Context<'_>) -> Result<(String, String, String), String> {
     let mut last_control = Instant::now() - Duration::from_secs(2);
     let mut closed = 0;
     let mut awaiting_writes = 0usize;
+    let mut inbox = Inbox::default();
+    let mut waiting = VecDeque::<Incoming>::new();
+    let mut steering = HashMap::<String, Incoming>::new();
+    let mut interrupting: Option<Incoming> = None;
+    let acknowledge_message = |message: &Incoming, error: Option<&str>| {
+        crate::enqueue_to(
+            ctx.outbox,
+            "/api/messages/ack",
+            job_messages::ack_body(ctx.node, ctx.job, &message.id, error),
+        )
+    };
     let send = |frame: Value, ack: Option<(Value, String)>| {
         writer
             .try_send(WriteFrame {
@@ -403,6 +415,7 @@ pub fn run(ctx: Context<'_>) -> Result<(String, String, String), String> {
                     "/api/control",
                     json!({"id":ctx.job,"node_id":ctx.node}),
                 ) {
+                    waiting.extend(inbox.take(&control));
                     match control["state"].as_str() {
                         Some("cancel_requested") => {
                             result = Some(("canceled".into(), String::new()));
@@ -495,9 +508,38 @@ pub fn run(ctx: Context<'_>) -> Result<(String, String, String), String> {
                                     })
                                     .map_err(|_| "Approval queue unavailable")?;
                             }
+                            Action::Steered { message, error } => {
+                                if let Some(message) = steering.remove(&message) {
+                                    if error.is_none() {
+                                        emit(job_messages::transcript_event(&message))?;
+                                    }
+                                    acknowledge_message(&message, error.as_deref())?;
+                                }
+                            }
                             Action::Complete { state, error } => {
-                                result = Some((state.into(), error.unwrap_or_default()));
-                                break;
+                                // A finished or interrupted turn continues with the next message, if any.
+                                let next = if state == "succeeded"
+                                    || (state == "canceled" && interrupting.is_some())
+                                {
+                                    interrupting.take().or_else(|| waiting.pop_front())
+                                } else {
+                                    None
+                                };
+                                match next.and_then(|message| {
+                                    session
+                                        .next_turn(&message.text)
+                                        .map(|frame| (message, frame))
+                                }) {
+                                    Some((message, frame)) => {
+                                        send(frame, None)?;
+                                        emit(job_messages::transcript_event(&message))?;
+                                        acknowledge_message(&message, None)?;
+                                    }
+                                    None => {
+                                        result = Some((state.into(), error.unwrap_or_default()));
+                                        break;
+                                    }
+                                }
                             }
                         }
                     }
@@ -521,6 +563,28 @@ pub fn run(ctx: Context<'_>) -> Result<(String, String, String), String> {
             }
             if result.is_some() {
                 break;
+            }
+            // Steer goes to the running turn ahead of anything queued; interrupt stops the turn,
+            // and the next turn starts with it. Queued messages wait for the turn to end.
+            if session.is_running() {
+                if let Some(index) = waiting.iter().position(|m| m.mode == "steer") {
+                    if let Some(message) = waiting.remove(index) {
+                        match session.steer(&message.id, &message.text) {
+                            Some(frame) => {
+                                send(frame, None)?;
+                                steering.insert(message.id.clone(), message);
+                            }
+                            None => waiting.insert(index, message),
+                        }
+                    }
+                } else if interrupting.is_none() {
+                    if let Some(index) = waiting.iter().position(|m| m.mode == "interrupt") {
+                        if let Some(frame) = session.interrupt() {
+                            send(frame, None)?;
+                            interrupting = waiting.remove(index);
+                        }
+                    }
+                }
             }
             match process.exited() {
                 Ok(true) => return Err("Codex app-server exited before the turn completed".into()),

@@ -3,6 +3,7 @@ use crate::{
     approval_actor::{Actor, Request, Resolution},
     claude_protocol::{Action, Session},
     codex_worker::{self, Context, Event, WriteFrame},
+    job_messages::{self, Inbox, Incoming},
 };
 use serde_json::{json, Value};
 use std::{
@@ -51,6 +52,10 @@ pub fn run(ctx: Context<'_>) -> Result<(String, String, String), String> {
     let mut closed = 0usize;
     let startup = Instant::now();
     let mut last_control = Instant::now() - Duration::from_secs(2);
+    let mut inbox = Inbox::default();
+    let mut waiting = VecDeque::<Incoming>::new();
+    let mut interrupts = 0u32;
+    let mut interrupting = false;
     let send = |frame, acknowledgement| {
         writer
             .try_send(WriteFrame {
@@ -102,6 +107,7 @@ pub fn run(ctx: Context<'_>) -> Result<(String, String, String), String> {
                     "/api/control",
                     json!({"id":ctx.job,"node_id":ctx.node}),
                 ) {
+                    waiting.extend(inbox.take(&control));
                     match control["state"].as_str() {
                         Some("cancel_requested") => {
                             state = Some(("canceled".into(), String::new()));
@@ -246,7 +252,44 @@ pub fn run(ctx: Context<'_>) -> Result<(String, String, String), String> {
                     }
                 }
             }
-            if result.is_some() && idle && pending.is_empty() && awaiting_writes == 0 {
+            let turn_over = result.is_some() && idle;
+            // Steer goes now, ahead of anything queued. Interrupt stops the turn first, then is
+            // sent like a queued message once that turn has ended.
+            let next = waiting
+                .iter()
+                .position(|m| m.mode == "steer")
+                .or_else(|| turn_over.then_some(0).filter(|_| !waiting.is_empty()));
+            if saw_init {
+                if let Some(message) = next.and_then(|index| waiting.remove(index)) {
+                    send(Session::user_message(&message.text), None)?;
+                    emit(job_messages::transcript_event(&message))?;
+                    crate::enqueue_to(
+                        ctx.outbox,
+                        "/api/messages/ack",
+                        job_messages::ack_body(ctx.node, ctx.job, &message.id, None),
+                    )?;
+                    interrupting = false;
+                    // The message starts or extends a turn: wait for its result and idle again.
+                    result = None;
+                    idle = false;
+                } else if !turn_over
+                    && !interrupting
+                    && waiting.iter().any(|m| m.mode == "interrupt")
+                {
+                    interrupts += 1;
+                    send(
+                        Session::interrupt(&format!("xenia-interrupt-{interrupts}")),
+                        None,
+                    )?;
+                    interrupting = true;
+                }
+            }
+            if result.is_some()
+                && idle
+                && waiting.is_empty()
+                && pending.is_empty()
+                && awaiting_writes == 0
+            {
                 state = result.take();
                 break;
             }

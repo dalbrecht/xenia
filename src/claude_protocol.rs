@@ -74,6 +74,15 @@ impl Session {
     pub fn initialize() -> Value {
         json!({"type":"control_request","request_id":"xenia-initialize","request":{"subtype":"initialize","hooks":null}})
     }
+    /// A person's message as stream-json input. Written while the agent works, Claude Code
+    /// reads it after the current tool call; written once the turn has ended, it starts a turn.
+    pub fn user_message(text: &str) -> Value {
+        json!({"type":"user","session_id":"","message":{"role":"user","content":text},"parent_tool_use_id":null})
+    }
+    /// Asks Claude Code to stop the current turn; the session stays open for the next message.
+    pub fn interrupt(request_id: &str) -> Value {
+        json!({"type":"control_request","request_id":request_id,"request":{"subtype":"interrupt"}})
+    }
     pub fn receive(&mut self, frame: Value) -> Vec<Action> {
         if self.phase == Phase::Failed {
             return vec![];
@@ -200,6 +209,22 @@ mod tests {
         let actions = session.receive(json!({"type":"control_response","response":{"request_id":"xenia-initialize","subtype":"success","response":{}}}));
         assert!(matches!(&actions[0], Action::Send(v) if v["message"]["content"] == "hello"));
         session
+    }
+    #[test]
+    fn writes_messages_and_interrupts_as_stream_json() {
+        let message = Session::user_message("focus on tests");
+        assert_eq!(
+            (
+                message["type"].as_str(),
+                message["message"]["content"].as_str()
+            ),
+            (Some("user"), Some("focus on tests"))
+        );
+        let interrupt = Session::interrupt("xenia-interrupt-1");
+        assert_eq!(interrupt["request"]["subtype"], "interrupt");
+        assert_eq!(interrupt["request_id"], "xenia-interrupt-1");
+        let mut s = running();
+        assert!(s.receive(json!({"type":"control_response","response":{"request_id":"xenia-interrupt-1","subtype":"success"}})).is_empty());
     }
     #[test]
     fn approval_preserves_input_and_is_once_only() {

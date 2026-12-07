@@ -17,6 +17,7 @@ cargo test --locked
 cargo build --locked
 python3 tests/e2e.py
 python3 tests/approval_api.py
+python3 tests/job_messages_e2e.py   # steer, queue and interrupt through both adapters
 python3 tests/history_api.py
 python3 tests/node_metrics_api.py
 python3 tests/github_runners_api.py

@@ -2,7 +2,7 @@
 //! are intentionally kept outside this module so neither the CLI nor protocol
 //! messages ever receive the worker credential.
 use serde_json::{json, Value};
-use std::path::PathBuf;
+use std::{collections::HashMap, path::PathBuf};
 
 #[derive(Debug, PartialEq)]
 pub enum Action {
@@ -17,6 +17,18 @@ pub enum Action {
         state: &'static str,
         error: Option<String>,
     },
+    /// Codex answered a `turn/steer`: the message reached the turn, or `error` says why not.
+    Steered {
+        message: String,
+        error: Option<String>,
+    },
+}
+
+/// A request Xenia made mid-turn, awaiting Codex's response.
+#[derive(Debug, PartialEq)]
+enum Pending {
+    Steer(String),
+    Interrupt,
 }
 
 #[derive(Debug, PartialEq)]
@@ -35,6 +47,9 @@ pub struct Session {
     resume: Option<String>,
     thread: Option<String>,
     turn: Option<String>,
+    turn_request: u64,
+    next_id: u64,
+    requests: HashMap<u64, Pending>,
 }
 
 impl Session {
@@ -46,7 +61,57 @@ impl Session {
             resume,
             thread: None,
             turn: None,
+            turn_request: 3,
+            next_id: 10,
+            requests: HashMap::new(),
         }
+    }
+
+    fn request_id(&mut self) -> u64 {
+        self.next_id += 1;
+        self.next_id
+    }
+
+    /// `turn/steer` for a person's message, or None while no turn is running to steer.
+    pub fn steer(&mut self, message: &str, text: &str) -> Option<Value> {
+        let (Phase::Running, Some(thread), Some(turn)) =
+            (&self.phase, self.thread.clone(), self.turn.clone())
+        else {
+            return None;
+        };
+        let id = self.request_id();
+        self.requests.insert(id, Pending::Steer(message.to_owned()));
+        Some(
+            json!({"id":id,"method":"turn/steer","params":{"threadId":thread,"input":[{"type":"text","text":text}],"expectedTurnId":turn}}),
+        )
+    }
+
+    /// `turn/interrupt` for the running turn, or None while no turn is running.
+    pub fn interrupt(&mut self) -> Option<Value> {
+        let (Phase::Running, Some(thread), Some(turn)) =
+            (&self.phase, self.thread.clone(), self.turn.clone())
+        else {
+            return None;
+        };
+        let id = self.request_id();
+        self.requests.insert(id, Pending::Interrupt);
+        Some(json!({"id":id,"method":"turn/interrupt","params":{"threadId":thread,"turnId":turn}}))
+    }
+
+    /// Starts another turn on the same thread once the last one completed, for a queued or
+    /// interrupting message. None before the thread exists or while a turn is still running.
+    pub fn next_turn(&mut self, text: &str) -> Option<Value> {
+        if self.phase != Phase::Complete {
+            return None;
+        }
+        let thread = self.thread.clone()?;
+        let id = self.request_id();
+        self.phase = Phase::StartingTurn;
+        self.turn = None;
+        self.turn_request = id;
+        Some(
+            json!({"id":id,"method":"turn/start","params":{"threadId":thread,"input":[{"type":"text","text":text}]}}),
+        )
     }
 
     pub fn initialize() -> Value {
@@ -87,7 +152,13 @@ impl Session {
     }
 
     pub fn receive(&mut self, message: Value) -> Vec<Action> {
-        if self.phase == Phase::Complete {
+        // After a turn completes only answers to Xenia's own mid-turn requests still count.
+        let answers_request = message.get("method").is_none()
+            && message
+                .get("id")
+                .and_then(Value::as_u64)
+                .is_some_and(|id| self.requests.contains_key(&id));
+        if self.phase == Phase::Complete && !answers_request {
             return vec![];
         }
         if let Some(method) = message.get("method").and_then(Value::as_str) {
@@ -197,6 +268,22 @@ impl Session {
         let Some(id) = message.get("id").and_then(Value::as_u64) else {
             return vec![];
         };
+        // A mid-turn request failing (the turn ended first) is reported, never fatal.
+        if let Some(pending) = self.requests.remove(&id) {
+            let error = message.get("error").map(|error| {
+                error
+                    .get("message")
+                    .and_then(Value::as_str)
+                    .unwrap_or("Codex refused the request")
+                    .to_owned()
+            });
+            return match pending {
+                Pending::Steer(message) => vec![Action::Steered { message, error }],
+                Pending::Interrupt => error
+                    .map(|error| vec![Action::Output(json!({"type":"codex.request_failed","method":"turn/interrupt","error":error}))])
+                    .unwrap_or_default(),
+            };
+        }
         if let Some(error) = message.get("error") {
             return self.fail(format!(
                 "Codex protocol error: {}",
@@ -262,7 +349,7 @@ impl Session {
                     ),
                 ]
             }
-            (Phase::StartingTurn, 3) => {
+            (Phase::StartingTurn, id) if id == self.turn_request => {
                 let Some(turn) = result.pointer("/turn/id").and_then(Value::as_str) else {
                     return self.fail("Codex did not return a turn ID");
                 };
@@ -304,6 +391,83 @@ mod tests {
             .receive(json!({"id":3,"result":{"turn":{"id":"turn-1"}}}))
             .is_empty());
         session
+    }
+
+    #[test]
+    fn steers_interrupts_and_continues_with_another_turn() {
+        let mut session = Session::new(std::env::temp_dir(), "do work".into(), None);
+        assert!(session.steer("m0", "early").is_none());
+        assert!(session.interrupt().is_none());
+        assert!(session.next_turn("early").is_none());
+        let mut session = start(None);
+
+        let steer = session.steer("m1", "focus on tests").unwrap();
+        assert_eq!(steer["method"], "turn/steer");
+        assert_eq!(steer["params"]["expectedTurnId"], "turn-1");
+        assert_eq!(steer["params"]["input"][0]["text"], "focus on tests");
+        assert_eq!(
+            session.receive(json!({"id":steer["id"],"result":{"turnId":"turn-1"}})),
+            vec![Action::Steered {
+                message: "m1".into(),
+                error: None
+            }]
+        );
+        let refused = session.steer("m2", "too late").unwrap();
+        assert_eq!(
+            session.receive(json!({"id":refused["id"],"error":{"message":"no active turn"}})),
+            vec![Action::Steered {
+                message: "m2".into(),
+                error: Some("no active turn".into())
+            }]
+        );
+        assert!(session.is_running(), "a refused steer is not fatal");
+
+        let interrupt = session.interrupt().unwrap();
+        assert_eq!(interrupt["params"]["turnId"], "turn-1");
+        assert!(session
+            .receive(json!({"id":interrupt["id"],"result":{}}))
+            .is_empty());
+        assert!(session.next_turn("not yet").is_none());
+        assert_eq!(
+            session.receive(json!({"method":"turn/completed","params":{"threadId":"thread-1","turn":{"id":"turn-1","status":"interrupted"}}})),
+            vec![Action::Complete { state: "canceled", error: None }]
+        );
+
+        let late = session.steer("m3", "after the end");
+        assert!(late.is_none());
+        let next = session.next_turn("now write docs").unwrap();
+        assert_eq!(next["method"], "turn/start");
+        assert_eq!(next["params"]["input"][0]["text"], "now write docs");
+        assert!(session
+            .receive(json!({"id":next["id"],"result":{"turn":{"id":"turn-2"}}}))
+            .is_empty());
+        assert!(session.is_running());
+        let delta = session.receive(json!({"method":"item/agentMessage/delta","params":{"threadId":"thread-1","turnId":"turn-2","itemId":"i","delta":"ok"}}));
+        assert_eq!(delta.len(), 1);
+        assert_eq!(
+            session.receive(json!({"method":"turn/completed","params":{"threadId":"thread-1","turn":{"id":"turn-2","status":"completed"}}})),
+            vec![Action::Complete { state: "succeeded", error: None }]
+        );
+    }
+
+    #[test]
+    fn reports_a_steer_answered_after_the_turn_completed_and_a_failed_interrupt() {
+        let mut session = start(None);
+        let steer = session.steer("m1", "x").unwrap();
+        let interrupt = session.interrupt().unwrap();
+        session.receive(json!({"method":"turn/completed","params":{"threadId":"thread-1","turn":{"id":"turn-1","status":"completed"}}}));
+        assert_eq!(
+            session.receive(json!({"id":steer["id"],"error":{}})),
+            vec![Action::Steered {
+                message: "m1".into(),
+                error: Some("Codex refused the request".into())
+            }]
+        );
+        assert!(matches!(
+            &session.receive(json!({"id":interrupt["id"],"error":{"message":"gone"}}))[0],
+            Action::Output(event) if event["type"] == "codex.request_failed"
+        ));
+        assert!(session.receive(json!({"id":99,"result":{}})).is_empty());
     }
 
     #[test]
