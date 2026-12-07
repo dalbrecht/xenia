@@ -2504,7 +2504,7 @@ fn worker() -> Result<(), String> {
     }
     let instance_id = id();
     let stop_file = env::var_os("XENIA_STOP_FILE").map(PathBuf::from);
-    let mut sampler = host_metrics::Sampler::new(&root);
+    let metrics = host_metrics::spawn(&root);
     let mut tasks: Vec<thread::JoinHandle<()>> = Vec::new();
     let mut probes: std::collections::HashMap<String, (std::time::Instant, bool)> =
         std::collections::HashMap::new();
@@ -2521,7 +2521,7 @@ fn worker() -> Result<(), String> {
             &url,
             &token,
             "/api/heartbeat",
-            json!({"id":node,"name":name,"capacity":capacity,"runners":runners,"instance_id":instance_id,"policy":policy,"agent_runtime":1,"metrics":sampler.due()}),
+            json!({"id":node,"name":name,"capacity":capacity,"runners":runners,"instance_id":instance_id,"policy":policy,"agent_runtime":1,"metrics":metrics.take()}),
         );
         let hb = match hb {
             Ok(hb) => {
