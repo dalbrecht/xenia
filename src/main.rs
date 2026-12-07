@@ -26,6 +26,7 @@ use uuid::Uuid;
 mod claude_worker;
 mod codex_protocol;
 mod codex_worker;
+mod compute_share;
 mod enrollment;
 mod environment;
 mod github_runners;
@@ -216,6 +217,7 @@ fn setup(path: &str) -> Result<Connection, String> {
     notify::setup(&db)?;
     worker_agents::setup(&db)?;
     github_watch::setup(&db)?;
+    compute_share::setup(&db)?;
     Ok(db)
 }
 fn list(db: &Connection, sql: &str, names: &[&str]) -> Result<Value, String> {
@@ -389,6 +391,9 @@ fn api_locked(db: &Db, method: &Method, path: &str, v: Value) -> Result<Value, S
         return job_diffs::record(&db, &v, now());
     }
     if let Some(result) = github_watch::handle(&db, method, path, &v)? {
+        return Ok(result);
+    }
+    if let Some(result) = compute_share::handle(&db, method, path, &v, now())? {
         return Ok(result);
     }
     if let Some(result) = live_feed::handle(&db, method, path, &v)? {
@@ -813,17 +818,23 @@ fn api_locked(db: &Db, method: &Method, path: &str, v: Value) -> Result<Value, S
                 .map_err(|e| e.to_string())?
                 .collect::<Result<Vec<_>, _>>()
                 .map_err(|e| e.to_string())?;
-            let Some((job, project, repo, prompt, runner, worktree, branch, session, project_id)) =
-                candidates.into_iter().find(|x| {
+            let mut runnable: Vec<_> = candidates
+                .into_iter()
+                .filter(|x| {
                     rs.contains(&x.4)
                         && always_on::claimable(&db, &x.0)
                         && always_on::worker_supports(&db, node, &x.0)
                         && provisioning::runner_ready(&db, node, &x.8, &x.4)
                         && eligible.iter().any(|p| p.as_str() == Some(&x.8))
                 })
-            else {
+                .collect();
+            let projects: Vec<&str> = runnable.iter().map(|x| x.8.as_str()).collect();
+            // Why: fair share picks the project; inside it the oldest job still goes first.
+            let Some(chosen) = compute_share::pick(&db, now(), &projects)? else {
                 return Ok(Value::Null);
             };
+            let (job, project, repo, prompt, runner, worktree, branch, session, project_id) =
+                runnable.swap_remove(chosen);
             let environment = provisioning::job_environment(&db, &job, &project_id, node)?;
             let mut response = json!({"environment":environment,"id":job,"project":project,"repository":repo,"prompt":prompt,"runner":runner,"worktree":worktree,"branch":branch,"session_id":session});
             let tx = db.unchecked_transaction().map_err(|e| e.to_string())?;
@@ -3417,6 +3428,75 @@ mod tests {
         let page = api(&db, &Method::POST, "/api/output-page", json!({"id":"j"})).unwrap();
         assert_eq!(page["text"], format!("{}end\n", "part".repeat(12)));
         assert_eq!(page["has_more"], true);
+    }
+
+    #[test]
+    fn claim_gives_the_slot_to_the_project_furthest_below_its_share() {
+        let db = Arc::new(Mutex::new(setup(":memory:").unwrap()));
+        api(
+            &db,
+            &Method::POST,
+            "/api/heartbeat",
+            json!({"id":"node","name":"node","capacity":4,"runners":["codex"],"instance_id":"i"}),
+        )
+        .unwrap();
+        let project = |name: &str| {
+            api(
+                &db,
+                &Method::POST,
+                "/api/projects",
+                json!({"name":name,"repository":"repo"}),
+            )
+            .unwrap()["id"]
+                .as_str()
+                .unwrap()
+                .to_owned()
+        };
+        let (busy, quiet) = (project("busy"), project("quiet"));
+        let job = |project: &str| {
+            api(
+                &db,
+                &Method::POST,
+                "/api/jobs",
+                json!({"project_id":project,"runner":"codex","prompt":"work"}),
+            )
+            .unwrap()["id"]
+                .as_str()
+                .unwrap()
+                .to_owned()
+        };
+        let claim = || {
+            api(
+                &db,
+                &Method::POST,
+                "/api/claim",
+                json!({"id":"node","instance_id":"i","claim_id":id(),"eligible":[busy,quiet]}),
+            )
+            .unwrap()["id"]
+                .clone()
+        };
+        let first = job(&busy);
+        assert_eq!(claim(), first);
+        let (older, newer) = (job(&busy), job(&quiet));
+        // Why: the running job has held its slot for an hour, so busy has all the recent compute.
+        db.lock()
+            .unwrap()
+            .execute("UPDATE job_slots SET started=started-3600", [])
+            .unwrap();
+        let share = |project: &str, share: i64| {
+            api(
+                &db,
+                &Method::POST,
+                "/api/compute/share",
+                json!({"project":project,"share":share}),
+            )
+            .unwrap()
+        };
+        share(&busy, 50);
+        let listed = share(&quiet, 50);
+        assert_eq!(listed["next"]["project"], quiet.as_str());
+        assert_eq!(claim(), newer);
+        assert_eq!(claim(), older);
     }
 
     #[test]
