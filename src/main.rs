@@ -32,6 +32,7 @@ mod github_runners;
 mod history;
 mod host_metrics;
 mod monti_link;
+mod notify;
 mod pairing;
 mod policy;
 mod provider_broker;
@@ -205,6 +206,7 @@ fn setup(path: &str) -> Result<Connection, String> {
     host_metrics::setup(&db)?;
     github_runners::setup(&db)?;
     monti_link::setup(&db)?;
+    notify::setup(&db)?;
     worker_agents::setup(&db)?;
     Ok(db)
 }
@@ -1307,6 +1309,16 @@ fn controller() -> Result<(), String> {
                 thread::sleep(monti_link::TICK_INTERVAL);
             }
         });
+        if base.has_token() {
+            // Why: its own thread, so a slow Monti never delays claims and reports.
+            let notifier = db.clone();
+            thread::spawn(move || loop {
+                if let Err(error) = notify::tick(&notifier, base, now()) {
+                    eprintln!("Phone notifications: {error}");
+                }
+                thread::sleep(monti_link::TICK_INTERVAL);
+            });
+        }
         let dispatcher = db.clone();
         thread::spawn(move || loop {
             if let Err(error) = worker_agents::pass(
