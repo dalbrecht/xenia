@@ -242,6 +242,21 @@ The controller and worker must be rebuilt and upgraded together when the worker 
 
 To stop the prototype, interrupt the worker and controller processes. Stopping a worker does not guarantee that every child process has stopped; inspect the system's processes before restarting or manually cleaning a worktree. Retain the database and worktrees until their contents have been reviewed.
 
+### Host metrics
+
+Each worker samples its machine every 30 seconds and adds the sample to its
+heartbeat as `metrics`: `cpu_percent` (0–100), `load1` (one-minute load average,
+`null` on Windows), `memory_used_bytes`, `memory_total_bytes`, and
+`disk_free_bytes` and `disk_total_bytes` for the disk holding the projects root.
+The controller keeps one hour of samples per node, at most one every 15 seconds.
+A malformed sample never fails the heartbeat: the reply carries `metrics_error`
+naming the field, and the worker logs it. Older workers that send no `metrics`
+keep working.
+
+`GET /api/node-metrics` (operator token) returns `nodes`, each with `node_id`
+and its `samples` oldest first, plus `retention_seconds` and `now`. The mobile
+Machines view draws its sparklines from it.
+
 ### History API compatibility
 
 The PWA uses `POST /api/workspace` (`mode`, filters and optional `before` cursor)

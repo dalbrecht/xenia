@@ -29,6 +29,7 @@ mod codex_worker;
 mod enrollment;
 mod environment;
 mod history;
+mod host_metrics;
 mod pairing;
 mod policy;
 mod provider_broker;
@@ -198,6 +199,7 @@ fn setup(path: &str) -> Result<Connection, String> {
     tx.commit().map_err(|e| e.to_string())?;
     history::setup(&db)?;
     always_on::setup(&db)?;
+    host_metrics::setup(&db)?;
     Ok(db)
 }
 fn list(db: &Connection, sql: &str, names: &[&str]) -> Result<Value, String> {
@@ -315,6 +317,9 @@ fn api(db: &Db, method: &Method, path: &str, v: Value) -> Result<Value, String> 
         return Ok(result);
     }
     if let Some(result) = history::handle(&db, method, path, &v)? {
+        return Ok(result);
+    }
+    if let Some(result) = host_metrics::handle(&db, method, path, now())? {
         return Ok(result);
     }
     if method == Method::GET && path == "/api/state" {
@@ -580,6 +585,7 @@ fn api(db: &Db, method: &Method, path: &str, v: Value) -> Result<Value, String> 
                 )
                 .map_err(|e| e.to_string())?;
             }
+            let metrics_error = host_metrics::accept_from_heartbeat(&tx, node, &v, now());
             tx.commit().map_err(|e| e.to_string())?;
             let configured: i64 = db
                 .query_row("SELECT capacity FROM nodes WHERE id=?1", [node], |r| {
@@ -602,7 +608,11 @@ fn api(db: &Db, method: &Method, path: &str, v: Value) -> Result<Value, String> 
                         .unwrap_or(Value::Null);
                 }
             }
-            Ok(json!({"ok":true,"capacity":configured,"projects":projects}))
+            let mut reply = json!({"ok":true,"capacity":configured,"projects":projects});
+            if let Some(error) = metrics_error {
+                reply["metrics_error"] = json!(error);
+            }
+            Ok(reply)
         }
         (&Method::POST, "/api/retire") => {
             let node = field(&v, "id")?;
@@ -2422,6 +2432,7 @@ fn worker() -> Result<(), String> {
     }
     let instance_id = id();
     let stop_file = env::var_os("XENIA_STOP_FILE").map(PathBuf::from);
+    let mut sampler = host_metrics::Sampler::new(&root);
     let mut tasks: Vec<thread::JoinHandle<()>> = Vec::new();
     let mut probes: std::collections::HashMap<String, (std::time::Instant, bool)> =
         std::collections::HashMap::new();
@@ -2438,10 +2449,15 @@ fn worker() -> Result<(), String> {
             &url,
             &token,
             "/api/heartbeat",
-            json!({"id":node,"name":name,"capacity":capacity,"runners":runners,"instance_id":instance_id,"policy":policy,"agent_runtime":1}),
+            json!({"id":node,"name":name,"capacity":capacity,"runners":runners,"instance_id":instance_id,"policy":policy,"agent_runtime":1,"metrics":sampler.due()}),
         );
         let hb = match hb {
-            Ok(hb) => hb,
+            Ok(hb) => {
+                if let Some(error) = hb["metrics_error"].as_str() {
+                    eprintln!("Host metrics rejected: {error}");
+                }
+                hb
+            }
             Err(e) => {
                 eprintln!("Heartbeat: {e}");
                 thread::sleep(Duration::from_secs(5));

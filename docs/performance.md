@@ -11,6 +11,8 @@ These are separate single observations, not a budget or a cross-platform benchma
 
 The worker bounds its in-memory output channel and uses a durable disk outbox. The controller stores output in chunks and serves bounded pages so long conversations remain accessible without loading a whole turn into the browser. The compatibility output endpoint still returns a capped preview. The controller database, outbox and number of jobs are not yet subject to a retention policy or disk quota; monitor disk usage and protect stored output. Output discarded by older versions cannot be recovered.
 
+Host metrics are bounded: the controller keeps at most 240 samples per node (one hour at one sample per 15 seconds) and prunes older rows on each heartbeat. Workers sample every 30 seconds with `sysinfo`, built with only its `system` and `disk` features. The worker's added idle memory from sampling has not been measured yet.
+
 ## Current macOS ARM64 sample (2026-10-31)
 
 Five one-second samples of the installed idle processes, with no active work,
