@@ -285,6 +285,26 @@ machine has not answered within three minutes is marked failed.
 reported `runners` and its ten most recent `commands` (`state` is `pending`,
 `sent`, `done` or `failed`, with `error`).
 
+### Running Monti tickets
+
+Xenia can run Monti tickets as a Monti worker. In Monti, register a worker for
+Xenia (`POST /api/v1/workers`) and issue a token for its actor, then start the
+controller with `XENIA_MONTI_URL` (Monti's origin: HTTPS, or HTTP on loopback)
+and `XENIA_MONTI_TOKEN` (that token).
+
+`POST /api/jobs` with `monti_ticket_id` then claims the ticket in Monti and
+records the new job as its run (`PUT /api/v1/tickets/{id}/run`) before the job
+is stored. If Monti refuses, the job is not created and the error carries
+Monti's reason; if the job cannot be stored, the claim is released. Every 15
+seconds the controller sends Monti a heartbeat while any linked job is live, and
+reports finished ones: a succeeded job records its branch on the run and moves
+the ticket to `in_review` with a note naming the job, machine, branch and
+worktree; a failed, canceled or interrupted job releases the claim with the
+reason. A report Monti cannot receive is retried; one it refuses is recorded.
+`GET /api/monti-links` lists each linked job's `ticket_id`, `state` (`claimed`,
+`reported`, `released` or `failed`) and `error`. Without the two variables,
+jobs work as before and a `monti_ticket_id` is refused.
+
 ### History API compatibility
 
 The PWA uses `POST /api/workspace` (`mode`, filters and optional `before` cursor)
