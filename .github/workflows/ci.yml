@@ -53,6 +53,8 @@ jobs:
       - name: Approval API scope and recovery
         if: runner.os != 'Windows'
         run: python3 tests/approval_api.py
+      - name: Host metrics in heartbeats
+        run: python tests/node_metrics_api.py
       - name: History migration and pagination
         run: python tests/history_api.py
       - name: Worker HTTPS verification and redirects

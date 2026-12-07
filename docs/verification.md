@@ -18,6 +18,7 @@ cargo build --locked
 python3 tests/e2e.py
 python3 tests/approval_api.py
 python3 tests/history_api.py
+python3 tests/node_metrics_api.py
 python3 tests/pairing_api.py
 python3 tests/cors_api.py
 python3 tests/node_pairing.py
