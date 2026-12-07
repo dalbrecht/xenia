@@ -1,0 +1,51 @@
+#!/usr/bin/env python3
+"""run-controller.sh reads Monti's worker token from a file in the data directory.
+
+Launch agents never carry tokens, so a controller started by xenia-host.py gets
+XENIA_MONTI_TOKEN only from `$XENIA_DATA_DIR/monti-token`. An explicit
+XENIA_MONTI_TOKEN still wins, and without the file nothing is set.
+"""
+import os
+import pathlib
+import subprocess
+import tempfile
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+SCRIPT = ROOT / "scripts" / "run-controller.sh"
+
+
+def run_controller(data_dir: pathlib.Path, extra_env: dict) -> str:
+    engine = data_dir / "fake-engine"
+    report = data_dir / "seen"
+    engine.write_text(f'#!/bin/sh\nprintf "%s" "${{XENIA_MONTI_TOKEN-<unset>}}" > "{report}"\n')
+    engine.chmod(0o700)
+    env = {"PATH": os.environ["PATH"], "HOME": str(data_dir), "XENIA_DATA_DIR": str(data_dir),
+           "XENIA_ENGINE": str(engine), **extra_env}
+    subprocess.run(["sh", str(SCRIPT)], env=env, check=True, capture_output=True)
+    return report.read_text()
+
+
+def test_should_export_monti_token_from_file_when_present():
+    with tempfile.TemporaryDirectory() as directory:
+        data_dir = pathlib.Path(directory)
+        (data_dir / "monti-token").write_text("file-secret\n")
+        assert run_controller(data_dir, {}) == "file-secret"
+
+
+def test_should_prefer_explicit_environment_token_over_file():
+    with tempfile.TemporaryDirectory() as directory:
+        data_dir = pathlib.Path(directory)
+        (data_dir / "monti-token").write_text("file-secret\n")
+        assert run_controller(data_dir, {"XENIA_MONTI_TOKEN": "env-secret"}) == "env-secret"
+
+
+def test_should_leave_monti_token_unset_without_file():
+    with tempfile.TemporaryDirectory() as directory:
+        assert run_controller(pathlib.Path(directory), {}) == "<unset>"
+
+
+if __name__ == "__main__":
+    for name, test in sorted(globals().items()):
+        if name.startswith("test_"):
+            test()
+            print(f"ok {name}")
