@@ -24,6 +24,8 @@ try:
  slow.sendall((f'POST /api/projects HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer {token}\r\nContent-Type: application/json\r\nContent-Length: 100\r\nConnection: close\r\n\r\n{{').encode());time.sleep(.3)
  try:assert 'projects' in req('state');print('a stalled request does not block other clients: PASS')
  finally:slow.close()
+ health=json.load(urllib.request.urlopen(url+'/health',timeout=3)); version=subprocess.run([binary,'version'],capture_output=True,text=True,check=True).stdout.split()
+ assert health['ok'] is True and version==['xenia',health['version']],(health,version);print('unauthenticated health reports the engine version: PASS')
  worker_token=req('workers/enroll',{'id':'test'})['token']
  def expect_status(auth,path,body,status):
   data=json.dumps(body).encode();request=urllib.request.Request(url+'/api/'+path,data,{'Authorization':'Bearer '+auth,'Content-Type':'application/json'})

@@ -1,0 +1,30 @@
+# Cuts releases from Conventional Commits on main: keeps a release PR open with the next version
+# and changelog (release-please-config.json), and tags the release when that PR merges. Then it
+# dispatches release-binaries.yml, because a release created with GITHUB_TOKEN starts no workflows.
+name: release-please
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+concurrency:
+  group: release-please
+  cancel-in-progress: false
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # v4.4.1, pinned by commit.
+      - id: release
+        uses: googleapis/release-please-action@5c625bfb5d1ff62eadeeb3772007f7f66fdcf071
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+      - if: ${{ steps.release.outputs.release_created }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run release-binaries.yml --repo "${{ github.repository }}" -f tag="${{ steps.release.outputs.tag_name }}"

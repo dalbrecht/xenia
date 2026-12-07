@@ -1196,6 +1196,11 @@ fn api_locked(db: &Db, method: &Method, path: &str, v: Value) -> Result<Value, S
     }
 }
 type HttpResponse = Response<Full<Bytes>>;
+/// `/health` body: the engine is up, and which release it is (the host updater checks this).
+fn health_body() -> String {
+    json!({"ok": true, "version": env!("CARGO_PKG_VERSION")}).to_string()
+}
+
 fn response(status: u16, content: impl Into<Bytes>, content_type: &str) -> HttpResponse {
     Response::builder()
         .status(status)
@@ -1396,6 +1401,8 @@ async fn handle_request(
                 Bytes::from_static(include_bytes!("../web/icon-512.png")),
                 "image/png",
             ),
+            // Unauthenticated liveness and version for supervisors and the host updater.
+            "/health" => response(200, health_body(), "application/json"),
             "/" => response(200, HTML, "text/html; charset=utf-8"),
             "/app.js" => response(200, JS, "text/javascript; charset=utf-8"),
             "/agents.js" => response(
@@ -2821,7 +2828,11 @@ fn main() {
         Some("worker") => worker(),
         Some("pair") => enrollment::pair_cli(),
         Some("agent-tool") => always_on::cli(),
-        _ => Err("Usage: xenia controller|worker|pair [SERVER]".into()),
+        Some("version" | "--version" | "-V") => {
+            println!("xenia {}", env!("CARGO_PKG_VERSION"));
+            Ok(())
+        }
+        _ => Err("Usage: xenia controller|worker|pair [SERVER]|version".into()),
     };
     if let Err(e) = result {
         eprintln!("{e}");
@@ -2832,6 +2843,15 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn health_body_reports_the_package_version() {
+        let body: Value = serde_json::from_str(&health_body()).unwrap();
+        assert_eq!(
+            body,
+            json!({"ok": true, "version": env!("CARGO_PKG_VERSION")})
+        );
+    }
 
     #[test]
     fn allowed_origins_keep_only_exact_http_origins() {
