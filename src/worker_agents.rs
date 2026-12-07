@@ -73,6 +73,16 @@ pub fn setup(db: &Connection) -> Result<()> {
     .map_err(|e| e.to_string())
 }
 
+/// Pauses every agent that uses `token`, after Monti refused it (401/403) for a heartbeat or report.
+pub fn refuse_token(db: &Connection, token: &str, message: &str, at: i64) -> Result<()> {
+    db.execute(
+        "UPDATE worker_agents SET paused=1,pause_reason=?2,last_note=?2,updated=?3 WHERE monti_token=?1 AND paused=0",
+        params![token, format!("Monti refused this agent's token: {message}"), at],
+    )
+    .map(|_| ())
+    .map_err(sql)
+}
+
 fn sql(e: rusqlite::Error) -> String {
     e.to_string()
 }
@@ -343,10 +353,14 @@ fn update(db: &Connection, id: &str, v: &Value, at: i64) -> Result<Value> {
 /// streak; a failed or interrupted run extends it and pauses the agent at the limit. Every run
 /// that did not succeed (canceled ones too) puts its ticket in that agent's cooldown, because
 /// Monti makes a released ticket ready again.
+///
+/// Jobs record no finish time, so runs that ended since the last pass are applied failures
+/// first, then successes: a success in the same window resets the streak. This errs toward
+/// not tripping the breaker on concurrent runs that merely finished in one pass.
 fn account(db: &Connection, at: i64) -> Result<()> {
     let finished: Vec<(String, String, String, String)> = {
         let mut stmt = db
-            .prepare("SELECT l.job_id,l.ticket_id,l.agent_id,j.state FROM monti_links l JOIN jobs j ON j.id=l.job_id WHERE l.agent_id IS NOT NULL AND l.agent_counted=0 AND j.state IN ('succeeded','failed','canceled','interrupted')")
+            .prepare("SELECT l.job_id,l.ticket_id,l.agent_id,j.state FROM monti_links l JOIN jobs j ON j.id=l.job_id WHERE l.agent_id IS NOT NULL AND l.agent_counted=0 AND j.state IN ('succeeded','failed','canceled','interrupted') ORDER BY l.agent_id,j.state='succeeded',j.created,j.rowid")
             .map_err(sql)?;
         let rows = stmt
             .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
@@ -374,7 +388,7 @@ fn account(db: &Connection, at: i64) -> Result<()> {
                     "Paused after {FAILURE_LIMIT} runs in a row did not succeed; the last was job {job} ({state})"
                 );
                 tx.execute(
-                    "UPDATE worker_agents SET paused=1,pause_reason=?2 WHERE id=?1 AND paused=0 AND failures>=?3",
+                    "UPDATE worker_agents SET pause_reason=?2 WHERE id=?1 AND paused=0 AND failures>=?3",
                     params![agent, reason, FAILURE_LIMIT],
                 )
                 .map_err(sql)?;
@@ -387,6 +401,17 @@ fn account(db: &Connection, at: i64) -> Result<()> {
         .map_err(sql)?;
         tx.commit().map_err(sql)?;
     }
+    // Pause only once the whole window is counted, so a success in it can still reset the streak.
+    db.execute(
+        "UPDATE worker_agents SET paused=1 WHERE paused=0 AND failures>=?1",
+        [FAILURE_LIMIT],
+    )
+    .map_err(sql)?;
+    db.execute(
+        "UPDATE worker_agents SET pause_reason=NULL WHERE paused=0 AND failures<?1",
+        [FAILURE_LIMIT],
+    )
+    .map_err(sql)?;
     Ok(())
 }
 
@@ -1117,6 +1142,57 @@ mod tests {
                 format!("POST /api/v1/tickets/{TICKET}/release")
             )
         );
+    }
+
+    #[test]
+    fn should_pause_when_monti_refuses_the_token_for_a_heartbeat() {
+        let db = db();
+        let id = agent(&db);
+        let monti = FakeMonti::default();
+        monti.offer(json!([item(TICKET, "xenia")]));
+        monti.pass(&db, 1_000);
+        monti.refuse("/heartbeat", 401);
+        let connect = |token: Option<&str>| -> Option<Box<dyn Monti + '_>> {
+            Some(Box::new(As(&monti, token.unwrap_or("global").to_owned())))
+        };
+        monti_link::tick(&db, &connect, 1_010).unwrap();
+        let listed = row(&db, &id);
+        assert_eq!(listed["status"], "paused");
+        assert!(listed["pause_reason"]
+            .as_str()
+            .unwrap()
+            .contains("refused this agent's token"));
+    }
+
+    #[test]
+    fn should_let_a_success_finishing_alongside_a_failure_reset_the_streak() {
+        let db = db();
+        let id = agent(&db);
+        call(
+            &db,
+            &format!("/api/worker-agents/{id}"),
+            json!({"max_concurrent":2}),
+            1_000,
+        )
+        .unwrap();
+        let monti = FakeMonti::default();
+        monti.offer(json!([item(TICKET, "xenia"), item(OTHER, "xenia")]));
+        monti.pass(&db, 1_000);
+        monti.pass(&db, 1_001);
+        let started = jobs(&db);
+        assert_eq!(started.len(), 2);
+        db.lock()
+            .unwrap()
+            .execute("UPDATE worker_agents SET failures=2 WHERE id=?1", [&id])
+            .unwrap();
+        // The earlier job succeeds and the later one fails in the same window.
+        finish(&db, &started[0].0, "succeeded");
+        finish(&db, &started[1].0, "failed");
+        monti.offer(json!([]));
+        monti.pass(&db, 1_100);
+        let listed = row(&db, &id);
+        assert_eq!(listed["failures"], 0);
+        assert_eq!(listed["paused"], false);
     }
 
     #[test]

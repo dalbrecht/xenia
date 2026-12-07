@@ -274,6 +274,22 @@ pub fn settle(
     }
 }
 
+/// A worker agent whose token Monti refuses stops taking new work; the controller's own
+/// token has no agent to pause.
+fn refused(db: &crate::Db, token: Option<&str>, refusal: &Refusal, at: i64) -> Result<()> {
+    match token {
+        Some(token) if refusal.status == 401 || refusal.status == 403 => {
+            crate::worker_agents::refuse_token(
+                &*db.lock().map_err(|e| e.to_string())?,
+                token,
+                &refusal.message,
+                at,
+            )
+        }
+        _ => Ok(()),
+    }
+}
+
 struct Due {
     job_id: String,
     ticket_id: String,
@@ -330,6 +346,7 @@ pub fn tick(db: &crate::Db, connect: &Connect<'_>, at: i64) -> Result<()> {
         };
         if let Err(refusal) = monti.call("POST", "/api/v1/heartbeat", json!({})) {
             eprintln!("Monti heartbeat: {}", refusal.message);
+            refused(db, token, &refusal, at)?;
         }
     }
     for run in due.iter().filter(|d| !LIVE.contains(&d.state.as_str())) {
@@ -343,7 +360,10 @@ pub fn tick(db: &crate::Db, connect: &Connect<'_>, at: i64) -> Result<()> {
         let outcome = report(monti.as_ref(), run);
         let (state, error) = match outcome {
             Ok(state) => (state, None),
-            Err(refusal) if refusal.is_final() => ("failed", Some(refusal.message)),
+            Err(refusal) if refusal.is_final() => {
+                refused(db, run.token.as_deref(), &refusal, at)?;
+                ("failed", Some(refusal.message))
+            }
             Err(refusal) => {
                 eprintln!("Monti report for job {}: {}", run.job_id, refusal.message);
                 continue;

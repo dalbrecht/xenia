@@ -1291,6 +1291,7 @@ fn controller() -> Result<(), String> {
         thread::sleep(Duration::from_secs(1));
     });
     if let Some(base) = monti_base() {
+        // Why: separate threads, so a slow ready-work poll never delays heartbeats and reports.
         let reporter = db.clone();
         thread::spawn(move || {
             let connect = |token: Option<&str>| -> Option<Box<dyn monti_link::Monti>> {
@@ -1299,22 +1300,23 @@ fn controller() -> Result<(), String> {
                     None => base.has_token().then(|| Box::new(base.clone()) as Box<_>),
                 }
             };
-            let mut last_tick = 0;
             loop {
-                let at = now();
-                if let Err(error) =
-                    worker_agents::pass(&reporter, &|token| Box::new(base.with_token(token)), at)
-                {
-                    eprintln!("Worker agents: {error}");
+                if let Err(error) = monti_link::tick(&reporter, &connect, now()) {
+                    eprintln!("Monti link: {error}");
                 }
-                if at - last_tick >= monti_link::TICK_INTERVAL.as_secs() as i64 {
-                    last_tick = at;
-                    if let Err(error) = monti_link::tick(&reporter, &connect, at) {
-                        eprintln!("Monti link: {error}");
-                    }
-                }
-                thread::sleep(worker_agents::PASS_INTERVAL);
+                thread::sleep(monti_link::TICK_INTERVAL);
             }
+        });
+        let dispatcher = db.clone();
+        thread::spawn(move || loop {
+            if let Err(error) = worker_agents::pass(
+                &dispatcher,
+                &|token| Box::new(base.with_token(token)),
+                now(),
+            ) {
+                eprintln!("Worker agents: {error}");
+            }
+            thread::sleep(worker_agents::PASS_INTERVAL);
         });
     }
     let runtime = tokio::runtime::Builder::new_current_thread()

@@ -3,7 +3,7 @@ const AgentUI = (() => {
   let data = {agents:[], tasks:[], messages:[], workers:[]}, activeAgent = null, activeTask = null;
   let details = null, before = null, pages = [], taskBefore = null, taskPages = [], detailBefore = null, detailPages = [], attentionBefore = null, attentionPages = [];
   let sourceSecret = null, mutations = 0, holdUntil = 0;
-  let sources = [], generation = 0, request = 0;
+  let sources = [], generation = 0, request = 0, shownMachines = [];
   const handles = mode => mode === 'agents' || mode === 'attention';
   const e = value => escapeHtml(value);
   const parse = value => typeof value === 'string' ? JSON.parse(value) : value;
@@ -24,7 +24,7 @@ const AgentUI = (() => {
     ]);
     const detail=activeTask ? await api('agents/detail',{id:activeTask,before:detailBefore}) : null;
     if(gen!==generation||current!==request||!handles(view))return;
-    const next={...listed,tasks,messages,workers}; const changed=JSON.stringify([data,details,sources])!==JSON.stringify([next,detail,newSources]);
+    const next={...listed,tasks,messages,workers}; const machines=(state.nodes||[]).map(n=>[n.id,n.name]);const changed=JSON.stringify([data,details,sources,shownMachines])!==JSON.stringify([next,detail,newSources,machines]);shownMachines=machines;
     data=next;details=detail;sources=newSources;
     if(changed||!$('#content [data-agent-surface]'))renderWhenNotEditing();
   }
