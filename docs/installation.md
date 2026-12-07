@@ -260,6 +260,12 @@ keep working.
 and its `samples` oldest first, plus `retention_seconds` and `now`. The mobile
 Machines view draws its sparklines from it.
 
+### GitHub watch
+
+Set `XENIA_GITHUB_TOKEN` on the controller to have it check GitHub for review
+requests, mentions, security alerts and stuck agent pull requests every two
+minutes. See [GitHub watch](github-watch.md).
+
 ### GitHub self-hosted runners
 
 A worker can report and start or stop the GitHub Actions self-hosted runners on
