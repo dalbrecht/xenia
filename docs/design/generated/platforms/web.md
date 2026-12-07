@@ -12,6 +12,10 @@ Use Airframe semantic colors; retain the existing light appearance.
 
 List Monti workers on the Agents screen with a status chip, the last poll note and any pause reason; add and edit them in inline forms. The Monti token is entered as a password and shown only as its last four characters.
 
+### [Worker pairing code](../../rulings/worker-pairing-code.md)
+
+The operator types the worker's eight-character code in Nodes, sees the matching worker, then selects Connect worker. Waiting requests are listed without their codes.
+
 ### [Worker settings](../../rulings/worker-settings.md)
 
 The controller displays local policy in Nodes; it cannot increase worker permissions.

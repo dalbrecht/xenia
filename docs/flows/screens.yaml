@@ -118,7 +118,7 @@ screens:
   workspace.nodes:
     title: Nodes
     area: workspace
-    purpose: Review workers, approve enrollment and inspect local policy.
+    purpose: Review workers, approve a worker by entering its pairing code and inspect local policy.
     presentation: root
     platforms: [web]
     platformNote: The controller runs in the browser; desktop apps configure workers.
@@ -135,7 +135,9 @@ screens:
           - {label: Projects, to: workspace.projects}
           - {label: Agents, to: workspace.agents}
           - {label: Attention, to: workspace.attention}
-      - {region: nodes, kind: list, label: Workers and enrollment requests}
+      - {region: code, kind: field, label: Code shown on the worker}
+      - {region: match, kind: section, label: Matched worker to connect or reject}
+      - {region: nodes, kind: list, label: Workers and waiting enrollment requests}
       - {region: permissions, kind: section, label: Local worker permissions}
       - {region: connect, kind: action, label: Connect worker, to: access.worker}
   workspace.projects:
@@ -230,7 +232,7 @@ screens:
   access.worker:
     title: Connect worker
     area: access
-    purpose: Explain HTTPS enrollment or create a credential for a headless or legacy worker.
+    purpose: Explain code pairing with xenia pair or the desktop app, or create a legacy worker credential.
     presentation: dialog
     platforms: [web]
     platformNote: Desktop worker apps do not implement controller dialogs.
@@ -238,9 +240,9 @@ screens:
     files:
       web: [web/index.html, web/app.js]
     layout:
-      - {region: instructions, kind: text, label: Request access in the native app}
+      - {region: instructions, kind: text, label: Run xenia pair or use Request access}
       - {region: manual, kind: section, label: Manual legacy worker credential}
-      - {region: nodes, kind: action, label: Compare enrollment code, to: workspace.nodes}
+      - {region: nodes, kind: action, label: Enter the worker's code, to: workspace.nodes}
   worker.settings:
     title: Worker settings
     area: worker

@@ -12,6 +12,10 @@ Use WPF spacing resources adapted from the Airframe JSON contract; keep native c
 
 n/a: the desktop worker apps do not show controller agents
 
+### [Worker pairing code](../../rulings/worker-pairing-code.md)
+
+n/a: the worker app only shows the code after Request access; approval happens in the web controller
+
 ### [Worker settings](../../rulings/worker-settings.md)
 
 Use a scrolling WPF form with local permissions and Credential Manager-backed credentials.

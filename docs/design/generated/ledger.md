@@ -10,6 +10,7 @@ One row per pattern. Read its row before changing the UI it names.
 | --- | --- | --- | --- | --- | --- | --- |
 | [Design tokens](../rulings/tokens.md) | split | ✓ | ✓ | ✓ | 3 | - |
 | [Monti workers](../rulings/monti-workers.md) | split | ✓ | n/a | n/a | 1 | - |
+| [Worker pairing code](../rulings/worker-pairing-code.md) | split | ✓ | n/a | n/a | 1 | - |
 | [Worker settings](../rulings/worker-settings.md) | split | ✓ | ✓ | ✓ | 3 | - |
 
 ### Design tokens
@@ -23,6 +24,12 @@ One row per pattern. Read its row before changing the UI it names.
 - Web controller: List Monti workers on the Agents screen with a status chip, the last poll note and any pause reason; add and edit them in inline forms. The Monti token is entered as a password and shown only as its last four characters.
 - macOS worker: n/a: the desktop worker apps do not show controller agents
 - Windows worker: n/a: the desktop worker apps do not show controller agents
+
+### Worker pairing code
+
+- Web controller: The operator types the worker's eight-character code in Nodes, sees the matching worker, then selects Connect worker. Waiting requests are listed without their codes.
+- macOS worker: n/a: the worker app only shows the code after Request access; approval happens in the web controller
+- Windows worker: n/a: the worker app only shows the code after Request access; approval happens in the web controller
 
 ### Worker settings
 
