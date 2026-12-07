@@ -189,9 +189,86 @@ pub fn handle(
     );
     Ok(Some(reply))
 }
-/// JSON-lines protocol consumed privately by desktop apps. Never pipe to a log:
-/// the final line contains the node-owned credential for the OS secret store.
+/// JSON-lines protocol on stdout. Without `XENIA_CREDENTIAL_FILE` this is the
+/// private desktop channel: the final line contains the node-owned credential
+/// for the OS secret store, so never pipe it to a log. With a credential file
+/// (headless workers) the credential is written only to that owner-only file and
+/// stdout carries no secret; a human approval hint goes to stderr.
 pub fn pair_cli() -> Result<(), String> {
+    let file = std::env::var_os("XENIA_CREDENTIAL_FILE")
+        .filter(|p| !p.is_empty())
+        .map(std::path::PathBuf::from);
+    let Some(path) = file else {
+        return pair(None);
+    };
+    // Reserve the file before asking for approval, so an approved credential is
+    // never lost to a path that turns out to be unwritable or already in use.
+    let reserved = private_file(&path).map_err(|e| {
+        if e.kind() == std::io::ErrorKind::AlreadyExists {
+            format!(
+                "Credential file {} already exists; start the worker with it, or revoke that node in Nodes and remove the file before pairing again",
+                path.display()
+            )
+        } else {
+            format!("Credential file {}: {e}", path.display())
+        }
+    })?;
+    let result = pair(Some((&path, reserved)));
+    if result.is_err() {
+        let _ = std::fs::remove_file(&path);
+    }
+    result
+}
+fn private_file(path: &std::path::Path) -> std::io::Result<std::fs::File> {
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    options.open(path)
+}
+/// The worker credential: `XENIA_WORKER_TOKEN`, else the contents of
+/// `XENIA_CREDENTIAL_FILE` written by `xenia pair`.
+pub fn worker_credential() -> Result<String, String> {
+    if let Some(token) = std::env::var("XENIA_WORKER_TOKEN")
+        .ok()
+        .filter(|t| !t.trim().is_empty())
+    {
+        return Ok(token);
+    }
+    let path = std::env::var_os("XENIA_CREDENTIAL_FILE")
+        .filter(|p| !p.is_empty())
+        .ok_or("Set XENIA_WORKER_TOKEN or XENIA_CREDENTIAL_FILE (see `xenia pair`)")?;
+    let path = std::path::Path::new(&path);
+    let metadata =
+        std::fs::metadata(path).map_err(|e| format!("Credential file {}: {e}", path.display()))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        if metadata.permissions().mode() & 0o077 != 0 {
+            return Err(format!(
+                "Credential file {} is readable by other users; run chmod 600 on it",
+                path.display()
+            ));
+        }
+    }
+    #[cfg(not(unix))]
+    let _ = metadata;
+    let token = std::fs::read_to_string(path)
+        .map_err(|e| format!("Credential file {}: {e}", path.display()))?
+        .trim()
+        .to_owned();
+    if token.len() != 64 {
+        return Err(format!(
+            "Credential file {} does not hold a credential; pairing may not have finished. Remove it and run `xenia pair` again",
+            path.display()
+        ));
+    }
+    Ok(token)
+}
+fn pair(file: Option<(&std::path::Path, std::fs::File)>) -> Result<(), String> {
     use std::io::Write;
     let url = crate::config("XENIA_CONTROLLER")?;
     crate::transport::validate(&url)?;
@@ -206,6 +283,12 @@ pub fn pair_cli() -> Result<(), String> {
     )?;
     println!("{request}");
     std::io::stdout().flush().map_err(|e| e.to_string())?;
+    if file.is_some() {
+        eprintln!(
+            "Approve node {node} with code {} in Xenia Nodes within 5 minutes. Waiting…",
+            request["code"].as_str().unwrap_or("?")
+        );
+    }
     let request_id = field(&request, "id")?;
     loop {
         if crate::now() >= request["expires"].as_i64().unwrap_or(0) {
@@ -234,9 +317,29 @@ pub fn pair_cli() -> Result<(), String> {
         };
         match reply["state"].as_str() {
             Some("completed") => {
+                let Some((path, mut handle)) = file else {
+                    println!(
+                        "{}",
+                        json!({"state":"completed","node_id":node,"token":secret})
+                    );
+                    return Ok(());
+                };
+                handle
+                    .write_all(format!("{secret}\n").as_bytes())
+                    .and_then(|_| handle.sync_all())
+                    .map_err(|e| {
+                        format!(
+                            "Approved, but writing {} failed ({e}); revoke node {node} in Nodes and pair again",
+                            path.display()
+                        )
+                    })?;
                 println!(
                     "{}",
-                    json!({"state":"completed","node_id":node,"token":secret})
+                    json!({"state":"completed","node_id":node,"credential_file":path.display().to_string()})
+                );
+                eprintln!(
+                    "Paired. Start the worker with XENIA_CREDENTIAL_FILE={}",
+                    path.display()
                 );
                 return Ok(());
             }

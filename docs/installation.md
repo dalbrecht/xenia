@@ -205,9 +205,10 @@ The node ID must be stable and unique. Never run two worker processes with the s
    and confirm it appears online. No SSH configuration or manually shared key is needed.
 
 Revoke credentials in **Nodes**. Revocation prevents further claims and reports;
-stop or inspect running work before replacing an identity. Headless workers with
-an existing separately issued credential may set `XENIA_CONTROLLER` to the HTTPS
-origin. The existing local-port/SSH mode remains available for compatibility.
+stop or inspect running work before replacing an identity. A computer without the
+desktop app uses the same request and approval from a terminal: see
+[headless workers](headless-workers.md). Headless workers with an existing
+separately issued credential may set `XENIA_CONTROLLER` to the HTTPS origin. The existing local-port/SSH mode remains available for compatibility.
 See [node enrollment](node-enrollment.md) for protocol details.
 
 ## Assign projects and prepare environments
