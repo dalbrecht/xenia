@@ -28,6 +28,7 @@ mod codex_protocol;
 mod codex_worker;
 mod enrollment;
 mod environment;
+mod github_runners;
 mod history;
 mod host_metrics;
 mod pairing;
@@ -200,6 +201,7 @@ fn setup(path: &str) -> Result<Connection, String> {
     history::setup(&db)?;
     always_on::setup(&db)?;
     host_metrics::setup(&db)?;
+    github_runners::setup(&db)?;
     Ok(db)
 }
 fn list(db: &Connection, sql: &str, names: &[&str]) -> Result<Value, String> {
@@ -320,6 +322,9 @@ fn api(db: &Db, method: &Method, path: &str, v: Value) -> Result<Value, String> 
         return Ok(result);
     }
     if let Some(result) = host_metrics::handle(&db, method, path, now())? {
+        return Ok(result);
+    }
+    if let Some(result) = github_runners::handle(&db, method, path, &v, now())? {
         return Ok(result);
     }
     if method == Method::GET && path == "/api/state" {
@@ -586,6 +591,8 @@ fn api(db: &Db, method: &Method, path: &str, v: Value) -> Result<Value, String> 
                 .map_err(|e| e.to_string())?;
             }
             let metrics_error = host_metrics::accept_from_heartbeat(&tx, node, &v, now());
+            let (runner_commands, runners_error) =
+                github_runners::on_heartbeat(&tx, node, &v, now())?;
             tx.commit().map_err(|e| e.to_string())?;
             let configured: i64 = db
                 .query_row("SELECT capacity FROM nodes WHERE id=?1", [node], |r| {
@@ -611,6 +618,12 @@ fn api(db: &Db, method: &Method, path: &str, v: Value) -> Result<Value, String> 
             let mut reply = json!({"ok":true,"capacity":configured,"projects":projects});
             if let Some(error) = metrics_error {
                 reply["metrics_error"] = json!(error);
+            }
+            if runner_commands.as_array().is_some_and(|c| !c.is_empty()) {
+                reply["runner_commands"] = runner_commands;
+            }
+            if let Some(error) = runners_error {
+                reply["github_runners_error"] = json!(error);
             }
             Ok(reply)
         }
@@ -2505,6 +2518,7 @@ fn worker() -> Result<(), String> {
     let instance_id = id();
     let stop_file = env::var_os("XENIA_STOP_FILE").map(PathBuf::from);
     let metrics = host_metrics::spawn(&root);
+    let github_runners = github_runners::Agent::spawn(github_runners::configured_dirs());
     let mut tasks: Vec<thread::JoinHandle<()>> = Vec::new();
     let mut probes: std::collections::HashMap<String, (std::time::Instant, bool)> =
         std::collections::HashMap::new();
@@ -2517,20 +2531,26 @@ fn worker() -> Result<(), String> {
             .into_iter()
             .filter(|s| executable(s) && policy.runners.iter().any(|r| r == s))
             .collect();
+        let runner_results = github_runners.take_results();
         let hb = post(
             &url,
             &token,
             "/api/heartbeat",
-            json!({"id":node,"name":name,"capacity":capacity,"runners":runners,"instance_id":instance_id,"policy":policy,"agent_runtime":1,"metrics":metrics.take()}),
+            json!({"id":node,"name":name,"capacity":capacity,"runners":runners,"instance_id":instance_id,"policy":policy,"agent_runtime":1,"metrics":metrics.take(),"github_runners":github_runners.take_report(),"runner_results":runner_results}),
         );
         let hb = match hb {
             Ok(hb) => {
                 if let Some(error) = hb["metrics_error"].as_str() {
                     eprintln!("Host metrics rejected: {error}");
                 }
+                if let Some(error) = hb["github_runners_error"].as_str() {
+                    eprintln!("GitHub runner report rejected: {error}");
+                }
+                github_runners.execute(&hb["runner_commands"]);
                 hb
             }
             Err(e) => {
+                github_runners.return_results(runner_results);
                 eprintln!("Heartbeat: {e}");
                 thread::sleep(Duration::from_secs(5));
                 continue;

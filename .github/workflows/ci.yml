@@ -55,6 +55,8 @@ jobs:
         run: python3 tests/approval_api.py
       - name: Host metrics in heartbeats
         run: python tests/node_metrics_api.py
+      - name: GitHub runner start and stop
+        run: python tests/github_runners_api.py
       - name: History migration and pagination
         run: python tests/history_api.py
       - name: Worker HTTPS verification and redirects
