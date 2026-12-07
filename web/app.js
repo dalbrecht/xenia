@@ -76,7 +76,7 @@ const jobStateAppearance = {
   queued:['clock','amber'],running:['spinner','blue'],succeeded:['check','green'],failed:['error','red'],
   canceled:['cancel','slate'],cancel_requested:['stop','amber'],interrupted:['warning','amber'],
   unknown:['question','amber'],awaiting_approval:['pause','purple'],needs_review:['warning','amber'],
-  idle:['clock','slate'],sleeping:['pause','slate'],waiting:['pause','purple'],budget_exhausted:['warning','amber'],blocked:['stop','amber'],completed:['check','green'],
+  idle:['clock','slate'],working:['spinner','blue'],paused:['pause','slate'],sleeping:['pause','slate'],waiting:['pause','purple'],budget_exhausted:['warning','amber'],blocked:['stop','amber'],completed:['check','green'],
   online:['check','green'],offline:['cancel','slate'],never_connected:['clock','amber'],revoked:['stop','red'],ready:['check','green'],preparing:['spinner','blue'],needs_setup:['warning','amber'],removed:['cancel','slate']
 };
 function status(value) {

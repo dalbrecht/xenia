@@ -15,7 +15,7 @@ screens:
   workspace.agents:
     title: Agents
     area: workspace
-    purpose: Manage standing instructions, policies, durable tasks, memory, timers and sources.
+    purpose: Manage standing agents (instructions, policies, durable tasks, memory, timers and sources) and the Monti workers that take ready tickets.
     presentation: root
     platforms: [web]
     platformNote: The controller runs in the browser; desktop apps configure workers.
@@ -36,6 +36,7 @@ screens:
       - {region: settings, kind: section, label: Agent instructions and policy}
       - {region: tasks, kind: list, label: Durable tasks and recovery}
       - {region: memory, kind: section, label: 'Memory, timers and source credentials'}
+      - {region: workers, kind: list, label: Monti workers}
   workspace.assignment:
     title: Assign project to node
     area: workspace

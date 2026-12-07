@@ -20,6 +20,10 @@ Use Airframe semantic colors; retain the existing light appearance.
 
 Conversations list executions and their turns in bounded pages, oldest turns on request. A follow-up goes only to the latest turn. Each job shows its outcome and its worktree state as separate badges.
 
+### [Monti workers](../../rulings/monti-workers.md)
+
+List Monti workers on the Agents screen with a status chip, the last poll note and any pause reason; add and edit them in inline forms. The Monti token is entered as a password and shown only as its last four characters.
+
 ### [New work](../../rulings/new-work.md)
 
 New work opens from the toolbar on every view and width as a dialog that picks a project and its execution environment, then takes a task prompt and starts the work.

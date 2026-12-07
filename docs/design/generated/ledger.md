@@ -12,6 +12,7 @@ One row per pattern. Read its row before changing the UI it names.
 | [Controller sign-in](../rulings/controller-sign-in.md) | system | ✓ | n/a | n/a | 3 | - |
 | [Design tokens](../rulings/tokens.md) | split | ✓ | ✓ | ✓ | 3 | - |
 | [Execution history](../rulings/execution-history.md) | system | ✓ | n/a | n/a | 4 | - |
+| [Monti workers](../rulings/monti-workers.md) | split | ✓ | n/a | n/a | 2 | - |
 | [New work](../rulings/new-work.md) | system | ✓ | n/a | n/a | 1 | - |
 | [Offline controller](../rulings/offline-controller.md) | system | ✓ | n/a | n/a | 1 | - |
 | [Operator approvals](../rulings/operator-approvals.md) | system | ✓ | n/a | n/a | 2 | - |
@@ -45,6 +46,12 @@ One row per pattern. Read its row before changing the UI it names.
 - Web controller: Conversations list executions and their turns in bounded pages, oldest turns on request. A follow-up goes only to the latest turn. Each job shows its outcome and its worktree state as separate badges.
 - macOS worker: n/a: the controller runs in the browser; the macOS app only configures a worker
 - Windows worker: n/a: the controller runs in the browser; the Windows app only configures a worker
+
+### Monti workers
+
+- Web controller: List Monti workers on the Agents screen with a status chip, the last poll note and any pause reason; add and edit them in inline forms. The Monti token is entered as a password and shown only as its last four characters.
+- macOS worker: n/a: the desktop worker apps do not show controller agents
+- Windows worker: n/a: the desktop worker apps do not show controller agents
 
 ### New work
 
