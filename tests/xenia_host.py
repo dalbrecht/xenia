@@ -238,11 +238,29 @@ class UpdateTests(HostCase):
             self.host.update()
         self.assertEqual(self.launchd.events, [])
 
-    def test_should_roll_back_by_hand(self):
+    def test_should_roll_back_by_hand_with_the_pre_upgrade_database(self):
         self.releases.publish("v0.3.0")
         self.host.update()
-        self.assertEqual(self.host.rollback()["result"], "updated")
+        (self.data / "controller.db").write_bytes(b"migrated")
+        outcome = self.host.rollback()
+        self.assertEqual(outcome["result"], "updated")
+        self.assertIsNotNone(outcome["database_restored_from"])
         self.assertEqual(self.version(), "0.2.0")
+        self.assertEqual((self.data / "controller.db").read_bytes(), b"old")
+        self.assertEqual((pathlib.Path(outcome["snapshot"]) / "controller.db").read_bytes(), b"migrated")
+        self.assertEqual(self.host.state.get("skipped_versions", []), [])
+
+    def test_should_restart_both_roles_when_the_snapshot_fails(self):
+        self.releases.publish("v0.3.0")
+
+        def full_disk(version):
+            raise OSError(28, "No space left on device")
+        self.host.snapshot_controller = full_disk
+        with self.assertRaises(OSError):
+            self.host.update()
+        self.assertEqual(self.version(), "0.2.0")
+        self.assertIn(CONTROLLER, self.launchd.pids)
+        self.assertIn(WORKER, self.launchd.pids)
 
 
 class WorkerOnlyTests(HostCase):

@@ -60,6 +60,11 @@ A worker that manages GitHub Actions runners (`XENIA_GITHUB_RUNNERS`) has those 
 child processes, so it always looks busy and is never updated automatically; run
 `update` by hand after stopping them.
 
+`rollback` after a successful update also restores the controller database copied before that
+update, keeping the current one in `upgrade-snapshots/`. If copying the database fails (for
+example on a full disk), both roles are started again on the unchanged release before the error
+is reported.
+
 ## Commands
 
 ```sh

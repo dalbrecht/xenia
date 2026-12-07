@@ -373,7 +373,12 @@ class Host:
 
     # switching
 
-    def switch_to(self, release: pathlib.Path) -> dict:
+    def switch_to(self, release: pathlib.Path, database=None, manual: bool = False) -> dict:
+        """Drains and stops the roles, snapshots, switches `current` and starts them again.
+
+        `database` is a controller snapshot to restore first (a manual rollback puts back the
+        database the older release expects). Rolls everything back if a role does not come up.
+        """
         old_version = self.installed_version()
         old_release = self.current.resolve() if self.current.exists() else None
         new_version = (release / "VERSION").read_text().strip()
@@ -383,9 +388,17 @@ class Host:
             return {"result": "deferred", "to": new_version,
                     "reason": "the worker is finishing a job and takes no new work until it stops; the next run completes the update"}
         snapshot = None
-        if "controller" in self.roles:
-            self.services.stop(LABELS["controller"])
-            snapshot = self.snapshot_controller(old_version)
+        try:
+            if "controller" in self.roles:
+                self.services.stop(LABELS["controller"])
+                snapshot = self.snapshot_controller(old_version)
+                if database is not None:
+                    self.restore_controller(database)
+        except BaseException:
+            # Why: a full disk must not leave the host stopped; the unchanged release still works.
+            if old_release is not None:
+                self._start_roles(old_version)
+            raise
         if old_release is not None:
             point_link(self.previous, old_release)
         point_link(self.current, release)
@@ -393,6 +406,9 @@ class Host:
         if not failed:
             prune(self.releases_dir, RELEASES_KEPT, protect=(self.current, self.previous))
             refresh_script(self.home, release)
+            if not manual:
+                self.state["last_update"] = {"from": old_version, "to": new_version,
+                                             "snapshot": str(snapshot) if snapshot else None}
             return {"result": "updated", "from": old_version, "to": new_version, "roles": self.roles,
                     "snapshot": str(snapshot) if snapshot else None}
         for role in reversed(self.roles):
@@ -405,9 +421,10 @@ class Host:
             restored = not self._start_roles(old_version)
         else:
             self.current.unlink()
-        skipped = self.state.setdefault("skipped_versions", [])
-        if new_version not in skipped:
-            skipped.append(new_version)
+        if not manual:
+            skipped = self.state.setdefault("skipped_versions", [])
+            if new_version not in skipped:
+                skipped.append(new_version)
         return {"result": "rolled_back", "from": old_version, "to": new_version, "failed": failed, "restored": restored,
                 "snapshot": str(snapshot) if snapshot else None}
 
@@ -453,7 +470,17 @@ class Host:
         with self.lock():
             if not self.previous.exists():
                 raise HostError("There is no previous version to roll back to.")
-            return self.record({**self.switch_to(self.previous.resolve()), "manual": True})
+            target = self.previous.resolve()
+            target_version = (target / "VERSION").read_text().strip()
+            last = self.state.get("last_update") or {}
+            snapshot = pathlib.Path(last["snapshot"]) if last.get("snapshot") else None
+            # The pre-upgrade controller database belongs with the release we upgraded from; the
+            # current one is kept as a new snapshot by switch_to.
+            database = snapshot if last.get("from") == target_version and snapshot and snapshot.exists() else None
+            outcome = self.switch_to(target, database=database, manual=True)
+            if outcome["result"] == "updated":
+                self.state.pop("last_update", None)
+            return self.record({**outcome, "manual": True, "database_restored_from": str(database) if database else None})
 
     def install(self, roles: list, tag, agents: "Agents") -> dict:
         with self.lock():
