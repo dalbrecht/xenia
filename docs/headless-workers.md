@@ -1,0 +1,165 @@
+# Headless workers
+
+A headless worker is a computer with no Xenia desktop app: a server, a Mac mini
+in a closet, a Linux box reached over SSH. Pairing works like signing in a TV:
+
+1. On the worker, point it at the controller. It prints a short code.
+2. In Xenia, enter that code under **Nodes → Connect a worker** and confirm.
+
+The worker then keeps its own credential. You never copy a secret between
+machines and there is nothing to set up beforehand.
+
+The [node enrollment protocol](node-enrollment.md) describes what the controller
+stores and checks. This page is the operator recipe.
+
+## What you need
+
+- The controller reachable from the worker over **HTTPS** with a certificate
+  from a public CA. A Tailscale Serve name such as
+  `controller-mac.example.ts.net:8443` works; see
+  [Existing Tailscale network](installation.md#existing-tailscale-network) to
+  set it up on the controller.
+- Tailscale (or another private network) on the worker, logged in to the same
+  tailnet.
+- The `xenia` binary on the worker. Build it there with
+  `./scripts/build-release.sh`, or copy `target/release/xenia` from a machine
+  with the same OS and CPU.
+- Git, the agent CLIs you want this worker to run (`claude`, `codex`), signed in
+  as the account that will run the worker, and checkouts under the projects root
+  (default `~/projects`) as `<projects root>/<project>/<repository>`.
+
+A bare IP address does not work: the worker verifies the certificate's hostname,
+and Tailscale certificates name the MagicDNS host, not the IP. Plain `http://` is
+accepted only for a worker on the controller's own machine (`127.0.0.1` or
+`localhost`). There is no option to skip certificate checks.
+
+## 1. Pair
+
+On the worker:
+
+```sh
+xenia pair controller-mac.example.ts.net:8443
+```
+
+A bare host means `https://`. The worker prints:
+
+```
+Pairing this computer with https://controller-mac.example.ts.net:8443 as closet-mini.
+
+    Code: 7F3A9C21
+
+In Xenia, open Nodes and enter this code under Connect a worker.
+Waiting for approval (the code expires in 5 minutes)…
+```
+
+The node ID comes from the host name (`closet-mini` above) and the display name
+is the host name. Override them with `--node-id ID` and `--name NAME`. The node
+ID must be unique on the controller.
+
+## 2. Enter the code in Xenia
+
+In the Xenia web app or the installed phone app, open **Nodes**. Under **Connect
+a worker**, type the code (case, spaces and a dash don't matter) and choose
+**Find worker**. Xenia shows the matching worker's name, node ID and platform.
+Choose **Connect worker**.
+
+Waiting requests are listed without their codes, and none can be connected until
+its code is typed, so a request you did not start cannot be approved by mistake.
+Use **Reject** on anything you don't recognize.
+
+From a terminal on the controller instead, with the operator token:
+
+```sh
+curl -s -X POST -H "Authorization: Bearer $(cat ~/.local/share/xenia/controller-token)" \
+  -d '{"code":"7F3A9C21","decision":"approved"}' \
+  http://127.0.0.1:8080/api/node-pairing/decide
+```
+
+Within a few seconds the worker prints `Paired as closet-mini. Start this worker
+with: xenia worker` and exits. It has saved, in `~/.xenia-worker/`:
+
+- `credential`: the worker's secret, owner-only (`0600` in a `0700` directory on
+  macOS and Linux). It is never printed, so the pairing output is safe to log.
+- `worker.json`: the controller address, node ID and name.
+
+Set `XENIA_WORKER_HOME` to keep these somewhere else.
+
+If the code is rejected or expires, or you press Ctrl-C, nothing is saved; run
+`xenia pair` again for a new code. Running `xenia pair` on a machine that is
+already paired stops with a message naming the controller and node. To pair it
+again, revoke the node in **Nodes**, delete `~/.xenia-worker`, and pair.
+
+## 3. Start the worker
+
+```sh
+xenia worker
+```
+
+It reads `~/.xenia-worker` and connects. The node turns online in **Nodes**,
+where you can change its capacity. Its pending-report database is
+`~/.xenia-worker/worker.db`; keep it between restarts.
+
+Optional settings go in the worker's environment:
+
+- `XENIA_PROJECTS_ROOT` (default `~/projects`) and `XENIA_CAPACITY` (default 1).
+- Local permissions (`XENIA_ALLOW_PROJECT_CHECKOUT`, `XENIA_ALLOW_SETUP_SCRIPTS`,
+  `XENIA_ALLOW_CONTAINERS`, `XENIA_GITHUB_RUNNERS`). The controller cannot raise
+  them; see [project environments](project-environments.md).
+- `XENIA_STOP_FILE`: create this file to stop the worker cleanly after its active
+  jobs finish.
+
+`XENIA_CONTROLLER`, `XENIA_NODE_ID`, `XENIA_WORKER_TOKEN`, `XENIA_CREDENTIAL_FILE`
+and `XENIA_WORKER_DB` still override the saved values, for setups that issue
+credentials another way.
+
+## 4. Keep it running
+
+Xenia does not install a service for headless workers yet. These are starting
+points; they have not been verified on a real machine, so check the worker shows
+online after a reboot before relying on one.
+
+**Linux (systemd user service)**, `~/.config/systemd/user/xenia-worker.service`:
+
+```ini
+[Unit]
+Description=Xenia worker
+After=network-online.target
+
+[Service]
+Environment=XENIA_STOP_FILE=%h/.xenia-worker/stop
+ExecStartPre=/bin/rm -f %h/.xenia-worker/stop
+ExecStart=%h/.local/bin/xenia worker
+ExecStop=/usr/bin/touch %h/.xenia-worker/stop
+TimeoutStopSec=infinity
+Restart=on-failure
+
+[Install]
+WantedBy=default.target
+```
+
+Then `systemctl --user enable --now xenia-worker` and
+`loginctl enable-linger "$USER"` so it runs without a login session. Agent CLIs
+must find their sign-in and be on the service's `PATH`; add
+`Environment=PATH=…` if needed.
+
+**macOS (LaunchAgent)**, `~/Library/LaunchAgents/com.example.xenia-worker.plist`
+with `ProgramArguments` of `/path/to/xenia` and `worker`, `PATH` under
+`EnvironmentVariables`, and `KeepAlive` set to `true`. Load it with
+`launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.example.xenia-worker.plist`.
+A LaunchAgent runs only while that user is logged in; on an unattended Mac mini
+turn on automatic login, or use the desktop [Xenia Worker app](desktop-workers.md),
+which already starts and stops the engine for you.
+
+## Security notes
+
+- `~/.xenia-worker/credential` is the worker's identity. Anyone who reads it can
+  claim work as that node. Keep it owned by the worker account, out of backups
+  others can read, and never commit it. On Windows it uses the user profile's
+  default permissions.
+- Revoking the node in **Nodes** invalidates it immediately. Delete
+  `~/.xenia-worker` afterwards.
+- Pairing and the worker connect out to the controller. The worker opens no
+  inbound port.
+- The pairing request endpoint needs no login, so only expose the controller on a
+  private network such as your tailnet. Codes expire after five minutes, and at
+  most 32 can be waiting at once.

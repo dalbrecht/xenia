@@ -18,7 +18,8 @@ One row per pattern. Read its row before changing the UI it names.
 | [Phone pairing](../rulings/phone-pairing.md) | system | ✓ | n/a | n/a | 1 | - |
 | [Project environments](../rulings/project-environments.md) | system | ✓ | n/a | n/a | 2 | - |
 | [Standing agents](../rulings/standing-agents.md) | system | ✓ | n/a | n/a | 4 | - |
-| [Worker enrollment](../rulings/worker-enrollment.md) | system | ✓ | n/a | n/a | 2 | - |
+| [Worker nodes](../rulings/worker-nodes.md) | system | ✓ | n/a | n/a | 2 | - |
+| [Worker pairing code](../rulings/worker-pairing-code.md) | split | ✓ | n/a | n/a | 1 | - |
 | [Worker settings](../rulings/worker-settings.md) | split | ✓ | ✓ | ✓ | 3 | - |
 
 ### Controller navigation
@@ -81,11 +82,17 @@ One row per pattern. Read its row before changing the UI it names.
 - macOS worker: n/a: the controller runs in the browser; the macOS app only configures a worker
 - Windows worker: n/a: the controller runs in the browser; the Windows app only configures a worker
 
-### Worker enrollment
+### Worker nodes
 
-- Web controller: Nodes lists pending enrollment requests with the code to compare against the worker's own screen; the operator approves or rejects each. Enrolled workers show runners, occupancy, local policy, Set capacity (bounded by the node's local maximum) and Revoke.
+- Web controller: Nodes lists waiting requests (without their codes) and enrolled workers with runners, occupancy and local policy. A waiting request can be rejected; connecting one follows @ruling:worker-pairing-code. Set capacity is offered only after a worker first connects and is bounded by its local maximum; Revoke ends its access.
 - macOS worker: n/a: the controller runs in the browser; the macOS app only configures a worker
 - Windows worker: n/a: the controller runs in the browser; the Windows app only configures a worker
+
+### Worker pairing code
+
+- Web controller: The operator types the worker's eight-character code in Nodes, sees the matching worker, then selects Connect worker. Waiting requests are listed without their codes.
+- macOS worker: n/a: the worker app only shows the code after Request access; approval happens in the web controller
+- Windows worker: n/a: the worker app only shows the code after Request access; approval happens in the web controller
 
 ### Worker settings
 

@@ -1,6 +1,6 @@
 id: enrollment-card
 noun: Enrollment card
-ruling: "@ruling:worker-enrollment"
+ruling: "@ruling:worker-nodes"
 shared: true
 implementations:
   web: web/app.js

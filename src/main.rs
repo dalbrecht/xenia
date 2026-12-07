@@ -28,8 +28,10 @@ mod codex_protocol;
 mod codex_worker;
 mod enrollment;
 mod environment;
+mod github_runners;
 mod history;
 mod host_metrics;
+mod monti_link;
 mod pairing;
 mod policy;
 mod provider_broker;
@@ -200,6 +202,8 @@ fn setup(path: &str) -> Result<Connection, String> {
     history::setup(&db)?;
     always_on::setup(&db)?;
     host_metrics::setup(&db)?;
+    github_runners::setup(&db)?;
+    monti_link::setup(&db)?;
     Ok(db)
 }
 fn list(db: &Connection, sql: &str, names: &[&str]) -> Result<Value, String> {
@@ -308,8 +312,43 @@ fn approval_reviewable(kind: &str, details: &Value) -> bool {
         _ => false,
     }
 }
-fn api(db: &Db, method: &Method, path: &str, v: Value) -> Result<Value, String> {
+/// Monti, when this controller is configured to report to it.
+fn monti() -> Option<&'static (dyn monti_link::Monti + Sync)> {
+    static MONTI: std::sync::OnceLock<Option<monti_link::HttpMonti>> = std::sync::OnceLock::new();
+    MONTI
+        .get_or_init(|| match monti_link::HttpMonti::from_env() {
+            Ok(monti) => monti,
+            Err(error) => {
+                eprintln!("Monti link disabled: {error}");
+                None
+            }
+        })
+        .as_ref()
+        .map(|monti| monti as &(dyn monti_link::Monti + Sync))
+}
+fn api(db: &Db, method: &Method, path: &str, mut v: Value) -> Result<Value, String> {
+    // Why: claiming a Monti ticket is a network call, so it happens before the lock.
+    let pending = monti_link::prepare(
+        monti().map(|m| m as &dyn monti_link::Monti),
+        method,
+        path,
+        &mut v,
+    )?;
+    let result = api_locked(db, method, path, v);
+    monti_link::settle(
+        db,
+        monti().map(|m| m as &dyn monti_link::Monti),
+        pending,
+        &result,
+        now(),
+    )?;
+    result
+}
+fn api_locked(db: &Db, method: &Method, path: &str, v: Value) -> Result<Value, String> {
     let db = db.lock().map_err(|e| e.to_string())?;
+    if let Some(result) = monti_link::handle(&db, method, path)? {
+        return Ok(result);
+    }
     if let Some(result) = always_on::handle(&db, method, path, &v)? {
         return Ok(result);
     }
@@ -320,6 +359,9 @@ fn api(db: &Db, method: &Method, path: &str, v: Value) -> Result<Value, String> 
         return Ok(result);
     }
     if let Some(result) = host_metrics::handle(&db, method, path, now())? {
+        return Ok(result);
+    }
+    if let Some(result) = github_runners::handle(&db, method, path, &v, now())? {
         return Ok(result);
     }
     if method == Method::GET && path == "/api/state" {
@@ -480,7 +522,8 @@ fn api(db: &Db, method: &Method, path: &str, v: Value) -> Result<Value, String> 
                     );
                 }
             }
-            let id = id();
+            // `_job_id` is set only by `monti_link::prepare`, which strips any a client sends.
+            let id = v["_job_id"].as_str().map_or_else(id, str::to_owned);
             db.execute("INSERT INTO jobs(id,project_id,prompt,runner,node_id,state,created) VALUES(?1,?2,?3,?4,?5,'queued',?6)",params![id,project,prompt,runner,node,now()]).map_err(|e|e.to_string())?;
             Ok(json!({"id":id}))
         }
@@ -586,6 +629,8 @@ fn api(db: &Db, method: &Method, path: &str, v: Value) -> Result<Value, String> 
                 .map_err(|e| e.to_string())?;
             }
             let metrics_error = host_metrics::accept_from_heartbeat(&tx, node, &v, now());
+            let (runner_commands, runners_error) =
+                github_runners::on_heartbeat(&tx, node, &v, now())?;
             tx.commit().map_err(|e| e.to_string())?;
             let configured: i64 = db
                 .query_row("SELECT capacity FROM nodes WHERE id=?1", [node], |r| {
@@ -611,6 +656,12 @@ fn api(db: &Db, method: &Method, path: &str, v: Value) -> Result<Value, String> 
             let mut reply = json!({"ok":true,"capacity":configured,"projects":projects});
             if let Some(error) = metrics_error {
                 reply["metrics_error"] = json!(error);
+            }
+            if runner_commands.as_array().is_some_and(|c| !c.is_empty()) {
+                reply["runner_commands"] = runner_commands;
+            }
+            if let Some(error) = runners_error {
+                reply["github_runners_error"] = json!(error);
             }
             Ok(reply)
         }
@@ -1228,6 +1279,15 @@ fn controller() -> Result<(), String> {
         }
         thread::sleep(Duration::from_secs(1));
     });
+    if let Some(monti) = monti() {
+        let reporter = db.clone();
+        thread::spawn(move || loop {
+            if let Err(error) = monti_link::tick(&reporter, monti, now()) {
+                eprintln!("Monti link: {error}");
+            }
+            thread::sleep(monti_link::TICK_INTERVAL);
+        });
+    }
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
@@ -2465,14 +2525,17 @@ fn cleanup(item: &Value, root: &Path) -> Result<(), String> {
 }
 fn worker() -> Result<(), String> {
     let policy = policy::Policy::load()?;
-    let token = config("XENIA_WORKER_TOKEN")?;
-    let url = config("XENIA_CONTROLLER")?;
+    let enrollment::WorkerIdentity {
+        token,
+        url,
+        node,
+        name,
+        database,
+    } = enrollment::worker_identity()?;
     transport::validate(&url)?;
-    let node = config("XENIA_NODE_ID")?;
     if !component(&node) || node.len() > 128 {
         return Err("Node ID must be a simple name".into());
     }
-    let name = env::var("XENIA_NODE_NAME").unwrap_or_else(|_| node.clone());
     let capacity = env::var("XENIA_CAPACITY")
         .unwrap_or("1".into())
         .parse::<u64>()
@@ -2484,8 +2547,11 @@ fn worker() -> Result<(), String> {
         .map(PathBuf::from)
         .or_else(|| env::var_os("HOME").map(|h| Path::new(&h).join("projects")))
         .ok_or("Set XENIA_PROJECTS_ROOT")?;
-    let outbox_path =
-        env::var("XENIA_WORKER_DB").unwrap_or_else(|_| format!("xenia-worker-{node}.db"));
+    let outbox_path = env::var("XENIA_WORKER_DB").unwrap_or_else(|_| {
+        database
+            .map(|p| p.display().to_string())
+            .unwrap_or_else(|| format!("xenia-worker-{node}.db"))
+    });
     let outbox = open_private_database(&outbox_path)?;
     outbox.execute_batch("PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; CREATE TABLE IF NOT EXISTS outbox(id TEXT PRIMARY KEY,body TEXT NOT NULL);").map_err(|e|e.to_string())?;
     if let Err(e) = outbox.execute(
@@ -2505,6 +2571,7 @@ fn worker() -> Result<(), String> {
     let instance_id = id();
     let stop_file = env::var_os("XENIA_STOP_FILE").map(PathBuf::from);
     let metrics = host_metrics::spawn(&root);
+    let github_runners = github_runners::Agent::spawn(github_runners::configured_dirs());
     let mut tasks: Vec<thread::JoinHandle<()>> = Vec::new();
     let mut probes: std::collections::HashMap<String, (std::time::Instant, bool)> =
         std::collections::HashMap::new();
@@ -2517,20 +2584,26 @@ fn worker() -> Result<(), String> {
             .into_iter()
             .filter(|s| executable(s) && policy.runners.iter().any(|r| r == s))
             .collect();
+        let runner_results = github_runners.take_results();
         let hb = post(
             &url,
             &token,
             "/api/heartbeat",
-            json!({"id":node,"name":name,"capacity":capacity,"runners":runners,"instance_id":instance_id,"policy":policy,"agent_runtime":1,"metrics":metrics.take()}),
+            json!({"id":node,"name":name,"capacity":capacity,"runners":runners,"instance_id":instance_id,"policy":policy,"agent_runtime":1,"metrics":metrics.take(),"github_runners":github_runners.take_report(),"runner_results":runner_results}),
         );
         let hb = match hb {
             Ok(hb) => {
                 if let Some(error) = hb["metrics_error"].as_str() {
                     eprintln!("Host metrics rejected: {error}");
                 }
+                if let Some(error) = hb["github_runners_error"].as_str() {
+                    eprintln!("GitHub runner report rejected: {error}");
+                }
+                github_runners.execute(&hb["runner_commands"]);
                 hb
             }
             Err(e) => {
+                github_runners.return_results(runner_results);
                 eprintln!("Heartbeat: {e}");
                 thread::sleep(Duration::from_secs(5));
                 continue;
@@ -2705,7 +2778,7 @@ fn main() {
         Some("worker") => worker(),
         Some("pair") => enrollment::pair_cli(),
         Some("agent-tool") => always_on::cli(),
-        _ => Err("Usage: xenia controller|worker|pair".into()),
+        _ => Err("Usage: xenia controller|worker|pair [SERVER]".into()),
     };
     if let Err(e) = result {
         eprintln!("{e}");

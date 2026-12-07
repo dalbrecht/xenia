@@ -44,9 +44,13 @@ n/a: the controller runs in the browser; the macOS app only configures a worker
 
 n/a: the controller runs in the browser; the macOS app only configures a worker
 
-### [Worker enrollment](../../rulings/worker-enrollment.md)
+### [Worker nodes](../../rulings/worker-nodes.md)
 
 n/a: the controller runs in the browser; the macOS app only configures a worker
+
+### [Worker pairing code](../../rulings/worker-pairing-code.md)
+
+n/a: the worker app only shows the code after Request access; approval happens in the web controller
 
 ### [Worker settings](../../rulings/worker-settings.md)
 

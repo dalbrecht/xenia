@@ -44,9 +44,13 @@ Projects lists each project's checkout, execution environment (Native, Container
 
 Agents lists standing agents with their instructions, policy, durable tasks, memory, timers and source credentials; Attention lists operator outcomes to acknowledge. A task chosen while the list reloads stays chosen, and paging works across agents.
 
-### [Worker enrollment](../../rulings/worker-enrollment.md)
+### [Worker nodes](../../rulings/worker-nodes.md)
 
-Nodes lists pending enrollment requests with the code to compare against the worker's own screen; the operator approves or rejects each. Enrolled workers show runners, occupancy, local policy, Set capacity (bounded by the node's local maximum) and Revoke.
+Nodes lists waiting requests (without their codes) and enrolled workers with runners, occupancy and local policy. A waiting request can be rejected; connecting one follows @ruling:worker-pairing-code. Set capacity is offered only after a worker first connects and is bounded by its local maximum; Revoke ends its access.
+
+### [Worker pairing code](../../rulings/worker-pairing-code.md)
+
+The operator types the worker's eight-character code in Nodes, sees the matching worker, then selects Connect worker. Waiting requests are listed without their codes.
 
 ### [Worker settings](../../rulings/worker-settings.md)
 

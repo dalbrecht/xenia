@@ -103,7 +103,7 @@ public partial class MainWindow : Window
         info.ArgumentList.Add("pair");
         foreach(var key in info.Environment.Keys.Where(k=>k.StartsWith("XENIA_",StringComparison.OrdinalIgnoreCase)).ToArray())info.Environment.Remove(key);
         pairStopFile=Path.Combine(directory,"pair-stop-"+Guid.NewGuid().ToString("N"));
-        info.Environment["XENIA_CONTROLLER"]=ControllerUrl.Text.Trim();info.Environment["XENIA_NODE_ID"]=Node.Text.Trim();info.Environment["XENIA_NODE_NAME"]=string.IsNullOrWhiteSpace(NodeName.Text)?Node.Text.Trim():NodeName.Text.Trim();info.Environment["XENIA_PAIR_STOP_FILE"]=pairStopFile;
+        info.Environment["XENIA_CONTROLLER"]=ControllerUrl.Text.Trim();info.Environment["XENIA_NODE_ID"]=Node.Text.Trim();info.Environment["XENIA_NODE_NAME"]=string.IsNullOrWhiteSpace(NodeName.Text)?Node.Text.Trim():NodeName.Text.Trim();info.Environment["XENIA_PAIR_STOP_FILE"]=pairStopFile;info.Environment["XENIA_PAIR_OUTPUT"]="token";
         using var process=new Process {StartInfo=info};
         try {
             process.Start();pairing=process;Settings.IsEnabled=false;StartStop.IsEnabled=false;RequestAccess.Content="Cancel request";PairingStatus.Text="Requesting access…";

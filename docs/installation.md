@@ -198,16 +198,17 @@ The node ID must be stable and unique. Never run two worker processes with the s
 2. Install the native worker app using the [desktop guide](desktop-workers.md).
    Enter the controller origin, such as `https://controller.example.ts.net:8443`,
    a unique node ID, projects directory and initial capacity.
-3. Choose **Request access**, compare the displayed code with the request in the
-   controller's **Nodes** view, then approve it there. The request expires after
+3. Choose **Request access**, then type the displayed code into **Connect a
+   worker** in the controller's **Nodes** view and choose **Connect worker**. The request expires after
    five minutes; rejection and cancellation require a fresh request.
 4. The app saves its own credential in the OS secret store. Select **Start worker**
    and confirm it appears online. No SSH configuration or manually shared key is needed.
 
 Revoke credentials in **Nodes**. Revocation prevents further claims and reports;
-stop or inspect running work before replacing an identity. Headless workers with
-an existing separately issued credential may set `XENIA_CONTROLLER` to the HTTPS
-origin. The existing local-port/SSH mode remains available for compatibility.
+stop or inspect running work before replacing an identity. A computer without the
+desktop app pairs from a terminal with `xenia pair SERVER` and the same code: see
+[headless workers](headless-workers.md). Headless workers with an existing
+separately issued credential may set `XENIA_CONTROLLER` to the HTTPS origin. The existing local-port/SSH mode remains available for compatibility.
 See [node enrollment](node-enrollment.md) for protocol details.
 
 ## Assign projects and prepare environments
@@ -256,6 +257,54 @@ keep working.
 `GET /api/node-metrics` (operator token) returns `nodes`, each with `node_id`
 and its `samples` oldest first, plus `retention_seconds` and `now`. The mobile
 Machines view draws its sparklines from it.
+
+### GitHub self-hosted runners
+
+A worker can report and start or stop the GitHub Actions self-hosted runners on
+its machine. List each runner's directory (the one holding `.runner` and
+`svc.sh`) in `XENIA_GITHUB_RUNNERS`, separated like `PATH` (`:` on macOS and
+Linux, `;` on Windows). That list is the permission: the controller can only
+start or stop a runner its machine lists, and a worker with the variable unset
+reports nothing. The runner must be installed as a service first
+(`./svc.sh install`, or `config.cmd --runasservice` on Windows).
+
+Every 30 seconds the worker reads each runner's name and repository from
+`.runner` and its state from the service manager (`svc.sh status` on macOS,
+`systemctl is-active` on Linux, `sc.exe query` on Windows) and sends
+`github_runners: [{name, url, state}]` with its heartbeat; `state` is `running`,
+`stopped`, `not_installed` or `unknown`.
+
+`POST /api/github-runners/control` (operator token) with `node_id`, `runner` and
+`action` (`start` or `stop`) queues a command; it is refused when that machine
+does not report the runner or a command for it is still in progress. The worker
+picks it up on its next heartbeat and runs `svc.sh start|stop`, `sudo -n
+systemctl start|stop <unit>` or `sc.exe start|stop <service>`. On Linux that
+needs a sudoers rule letting the worker's user run those two commands without a
+password; without one the command fails with sudo's message. A command the
+machine has not answered within three minutes is marked failed.
+`GET /api/github-runners` returns `nodes`, each with `node_id`, `name`, its
+reported `runners` and its ten most recent `commands` (`state` is `pending`,
+`sent`, `done` or `failed`, with `error`).
+
+### Running Monti tickets
+
+Xenia can run Monti tickets as a Monti worker. In Monti, register a worker for
+Xenia (`POST /api/v1/workers`) and issue a token for its actor, then start the
+controller with `XENIA_MONTI_URL` (Monti's origin: HTTPS, or HTTP on loopback)
+and `XENIA_MONTI_TOKEN` (that token).
+
+`POST /api/jobs` with `monti_ticket_id` then claims the ticket in Monti and
+records the new job as its run (`PUT /api/v1/tickets/{id}/run`) before the job
+is stored. If Monti refuses, the job is not created and the error carries
+Monti's reason; if the job cannot be stored, the claim is released. Every 15
+seconds the controller sends Monti a heartbeat while any linked job is live, and
+reports finished ones: a succeeded job records its branch on the run and moves
+the ticket to `in_review` with a note naming the job, machine, branch and
+worktree; a failed, canceled or interrupted job releases the claim with the
+reason. A report Monti cannot receive is retried; one it refuses is recorded.
+`GET /api/monti-links` lists each linked job's `ticket_id`, `state` (`claimed`,
+`reported`, `released` or `failed`) and `error`. Without the two variables,
+jobs work as before and a `monti_ticket_id` is refused.
 
 ### History API compatibility
 

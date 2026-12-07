@@ -7,18 +7,26 @@ No account password, SSH key or controller admin credential is given to a worker
 
 ## Enrollment lifecycle
 
-1. The native app starts its bundled engine's `pair` command with the controller
-   HTTPS origin, node ID and display name. The engine generates a 256-bit random
+1. `xenia pair SERVER` on a headless worker, or the native app's bundled engine,
+   starts a request with the controller HTTPS origin, node ID and display name.
+   Headless pairing defaults the node ID and name from the host name. The engine generates a 256-bit random
    credential locally and retains it in memory while the request is outstanding.
 2. `POST /api/node-pairing/request` accepts `node_id`, `name`, `platform` and the
    SHA-256 credential digest as `proof`. It returns a random request `id`, an
-   eight-character comparison `code`, `expires` and `poll_seconds: 3`. This
+   eight-character `code` (uppercase hexadecimal), `expires` and `poll_seconds: 3`. This
    endpoint needs no operator login. The request lasts five minutes.
-3. Authenticated operators see active requests in `POST /api/workspace` and
-   `POST /api/node-pairing/list`. They compare the code against the worker's
-   screen. Names and platform strings are unverified labels, not identity proof.
-4. `POST /api/node-pairing/decide` requires operator authorization and the request
-   `id`, matching `code`, and `decision` (`approved` or `rejected`). Approval
+3. The worker shows the code. The operator types it into **Nodes → Connect a
+   worker**, like a TV sign-in code. The web app lists waiting requests without
+   their codes and offers **Connect worker** only for the request whose code was
+   entered. Names and platform strings are unverified labels, not identity proof;
+   typing the code is what shows the operator can see that worker. Authenticated
+   clients can read active requests in `POST /api/workspace` and
+   `POST /api/node-pairing/list`.
+4. `POST /api/node-pairing/decide` requires operator authorization, the `code`
+   and `decision` (`approved` or `rejected`). The request `id` is optional: with
+   only a code, the controller finds the pending request with that code. Codes are
+   accepted in any case, with spaces or a dash. The response names the `id` and
+   `node_id` decided. Approval
    reserves the node ID. It cannot overwrite an existing credential or another
    approved request for that identity. A decision is final.
 5. The worker polls `POST /api/node-pairing/poll` with `id` and its generated
@@ -27,13 +35,25 @@ No account password, SSH key or controller admin credential is given to a worker
    returns `completed` and `node_id`. No secret is returned over this API.
    Repeated polling can recover a lost completion response until request expiry;
    revocation prevents that recovery from reactivating a revoked credential.
-6. The native app privately reads the engine's final JSON line and saves the
-   credential to macOS Keychain or Windows Credential Manager. It then enables
-   **Start worker**. Settings and logs do not contain the credential.
+6. A headless `xenia pair` writes the credential to an owner-only file and the
+   controller, node ID and name to `worker.json`, both in its worker home
+   (`XENIA_WORKER_HOME`, default `~/.xenia-worker`), then tells you to run
+   `xenia worker`, which reads them. The native app instead privately reads the
+   engine's final JSON line and saves the credential to macOS Keychain or Windows
+   Credential Manager. Settings and logs do not contain the credential.
 
-The engine's JSON-lines stdout is a private desktop integration channel: its final
-line contains the credential. Do not pipe `xenia pair` into logs, paste its final
-output into chats, or treat it as a user-facing key exchange command.
+Headless pairing prints only human-readable text and never the credential. It
+reserves the credential file (owner-only on Unix, in a `0700` directory) before
+sending the request; an unfinished, rejected, expired or cancelled request
+removes it. A worker home that already holds `worker.json` is refused, so a
+paired machine is not re-paired by accident. `xenia worker` refuses a credential
+file readable by group or other users. Environment variables (`XENIA_CONTROLLER`,
+`XENIA_NODE_ID`, `XENIA_WORKER_TOKEN`, `XENIA_CREDENTIAL_FILE`) override the saved
+values. See [headless workers](headless-workers.md).
+
+The desktop apps set `XENIA_PAIR_OUTPUT=token`. In that mode the engine's
+JSON-lines stdout is a private integration channel whose final line contains the
+credential. Never set it by hand, pipe that mode into logs, or paste its output.
 
 `POST /api/node-pairing/cancel` requires the same proof-of-possession credential.
 It cancels pending or approved requests before activation. Desktop **Cancel
@@ -77,4 +97,4 @@ The raw controller listener remains loopback-only. Plain HTTP is accepted by the
 worker only for loopback diagnostics/local workers. A blank desktop controller
 URL selects the old local-port/optional-SSH configuration, preserving existing
 installations. A supplied HTTPS URL takes precedence and starts no SSH tunnel.
-The manual enrollment API remains available for legacy/headless setup.
+The manual enrollment API remains available for legacy setup.

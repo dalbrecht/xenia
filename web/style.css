@@ -38,12 +38,15 @@
 @media(max-width:400px){.work-row[data-job]{flex-wrap:wrap}.work-row[data-job] .job-main{flex-basis:calc(100% - 50px)}.work-row[data-job] .job-states{flex-direction:row;align-items:center;flex-wrap:wrap;max-width:calc(100% - 47px);margin-left:47px;gap:6px}.status,.worktree-state{padding:3px 6px}}
 
 .enrollment-requests { margin-bottom: 24px; }
-.enrollment-requests > p { color: var(--color-676977); max-width: 65ch; line-height: 1.5; }
+.enrollment-requests > label, .enrollment-requests > h3 { margin-top: 16px; }
+.enrollment-requests > p { color: var(--color-676977); max-width: 65ch; line-height: 1.5; overflow-wrap: anywhere; }
 .enrollment-card { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 16px; margin-top: 12px; border: 1px solid var(--color-d9dae1); border-radius: 12px; }
 .enrollment-card small { display: block; }
-.enrollment-code { direction: ltr; unicode-bidi: isolate; font-size: 1.3rem; font-weight: 700; letter-spacing: .12em; }
 .enrollment-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 @media (max-width: 600px) { .enrollment-card { align-items: flex-start; } .enrollment-actions { width: 100%; } .enrollment-actions button { min-height: 44px; } }
+.worker-code-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin: 12px 0; }
+.worker-code-form input { font-family: ui-monospace, monospace; font-size: 1.2rem; letter-spacing: .12em; text-transform: uppercase; width: 12ch; }
+.enrollment-match { border-color: var(--color-676977); }
 .enrollment-card > div { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
 
 .project-list { display: grid; gap: 18px; }

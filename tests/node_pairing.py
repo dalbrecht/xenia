@@ -66,7 +66,7 @@ with tempfile.TemporaryDirectory(prefix='xenia-node-pair-') as tmp:
         denied,proof=request('denied');decide(denied,'rejected');assert poll(denied,proof)['state']=='rejected';decide(denied,status=400)
         cancelled,proof=request('cancelled');decide(cancelled);api('node-pairing/cancel',{'id':cancelled['id']},proof);decide(cancelled,status=400)
         # Drive the same JSON-lines protocol consumed by both desktop apps.
-        stop=root/'pair-stop';pairenv=env|{'XENIA_CONTROLLER':url,'XENIA_NODE_ID':'cli','XENIA_PAIR_STOP_FILE':str(stop)}
+        stop=root/'pair-stop';pairenv=env|{'XENIA_CONTROLLER':url,'XENIA_NODE_ID':'cli','XENIA_PAIR_STOP_FILE':str(stop),'XENIA_PAIR_OUTPUT':'token'}
         child=subprocess.Popen([binary,'pair'],env=pairenv,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
         waiting=json.loads(child.stdout.readline());decide(waiting)
         completed=json.loads(child.stdout.readline());assert completed['state']=='completed' and completed['token']!=admin
@@ -76,12 +76,53 @@ with tempfile.TemporaryDirectory(prefix='xenia-node-pair-') as tmp:
         child=subprocess.Popen([binary,'pair'],env=pairenv|{'XENIA_NODE_ID':'cancel-cli'},stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
         waiting=json.loads(child.stdout.readline());stop.touch();child.communicate(timeout=20);assert child.returncode!=0
         assert not any(x['id']==waiting['id'] for x in api('node-pairing/list'))
+        # Headless pairing: the credential goes to a private file, never stdout,
+        # and `xenia worker` reads that file when XENIA_WORKER_TOKEN is unset.
+        stop.unlink()
+        # Headless pairing, device-code style: `xenia pair SERVER` prints a short
+        # code, the operator enters only that code, and the worker saves its own
+        # identity so `xenia worker` needs no configuration.
+        home=root/'headless-home';plainenv={k:v for k,v in env.items() if not k.startswith('XENIA_')}|{'XENIA_WORKER_HOME':str(home),'XENIA_PAIR_STOP_FILE':str(stop)}
+        child=subprocess.Popen([binary,'pair',f'127.0.0.1:{port}','--node-id','headless','--name','Closet mini'],env=plainenv,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
+        child.wait(timeout=20);assert child.returncode!=0 and 'connection failed' in child.stderr.read() and not any(r['node_id']=='headless' for r in api('node-pairing/list')),'A bare host must mean HTTPS'
+        child=subprocess.Popen([binary,'pair',url,'--node-id','headless','--name','Closet mini'],env=plainenv,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
+        lines=[]
+        while not any('Code:' in l for l in lines): lines.append(child.stdout.readline())
+        code=next(l for l in lines if 'Code:' in l).split('Code:')[1].strip();assert len(code)==8,code
+        credential=home/'credential';assert credential.exists() and credential.read_text()==''
+        if os.name=='posix':assert home.stat().st_mode&0o777==0o700
+        waiting=next(r for r in api('node-pairing/list') if r['node_id']=='headless');assert waiting['name']=='Closet mini' and waiting['code']==code
+        api('node-pairing/decide',{'code':'00000000','decision':'approved'},status=400)
+        decided=api('node-pairing/decide',{'code':code[:4].lower()+'-'+code[4:],'decision':'approved'});assert decided=={'state':'approved','id':waiting['id'],'node_id':'headless'},decided
+        out,_=child.communicate(timeout=20);out=''.join(lines)+out;assert child.returncode==0,out
+        token=credential.read_text().strip();assert len(token)==64 and token not in out and 'xenia worker' in out
+        if os.name=='posix':assert credential.stat().st_mode&0o777==0o600
+        saved=json.loads((home/'worker.json').read_text());assert saved=={'controller':url,'node_id':'headless','name':'Closet mini','credential_file':str(credential)},saved
+        again=subprocess.run([binary,'pair',url],env=plainenv,capture_output=True,text=True,timeout=10)
+        assert again.returncode!=0 and 'already paired' in again.stderr and credential.read_text().strip()==token,again.stderr
+        workerenv=plainenv|{'XENIA_PROJECTS_ROOT':str(root),'XENIA_STOP_FILE':str(root/'headless-stop')}
+        if os.name=='posix':
+            credential.chmod(0o644);loose=subprocess.run([binary,'worker'],env=workerenv,capture_output=True,text=True,timeout=10)
+            assert loose.returncode!=0 and 'readable by other users' in loose.stderr,loose.stderr;credential.chmod(0o600)
+        child=subprocess.Popen([binary,'worker'],env=workerenv,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        for _ in range(100):
+            if any(n['id']=='headless' and n['connected_before'] for n in api('workspace')['nodes']):break
+            time.sleep(.1)
+        else: raise AssertionError('Headless worker did not connect from its saved identity')
+        (root/'headless-stop').touch();child.wait(timeout=20);assert (home/'worker.db').exists()
+        api('workers/revoke',{'id':'headless'})
+        unpaired=subprocess.run([binary,'worker'],env=workerenv|{'XENIA_WORKER_HOME':str(root/'nowhere')},capture_output=True,text=True,timeout=10)
+        assert unpaired.returncode!=0 and 'xenia pair' in unpaired.stderr,unpaired.stderr
+        cancelhome=root/'cancel-home';child=subprocess.Popen([binary,'pair',url,'--node-id','headless-cancel'],env=plainenv|{'XENIA_WORKER_HOME':str(cancelhome)},stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
+        while 'Code:' not in child.stdout.readline():pass
+        stop.touch();child.communicate(timeout=20);assert child.returncode!=0 and not (cancelhome/'credential').exists() and not (cancelhome/'worker.json').exists(),'An unfinished pairing must not leave a credential'
+        stop.unlink()
         # Root rotation invalidates unfinished requests, without enrolling them.
         stale,proof=request('stale');decide(stale);p.terminate();p.wait(timeout=5);env['XENIA_TOKEN']='synthetic-rotated-enrollment-admin';admin=env['XENIA_TOKEN'];p=start();poll(stale,proof,400)
         for i in range(32): request('bounded-'+str(i))
         api('node-pairing/request',{'node_id':'overflow','name':'Example','platform':'windows','proof':secrets.token_hex(32)},token='',status=400)
         assert len(api('node-pairing/list'))==32
-        print('Node pairing: approval, proof possession, restart, scope, revoke, expiry, denial, cancellation, rotation and bounds: PASS')
+        print('Node pairing: approval, proof possession, restart, scope, revoke, expiry, denial, cancellation, headless device code, rotation and bounds: PASS')
     finally:
         if child and child.poll() is None:child.kill();child.wait(timeout=5)
         p.terminate();p.wait(timeout=5)

@@ -8,6 +8,14 @@ use serde_json::{json, Value};
 pub fn setup(db: &Connection) -> Result<(), String> {
     db.execute_batch("CREATE TABLE IF NOT EXISTS node_enrollments(id TEXT PRIMARY KEY,node_id TEXT NOT NULL,name TEXT NOT NULL,platform TEXT NOT NULL,proof TEXT NOT NULL UNIQUE,code TEXT NOT NULL,created INTEGER NOT NULL,expires INTEGER NOT NULL,state TEXT NOT NULL,owner TEXT NOT NULL); CREATE UNIQUE INDEX IF NOT EXISTS worker_credentials_digest ON worker_credentials(digest); CREATE INDEX IF NOT EXISTS node_enrollments_expiry ON node_enrollments(expires);").map_err(|e|e.to_string())
 }
+/// Codes are shown as eight uppercase hex characters; accept them typed in any
+/// case, with spaces or a dash.
+fn normalize_code(code: &str) -> String {
+    code.chars()
+        .filter(|c| !c.is_whitespace() && *c != '-')
+        .collect::<String>()
+        .to_ascii_uppercase()
+}
 pub fn pending(db: &Connection, root: &str) -> Result<Value, String> {
     let mut stmt=db.prepare("SELECT id,node_id,name,platform,code,expires,state FROM node_enrollments WHERE expires>?1 AND owner=?2 AND state IN ('pending','approved') ORDER BY created,id LIMIT 32").map_err(|e|e.to_string())?;
     let rows=stmt.query_map(params![now(),digest(root)],|r|Ok(json!({"id":r.get::<_,String>(0)?,"node_id":r.get::<_,String>(1)?,"name":r.get::<_,String>(2)?,"platform":r.get::<_,String>(3)?,"code":r.get::<_,String>(4)?,"expires":r.get::<_,i64>(5)?,"state":r.get::<_,String>(6)?}))).map_err(|e|e.to_string())?.collect::<Result<Vec<_>,_>>().map_err(|e|e.to_string())?;
@@ -111,14 +119,28 @@ pub fn handle(
             }
             "/api/node-pairing/list" => pending(&tx, root)?,
             "/api/node-pairing/decide" => {
-                let request = field(&v, "id")?;
                 let decision = field(&v, "decision")?;
                 if !matches!(decision, "approved" | "rejected") {
                     return Err("Invalid decision".into());
                 }
+                let entered = normalize_code(v["code"].as_str().unwrap_or_default());
+                // The operator may enter just the code shown on the worker; an
+                // id, when given, must still agree with that code.
+                let request = match v["id"].as_str() {
+                    Some(id) => id.to_owned(),
+                    None => tx
+                        .query_row(
+                            "SELECT id FROM node_enrollments WHERE code=?1 AND owner=?2 AND expires>?3 AND state='pending'",
+                            params![entered, owner, now()],
+                            |r| r.get(0),
+                        )
+                        .optional()
+                        .map_err(|e| e.to_string())?
+                        .ok_or("No worker is waiting with that code. Check it, or run pairing again on the worker for a new code")?,
+                };
                 let row:Option<(String,String,String)>=tx.query_row("SELECT node_id,code,state FROM node_enrollments WHERE id=?1 AND owner=?2 AND expires>?3",params![request,owner,now()],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?))).optional().map_err(|e|e.to_string())?;
                 let (node, code, state) = row.ok_or("Request expired or unavailable")?;
-                if v["code"].as_str() != Some(&code) {
+                if entered != code {
                     return Err("Matching code required".into());
                 }
                 if state != "pending" {
@@ -135,7 +157,7 @@ pub fn handle(
                     params![decision, request],
                 )
                 .map_err(|e| e.to_string())?;
-                json!({"state":decision})
+                json!({"state":decision,"id":request,"node_id":node})
             }
             "/api/node-pairing/poll" | "/api/node-pairing/cancel" => {
                 if supplied.len() != 64 {
@@ -189,33 +211,279 @@ pub fn handle(
     );
     Ok(Some(reply))
 }
-/// JSON-lines protocol consumed privately by desktop apps. Never pipe to a log:
-/// the final line contains the node-owned credential for the OS secret store.
+/// Where `xenia pair` keeps a headless worker's identity: `XENIA_WORKER_HOME`,
+/// else `.xenia-worker` in the user's home directory.
+fn worker_home() -> Option<std::path::PathBuf> {
+    if let Some(dir) = std::env::var_os("XENIA_WORKER_HOME").filter(|p| !p.is_empty()) {
+        return Some(dir.into());
+    }
+    std::env::var_os("HOME")
+        .or_else(|| std::env::var_os("USERPROFILE"))
+        .filter(|p| !p.is_empty())
+        .map(|h| std::path::Path::new(&h).join(".xenia-worker"))
+}
+fn saved_worker() -> Result<Option<(std::path::PathBuf, Value)>, String> {
+    let Some(home) = worker_home() else {
+        return Ok(None);
+    };
+    let path = home.join("worker.json");
+    match std::fs::read(&path) {
+        Ok(bytes) => serde_json::from_slice(&bytes)
+            .map(|v| Some((home, v)))
+            .map_err(|e| format!("{}: {e}", path.display())),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(format!("{}: {e}", path.display())),
+    }
+}
+/// Accept `host`, `host:port` or a full origin; a bare host means HTTPS.
+fn controller_origin(raw: &str) -> String {
+    let raw = raw.trim().trim_end_matches('/');
+    if raw.contains("://") {
+        raw.to_owned()
+    } else {
+        format!("https://{raw}")
+    }
+}
+/// A node ID derived from the host name: lowercase, simple path component.
+fn default_node_id(host: &str) -> String {
+    let mut id = String::new();
+    for c in host.trim().to_ascii_lowercase().chars() {
+        if c.is_ascii_alphanumeric() || c == '_' {
+            id.push(c);
+        } else if !id.ends_with('-') && !id.is_empty() {
+            id.push('-');
+        }
+    }
+    let id = id.trim_end_matches('-');
+    let id: String = id.chars().take(63).collect();
+    if id.is_empty() {
+        "worker".into()
+    } else {
+        id
+    }
+}
+fn host_name() -> String {
+    sysinfo::System::host_name()
+        .ok()
+        .map(|h| {
+            h.chars()
+                .filter(|c| !c.is_control())
+                .take(80)
+                .collect::<String>()
+        })
+        .filter(|h| !h.trim().is_empty())
+        .unwrap_or_else(|| "worker".into())
+}
+fn private_dir(path: &std::path::Path) -> Result<(), String> {
+    let mut builder = std::fs::DirBuilder::new();
+    builder.recursive(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt;
+        builder.mode(0o700);
+    }
+    builder
+        .create(path)
+        .map_err(|e| format!("{}: {e}", path.display()))
+}
+/// `xenia pair [SERVER] [--node-id ID] [--name NAME]`.
+///
+/// Headless (default): prints an eight-character code for the operator to enter
+/// in Nodes, then saves the credential to an owner-only file and the controller
+/// and node to `worker.json`, so `xenia worker` needs no configuration. Nothing
+/// secret is printed.
+///
+/// Desktop apps set `XENIA_PAIR_OUTPUT=token`: stdout is then a private
+/// JSON-lines channel whose final line contains the credential for the OS
+/// secret store. Never pipe that mode to a log.
 pub fn pair_cli() -> Result<(), String> {
-    use std::io::Write;
-    let url = crate::config("XENIA_CONTROLLER")?;
+    let mut args = std::env::args().skip(2);
+    let (mut server, mut node, mut name) = (None, None, None);
+    while let Some(arg) = args.next() {
+        match arg.as_str() {
+            "--node-id" => node = Some(args.next().ok_or("--node-id needs a value")?),
+            "--name" => name = Some(args.next().ok_or("--name needs a value")?),
+            "-h" | "--help" => {
+                println!("Usage: xenia pair [SERVER] [--node-id ID] [--name NAME]\nSERVER is the controller's HTTPS address, e.g. controller.example.ts.net:8443");
+                return Ok(());
+            }
+            a if a.starts_with('-') => return Err(format!("Unknown option {a}")),
+            a if server.is_none() => server = Some(a.to_owned()),
+            a => return Err(format!("Unexpected argument {a}")),
+        }
+    }
+    let env = |k: &str| std::env::var(k).ok().filter(|v| !v.trim().is_empty());
+    let url = controller_origin(
+        &server
+            .or_else(|| env("XENIA_CONTROLLER"))
+            .ok_or("Usage: xenia pair SERVER (the controller's HTTPS address)")?,
+    );
     crate::transport::validate(&url)?;
-    let node = crate::config("XENIA_NODE_ID")?;
-    let name = std::env::var("XENIA_NODE_NAME").unwrap_or_else(|_| node.clone());
+    let host = host_name();
+    let node = node
+        .or_else(|| env("XENIA_NODE_ID"))
+        .unwrap_or_else(|| default_node_id(&host));
+    if !component(&node) || node.len() > 128 {
+        return Err("Node ID must be a simple name (letters, digits, -, _ or .)".into());
+    }
+    let name = name.or_else(|| env("XENIA_NODE_NAME")).unwrap_or(host);
+    if env("XENIA_PAIR_OUTPUT").as_deref() == Some("token") {
+        return pair(&url, &node, &name, None);
+    }
+    let home = worker_home().ok_or("Set XENIA_WORKER_HOME to a private directory")?;
+    if let Some((_, saved)) = saved_worker()? {
+        return Err(format!(
+            "This computer is already paired with {} as {}. Start it with `xenia worker`. To pair again, revoke {} in Xenia Nodes, then delete {}.",
+            saved["controller"].as_str().unwrap_or("?"),
+            saved["node_id"].as_str().unwrap_or("?"),
+            saved["node_id"].as_str().unwrap_or("?"),
+            home.display()
+        ));
+    }
+    private_dir(&home)?;
+    let path = std::env::var_os("XENIA_CREDENTIAL_FILE")
+        .filter(|p| !p.is_empty())
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| home.join("credential"));
+    // Reserve the file before asking for approval, so an approved credential is
+    // never lost to a path that turns out to be unwritable or already in use.
+    let reserved = private_file(&path).map_err(|e| {
+        if e.kind() == std::io::ErrorKind::AlreadyExists {
+            format!(
+                "Credential file {} already exists; start the worker with it, or revoke that node in Nodes and remove the file before pairing again",
+                path.display()
+            )
+        } else {
+            format!("Credential file {}: {e}", path.display())
+        }
+    })?;
+    let result = pair(&url, &node, &name, Some((&path, reserved))).and_then(|()| {
+        let saved = json!({"controller":url,"node_id":node,"name":name,"credential_file":path.display().to_string()});
+        std::fs::write(home.join("worker.json"), format!("{saved:#}\n"))
+            .map_err(|e| format!("Approved, but saving {} failed ({e}); revoke {node} in Nodes and pair again", home.join("worker.json").display()))
+    });
+    if result.is_err() {
+        let _ = std::fs::remove_file(&path);
+        return result;
+    }
+    println!("Paired as {node}. Start this worker with:\n\n    xenia worker\n");
+    result
+}
+fn private_file(path: &std::path::Path) -> std::io::Result<std::fs::File> {
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    options.open(path)
+}
+/// A worker's controller, identity and credential. Environment variables win;
+/// otherwise the values saved by `xenia pair` are used.
+pub struct WorkerIdentity {
+    pub token: String,
+    pub url: String,
+    pub node: String,
+    pub name: String,
+    pub database: Option<std::path::PathBuf>,
+}
+pub fn worker_identity() -> Result<WorkerIdentity, String> {
+    let env = |k: &str| std::env::var(k).ok().filter(|v| !v.trim().is_empty());
+    let saved = saved_worker()?;
+    let from_saved = |k: &str| {
+        saved
+            .as_ref()
+            .and_then(|(_, v)| v[k].as_str().map(str::to_owned))
+    };
+    let not_paired = "Not paired: run `xenia pair SERVER` first, or set XENIA_CONTROLLER, XENIA_NODE_ID and XENIA_WORKER_TOKEN";
+    let url = env("XENIA_CONTROLLER")
+        .or_else(|| from_saved("controller"))
+        .ok_or(not_paired)?;
+    let node = env("XENIA_NODE_ID")
+        .or_else(|| from_saved("node_id"))
+        .ok_or(not_paired)?;
+    let name = env("XENIA_NODE_NAME")
+        .or_else(|| from_saved("name"))
+        .unwrap_or_else(|| node.clone());
+    let token = match env("XENIA_WORKER_TOKEN") {
+        Some(token) => token,
+        None => {
+            let path = env("XENIA_CREDENTIAL_FILE")
+                .or_else(|| from_saved("credential_file"))
+                .ok_or(not_paired)?;
+            read_credential(std::path::Path::new(&path))?
+        }
+    };
+    let database = saved.map(|(home, _)| home.join("worker.db"));
+    Ok(WorkerIdentity {
+        token,
+        url,
+        node,
+        name,
+        database,
+    })
+}
+fn read_credential(path: &std::path::Path) -> Result<String, String> {
+    let metadata =
+        std::fs::metadata(path).map_err(|e| format!("Credential file {}: {e}", path.display()))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        if metadata.permissions().mode() & 0o077 != 0 {
+            return Err(format!(
+                "Credential file {} is readable by other users; run chmod 600 on it",
+                path.display()
+            ));
+        }
+    }
+    #[cfg(not(unix))]
+    let _ = metadata;
+    let token = std::fs::read_to_string(path)
+        .map_err(|e| format!("Credential file {}: {e}", path.display()))?
+        .trim()
+        .to_owned();
+    if token.len() != 64 {
+        return Err(format!(
+            "Credential file {} does not hold a credential; pairing may not have finished. Remove it and run `xenia pair` again",
+            path.display()
+        ));
+    }
+    Ok(token)
+}
+fn pair(
+    url: &str,
+    node: &str,
+    name: &str,
+    file: Option<(&std::path::Path, std::fs::File)>,
+) -> Result<(), String> {
+    use std::io::Write;
     let secret = digest(&format!("{}{}{}", id(), id(), id()));
     let request = crate::post(
-        &url,
+        url,
         "",
         "/api/node-pairing/request",
         json!({"node_id":node,"name":name,"platform":std::env::consts::OS,"proof":digest(&secret)}),
     )?;
-    println!("{request}");
+    if file.is_some() {
+        println!(
+            "Pairing this computer with {url} as {node}.\n\n    Code: {}\n\nIn Xenia, open Nodes and enter this code under Connect a worker.\nWaiting for approval (the code expires in 5 minutes)…",
+            request["code"].as_str().unwrap_or("?")
+        );
+    } else {
+        println!("{request}");
+    }
     std::io::stdout().flush().map_err(|e| e.to_string())?;
     let request_id = field(&request, "id")?;
     loop {
         if crate::now() >= request["expires"].as_i64().unwrap_or(0) {
-            return Err("Pairing request expired; request access again".into());
+            return Err("Pairing code expired; run `xenia pair` again for a new code".into());
         }
         if std::env::var_os("XENIA_PAIR_STOP_FILE")
             .is_some_and(|p| std::path::Path::new(&p).exists())
         {
             let _ = crate::post(
-                &url,
+                url,
                 &secret,
                 "/api/node-pairing/cancel",
                 json!({"id":request_id}),
@@ -224,7 +492,7 @@ pub fn pair_cli() -> Result<(), String> {
         }
         std::thread::sleep(std::time::Duration::from_secs(3));
         let reply = match crate::post(
-            &url,
+            url,
             &secret,
             "/api/node-pairing/poll",
             json!({"id":request_id}),
@@ -234,14 +502,58 @@ pub fn pair_cli() -> Result<(), String> {
         };
         match reply["state"].as_str() {
             Some("completed") => {
-                println!(
-                    "{}",
-                    json!({"state":"completed","node_id":node,"token":secret})
-                );
-                return Ok(());
+                let Some((path, mut handle)) = file else {
+                    println!(
+                        "{}",
+                        json!({"state":"completed","node_id":node,"token":secret})
+                    );
+                    return Ok(());
+                };
+                return handle
+                    .write_all(format!("{secret}\n").as_bytes())
+                    .and_then(|_| handle.sync_all())
+                    .map_err(|e| {
+                        format!(
+                            "Approved, but writing {} failed ({e}); revoke node {node} in Nodes and pair again",
+                            path.display()
+                        )
+                    });
             }
             Some("rejected" | "cancelled") => return Err("Pairing rejected or cancelled".into()),
             _ => {}
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn controller_origin_defaults_to_https() {
+        assert_eq!(
+            controller_origin("mac.example.ts.net:8443/"),
+            "https://mac.example.ts.net:8443"
+        );
+        assert_eq!(
+            controller_origin(" http://127.0.0.1:8080 "),
+            "http://127.0.0.1:8080"
+        );
+    }
+
+    #[test]
+    fn default_node_id_is_a_simple_lowercase_name() {
+        assert_eq!(
+            default_node_id("Don's Mac mini.local"),
+            "don-s-mac-mini-local"
+        );
+        assert_eq!(default_node_id("--"), "worker");
+        assert!(component(&default_node_id(&"x".repeat(200))));
+        assert_eq!(default_node_id(&"x".repeat(200)).len(), 63);
+    }
+
+    #[test]
+    fn decision_codes_ignore_case_spaces_and_dashes() {
+        assert_eq!(normalize_code(" 7f3a-9c21 "), "7F3A9C21");
     }
 }

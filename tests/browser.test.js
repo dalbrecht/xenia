@@ -11,8 +11,8 @@ test('manages standing agents, attention, schedules, memory and credentials on a
 test('keeps the toolbar on one row of named icon controls and docks phone navigation at the bottom',()=>runCase('toolbar_ui.cjs'));
 test('configures project environments and assignments with local permissions and setup states on a phone',()=>runCase('project_environments_ui.cjs',{XENIA_TEST_WIDTH:'320'}));
 test('configures project environments and assignments with local permissions and setup states on a desktop',()=>runCase('project_environments_ui.cjs',{XENIA_TEST_WIDTH:'1440'}));
-test('approves and rejects worker enrollment requests on a phone',()=>runCase('node_pairing_ui.cjs',{XENIA_TEST_WIDTH:'320'}));
-test('approves and rejects worker enrollment requests on a desktop',()=>runCase('node_pairing_ui.cjs',{XENIA_TEST_WIDTH:'1440'}));
+test('connects a worker by its typed code and rejects a waiting request on a phone',()=>runCase('node_pairing_ui.cjs',{XENIA_TEST_WIDTH:'320'}));
+test('connects a worker by its typed code and rejects a waiting request on a desktop',()=>runCase('node_pairing_ui.cjs',{XENIA_TEST_WIDTH:'1440'}));
 test('shows operator approvals as text and records decisions at 390 pixels',()=>runCase('approval_ui.cjs',{XENIA_TEST_WIDTH:'390'}));
 test('shows operator approvals as text and records decisions at 320 pixels',()=>runCase('approval_ui.cjs',{XENIA_TEST_WIDTH:'320'}));
 test('signs out and clears workspace data on a phone',()=>runCase('signout_ui.cjs'));
