@@ -257,6 +257,34 @@ keep working.
 and its `samples` oldest first, plus `retention_seconds` and `now`. The mobile
 Machines view draws its sparklines from it.
 
+### GitHub self-hosted runners
+
+A worker can report and start or stop the GitHub Actions self-hosted runners on
+its machine. List each runner's directory (the one holding `.runner` and
+`svc.sh`) in `XENIA_GITHUB_RUNNERS`, separated like `PATH` (`:` on macOS and
+Linux, `;` on Windows). That list is the permission: the controller can only
+start or stop a runner its machine lists, and a worker with the variable unset
+reports nothing. The runner must be installed as a service first
+(`./svc.sh install`, or `config.cmd --runasservice` on Windows).
+
+Every 30 seconds the worker reads each runner's name and repository from
+`.runner` and its state from the service manager (`svc.sh status` on macOS,
+`systemctl is-active` on Linux, `sc.exe query` on Windows) and sends
+`github_runners: [{name, url, state}]` with its heartbeat; `state` is `running`,
+`stopped`, `not_installed` or `unknown`.
+
+`POST /api/github-runners/control` (operator token) with `node_id`, `runner` and
+`action` (`start` or `stop`) queues a command; it is refused when that machine
+does not report the runner or a command for it is still in progress. The worker
+picks it up on its next heartbeat and runs `svc.sh start|stop`, `sudo -n
+systemctl start|stop <unit>` or `sc.exe start|stop <service>`. On Linux that
+needs a sudoers rule letting the worker's user run those two commands without a
+password; without one the command fails with sudo's message. A command the
+machine has not answered within three minutes is marked failed.
+`GET /api/github-runners` returns `nodes`, each with `node_id`, `name`, its
+reported `runners` and its ten most recent `commands` (`state` is `pending`,
+`sent`, `done` or `failed`, with `error`).
+
 ### History API compatibility
 
 The PWA uses `POST /api/workspace` (`mode`, filters and optional `before` cursor)
