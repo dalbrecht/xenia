@@ -48,7 +48,7 @@ defects:
 gates:
   ui-contract:
     run: python3 scripts/check-ui-contract.py
-    checks: [palette, worker-padding]
+    checks: [palette, worker-padding, worker-code]
 evidence:
   store:
     backend: lfs

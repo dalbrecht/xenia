@@ -215,7 +215,7 @@ Used in flows:
 
 ### Nodes (`workspace.nodes`)
 
-- Purpose: Review workers, approve enrollment and inspect local policy.
+- Purpose: Review workers, approve a worker by entering its pairing code and inspect local policy.
 - Presentation: root
 - Status: shipped
 - Platforms: web
@@ -426,7 +426,7 @@ Used in flows:
 
 ### Connect worker (`access.worker`)
 
-- Purpose: Explain HTTPS enrollment or create a credential for a headless or legacy worker.
+- Purpose: Explain code pairing with xenia pair or the desktop app, or create a legacy worker credential.
 - Presentation: dialog
 - Status: shipped
 - Platforms: web

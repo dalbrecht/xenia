@@ -198,15 +198,15 @@ The node ID must be stable and unique. Never run two worker processes with the s
 2. Install the native worker app using the [desktop guide](desktop-workers.md).
    Enter the controller origin, such as `https://controller.example.ts.net:8443`,
    a unique node ID, projects directory and initial capacity.
-3. Choose **Request access**, compare the displayed code with the request in the
-   controller's **Nodes** view, then approve it there. The request expires after
+3. Choose **Request access**, then type the displayed code into **Connect a
+   worker** in the controller's **Nodes** view and choose **Connect worker**. The request expires after
    five minutes; rejection and cancellation require a fresh request.
 4. The app saves its own credential in the OS secret store. Select **Start worker**
    and confirm it appears online. No SSH configuration or manually shared key is needed.
 
 Revoke credentials in **Nodes**. Revocation prevents further claims and reports;
 stop or inspect running work before replacing an identity. A computer without the
-desktop app uses the same request and approval from a terminal: see
+desktop app pairs from a terminal with `xenia pair SERVER` and the same code: see
 [headless workers](headless-workers.md). Headless workers with an existing
 separately issued credential may set `XENIA_CONTROLLER` to the HTTPS origin. The existing local-port/SSH mode remains available for compatibility.
 See [node enrollment](node-enrollment.md) for protocol details.

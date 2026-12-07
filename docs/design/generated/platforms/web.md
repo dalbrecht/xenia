@@ -8,6 +8,10 @@
 
 Use Airframe semantic colors; retain the existing light appearance.
 
+### [Worker pairing code](../../rulings/worker-pairing-code.md)
+
+The operator types the worker's eight-character code in Nodes, sees the matching worker, then selects Connect worker. Waiting requests are listed without their codes.
+
 ### [Worker settings](../../rulings/worker-settings.md)
 
 The controller displays local policy in Nodes; it cannot increase worker permissions.

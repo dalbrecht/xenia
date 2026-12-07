@@ -8,6 +8,10 @@
 
 Use generated worker spacing and native semantic colors.
 
+### [Worker pairing code](../../rulings/worker-pairing-code.md)
+
+n/a: the worker app only shows the code after Request access; approval happens in the web controller
+
 ### [Worker settings](../../rulings/worker-settings.md)
 
 Use a scrolling native form with local permissions and Keychain-backed credentials.

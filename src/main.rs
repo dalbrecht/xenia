@@ -2525,14 +2525,17 @@ fn cleanup(item: &Value, root: &Path) -> Result<(), String> {
 }
 fn worker() -> Result<(), String> {
     let policy = policy::Policy::load()?;
-    let token = enrollment::worker_credential()?;
-    let url = config("XENIA_CONTROLLER")?;
+    let enrollment::WorkerIdentity {
+        token,
+        url,
+        node,
+        name,
+        database,
+    } = enrollment::worker_identity()?;
     transport::validate(&url)?;
-    let node = config("XENIA_NODE_ID")?;
     if !component(&node) || node.len() > 128 {
         return Err("Node ID must be a simple name".into());
     }
-    let name = env::var("XENIA_NODE_NAME").unwrap_or_else(|_| node.clone());
     let capacity = env::var("XENIA_CAPACITY")
         .unwrap_or("1".into())
         .parse::<u64>()
@@ -2544,8 +2547,11 @@ fn worker() -> Result<(), String> {
         .map(PathBuf::from)
         .or_else(|| env::var_os("HOME").map(|h| Path::new(&h).join("projects")))
         .ok_or("Set XENIA_PROJECTS_ROOT")?;
-    let outbox_path =
-        env::var("XENIA_WORKER_DB").unwrap_or_else(|_| format!("xenia-worker-{node}.db"));
+    let outbox_path = env::var("XENIA_WORKER_DB").unwrap_or_else(|_| {
+        database
+            .map(|p| p.display().to_string())
+            .unwrap_or_else(|| format!("xenia-worker-{node}.db"))
+    });
     let outbox = open_private_database(&outbox_path)?;
     outbox.execute_batch("PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; CREATE TABLE IF NOT EXISTS outbox(id TEXT PRIMARY KEY,body TEXT NOT NULL);").map_err(|e|e.to_string())?;
     if let Err(e) = outbox.execute(
@@ -2772,7 +2778,7 @@ fn main() {
         Some("worker") => worker(),
         Some("pair") => enrollment::pair_cli(),
         Some("agent-tool") => always_on::cli(),
-        _ => Err("Usage: xenia controller|worker|pair".into()),
+        _ => Err("Usage: xenia controller|worker|pair [SERVER]".into()),
     };
     if let Err(e) = result {
         eprintln!("{e}");
