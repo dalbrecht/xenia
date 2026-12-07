@@ -29,6 +29,7 @@ mod codex_worker;
 mod enrollment;
 mod environment;
 mod github_runners;
+mod github_watch;
 mod history;
 mod host_metrics;
 mod job_diffs;
@@ -214,6 +215,7 @@ fn setup(path: &str) -> Result<Connection, String> {
     monti_link::setup(&db)?;
     notify::setup(&db)?;
     worker_agents::setup(&db)?;
+    github_watch::setup(&db)?;
     Ok(db)
 }
 fn list(db: &Connection, sql: &str, names: &[&str]) -> Result<Value, String> {
@@ -385,6 +387,9 @@ fn api_locked(db: &Db, method: &Method, path: &str, v: Value) -> Result<Value, S
     }
     if method == Method::POST && path == "/api/diff/report" {
         return job_diffs::record(&db, &v, now());
+    }
+    if let Some(result) = github_watch::handle(&db, method, path, &v)? {
+        return Ok(result);
     }
     if let Some(result) = live_feed::handle(&db, method, path, &v)? {
         return Ok(result);
@@ -1326,6 +1331,16 @@ fn controller() -> Result<(), String> {
         }
         thread::sleep(Duration::from_secs(1));
     });
+    if let Some(github) = github_watch::HttpGitHub::from_env() {
+        // Why: its own thread, so a slow GitHub never delays claims or the coordinator.
+        let watcher = db.clone();
+        thread::spawn(move || loop {
+            if let Err(error) = github_watch::pass(&watcher, &github, now()) {
+                eprintln!("GitHub watch: {error}");
+            }
+            thread::sleep(github_watch::PASS_INTERVAL);
+        });
+    }
     if let Some(base) = monti_base() {
         // Why: separate threads, so a slow ready-work poll never delays heartbeats and reports.
         let reporter = db.clone();
