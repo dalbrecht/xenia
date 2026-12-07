@@ -307,6 +307,17 @@ reason. A report Monti cannot receive is retried; one it refuses is recorded.
 jobs work as before and a `monti_ticket_id` is refused (it is also refused
 when only `XENIA_MONTI_URL` is set).
 
+### Phone notifications
+
+With `XENIA_MONTI_URL` and `XENIA_MONTI_TOKEN` set, the controller also asks
+Monti to notify the phones subscribed in Monti's app
+(`POST /api/v1/notifications`) when a run waits for an approval or has a
+question, a run fails, a worker loses track of a run (`unknown`), or a machine
+misses heartbeats for two minutes. It checks every 15 seconds and sends each
+event once; tapping one opens the run (or Machines) in Monti's phone app. The
+first check after an upgrade records what already exists without sending it.
+If Monti is unreachable the events wait for the next check.
+
 ### Worker agents
 
 A worker agent is a standing worker that works Monti's ready queue without
