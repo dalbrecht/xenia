@@ -8,9 +8,10 @@ cells:
   macos: 'n/a: the desktop worker apps do not show controller agents'
   windows: 'n/a: the desktop worker apps do not show controller agents'
 assertions:
-  - {kind: gate-check, ref: ui-contract#palette, platform: web}
+  - {kind: ui-test, ref: "adds, pauses, edits and deletes Monti workers on a phone", platform: web}
+  - kind: ui-test
+    ref: "adds, pauses, edits and deletes Monti workers on a desktop"
+    platform: web
 ---
 
 Monti workers live in the Monti workers section of @screen:workspace.agents, below standing agents. They are a separate kind of agent: each is bound to one machine and one runner, and Monti chooses its work. Status uses the shared status chip (idle, working, paused, offline). A paused worker shows its pause reason as an error line, because a worker pauses itself after repeated failures or a refused token and the operator needs to know why before resuming. The desktop worker apps do not show controller agents.
-
-Behavior is exercised by `tests/monti_workers_ui.cjs` at 320 and 1440 px. That file is not yet a resolvable Gantry ui-test declaration; switch the assertion once the browser-test wrapper from xenia#20 lands.

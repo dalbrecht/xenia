@@ -1,0 +1,7 @@
+id: approval-card
+noun: Approval card
+ruling: "@ruling:operator-approvals"
+shared: true
+implementations:
+  web: web/app.js
+  macos: "n/a: the macOS app is a worker and has no controller views"

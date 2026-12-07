@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 root="$PWD"
 bin="$root/.tools/ui-jig/bin"
-versions=(airframe@v0.15.1 starboard@v0.3.2 gantry@v0.9.2)
+versions=(airframe@v0.15.1 starboard@v0.3.2 gantry@v0.10.1)
 if [[ "${1:-check}" == install ]]; then
   mkdir -p "$bin"
   for spec in "${versions[@]}"; do

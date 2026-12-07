@@ -4,13 +4,53 @@
 
 ## Rulings
 
+### [Controller navigation](../../rulings/controller-navigation.md)
+
+Six destinations (Conversations, Work queue, Nodes, Projects, Agents, Attention): a sidebar on wide windows and a bar docked at the bottom at 700 pixels and narrower. The toolbar stays one row of icon buttons, each with an accessible name and a target of at least 44 pixels on phones and 40 on desktops.
+
+### [Controller sign-in](../../rulings/controller-sign-in.md)
+
+Connect with a controller token, a pairing link or a scanned QR code. The camera stops as soon as a scan ends or the dialog closes. Sign-out clears the stored token and every piece of workspace data on screen, and a response that arrives late cannot bring them back.
+
 ### [Design tokens](../../rulings/tokens.md)
 
 Use Airframe semantic colors; retain the existing light appearance.
 
+### [Execution history](../../rulings/execution-history.md)
+
+Conversations list executions and their turns in bounded pages, oldest turns on request. A follow-up goes only to the latest turn. Each job shows its outcome and its worktree state as separate badges.
+
 ### [Monti workers](../../rulings/monti-workers.md)
 
 List Monti workers on the Agents screen with a status chip, the last poll note and any pause reason; add and edit them in inline forms. The Monti token is entered as a password and shown only as its last four characters.
+
+### [New work](../../rulings/new-work.md)
+
+New work opens from the toolbar on every view and width as a dialog that picks a project and its execution environment, then takes a task prompt and starts the work.
+
+### [Offline controller](../../rulings/offline-controller.md)
+
+The controller installs as a web app and opens its app shell from the cache when the server is unreachable. API answers are never cached, so no stale workspace data is shown.
+
+### [Operator approvals](../../rulings/operator-approvals.md)
+
+A request for approval or an agent question appears in the conversation as a card whose command and details are shown as text, never HTML, with bidirectional control characters made visible. An incomplete request cannot be approved, and the decision is recorded by the server before the card changes.
+
+### [Phone pairing](../../rulings/phone-pairing.md)
+
+Pair phone shows a short-lived, single-use QR code for the controller's HTTPS address and lists paired devices. A used code is refused; the paired phone gets its own credential, revoked when it signs out.
+
+### [Project environments](../../rulings/project-environments.md)
+
+Projects lists each project's checkout, execution environment (Native, Container or Hybrid) and worker assignments with their setup state. Dialogs add a project, edit its environment and assign it to an eligible worker; the worker's local permissions are shown, never raised.
+
+### [Standing agents](../../rulings/standing-agents.md)
+
+Agents lists standing agents with their instructions, policy, durable tasks, memory, timers and source credentials; Attention lists operator outcomes to acknowledge. A task chosen while the list reloads stays chosen, and paging works across agents.
+
+### [Worker nodes](../../rulings/worker-nodes.md)
+
+Nodes lists waiting requests (without their codes) and enrolled workers with runners, occupancy and local policy. A waiting request can be rejected; connecting one follows @ruling:worker-pairing-code. Set capacity is offered only after a worker first connects and is bounded by its local maximum; Revoke ends its access.
 
 ### [Worker pairing code](../../rulings/worker-pairing-code.md)
 

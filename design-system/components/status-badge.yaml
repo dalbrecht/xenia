@@ -1,0 +1,7 @@
+id: status-badge
+noun: Status badge
+ruling: "@ruling:execution-history"
+shared: true
+implementations:
+  web: web/app.js
+  macos: "n/a: the macOS app is a worker and has no controller views"

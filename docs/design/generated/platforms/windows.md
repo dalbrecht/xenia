@@ -4,13 +4,53 @@
 
 ## Rulings
 
+### [Controller navigation](../../rulings/controller-navigation.md)
+
+n/a: the controller runs in the browser; the Windows app only configures a worker
+
+### [Controller sign-in](../../rulings/controller-sign-in.md)
+
+n/a: the controller runs in the browser; the Windows app only configures a worker
+
 ### [Design tokens](../../rulings/tokens.md)
 
 Use WPF spacing resources adapted from the Airframe JSON contract; keep native control themes.
 
+### [Execution history](../../rulings/execution-history.md)
+
+n/a: the controller runs in the browser; the Windows app only configures a worker
+
 ### [Monti workers](../../rulings/monti-workers.md)
 
 n/a: the desktop worker apps do not show controller agents
+
+### [New work](../../rulings/new-work.md)
+
+n/a: the controller runs in the browser; the Windows app only configures a worker
+
+### [Offline controller](../../rulings/offline-controller.md)
+
+n/a: the controller runs in the browser; the Windows app only configures a worker
+
+### [Operator approvals](../../rulings/operator-approvals.md)
+
+n/a: the controller runs in the browser; the Windows app only configures a worker
+
+### [Phone pairing](../../rulings/phone-pairing.md)
+
+n/a: the controller runs in the browser; the Windows app only configures a worker
+
+### [Project environments](../../rulings/project-environments.md)
+
+n/a: the controller runs in the browser; the Windows app only configures a worker
+
+### [Standing agents](../../rulings/standing-agents.md)
+
+n/a: the controller runs in the browser; the Windows app only configures a worker
+
+### [Worker nodes](../../rulings/worker-nodes.md)
+
+n/a: the controller runs in the browser; the Windows app only configures a worker
 
 ### [Worker pairing code](../../rulings/worker-pairing-code.md)
 
