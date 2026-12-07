@@ -33,6 +33,7 @@ mod history;
 mod host_metrics;
 mod job_diffs;
 mod job_messages;
+mod live_feed;
 mod monti_link;
 mod notify;
 mod pairing;
@@ -384,6 +385,9 @@ fn api_locked(db: &Db, method: &Method, path: &str, v: Value) -> Result<Value, S
     }
     if method == Method::POST && path == "/api/diff/report" {
         return job_diffs::record(&db, &v, now());
+    }
+    if let Some(result) = live_feed::handle(&db, method, path, &v)? {
+        return Ok(result);
     }
     if let Some(result) = job_diffs::handle(&db, method, path, &v)? {
         return Ok(result);

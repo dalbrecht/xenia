@@ -86,6 +86,8 @@ try:
  until(lambda:denialjob()['state']=='succeeded',20);assert denialjob()['permission_denied']==1;print('permission denial remains visible after completion: PASS')
  hold=req('jobs',{'project_id':project,'runner':'codex','prompt':'hold'})['id']; holdjob=lambda:next(j for j in req('state')['jobs'] if j['id']==hold)
  until(lambda:holdjob()['state']=='running' and 'early' in req('outputs',{'ids':[hold]})[hold],20)
+ live=req('live',{});tile=next(j for j in live['jobs'] if j['id']==hold);assert tile['reset'] and 'early' in tile['text'] and tile['state']=='running',tile
+ again=req('live',{'after':live['cursor']});assert next(j for j in again['jobs'] if j['id']==hold)['text'].count('early')==0;print('one live feed request carries every live run and only new output: PASS')
  second_repo=root/'projects'/'second'/'repo';second_repo.mkdir(parents=True)
  subprocess.run(['git','init','-q',str(second_repo)],check=True);subprocess.run(['git','-C',str(second_repo),'-c','user.name=Test','-c','user.email=test@example.invalid','commit','--allow-empty','-qm','initial'],check=True)
  second_project=req('projects',{'name':'second','repository':'repo'})['id']
