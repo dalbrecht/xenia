@@ -31,7 +31,7 @@ cargo build
 python3 tests/https_proxy.py
 ```
 
-The binary is `target/release/xenia`. Copy or build it on every worker machine. It contains the controller, worker, and web assets; it needs no separate JavaScript build. Linux and Windows builds have not yet been tested.
+The binary is `target/release/xenia`; `xenia version` prints its version, and a running controller reports it without a token at `GET /health` (`{"ok":true,"version":"…"}`). Tagged releases also attach prebuilt engines for Apple silicon macOS and x86_64 Linux (`xenia-<tag>-<target>.tar.gz` with `SHA256SUMS`). Copy or build it on every worker machine. It contains the controller, worker, and web assets; it needs no separate JavaScript build. Linux and Windows builds have not yet been tested.
 
 ## Start the controller
 

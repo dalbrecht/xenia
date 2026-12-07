@@ -1,0 +1,77 @@
+# Builds the xenia engine for each host the updater (scripts/xenia-host.py) supports and attaches
+# xenia-<tag>-<target>.tar.gz plus SHA256SUMS to the release. release-please.yml dispatches it with
+# the new tag; a manual dispatch backfills one. Pull requests touching this file build and package
+# without publishing.
+name: release-binaries
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to build and attach to, for example v0.2.0
+        required: true
+  pull_request:
+    paths:
+      - .github/workflows/release-binaries.yml
+      - scripts/package-release.sh
+permissions:
+  contents: read
+concurrency:
+  group: release-binaries-${{ inputs.tag || github.ref }}
+  cancel-in-progress: false
+jobs:
+  binary:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: aarch64-apple-darwin
+            runner: macos-15
+          - target: x86_64-unknown-linux-gnu
+            runner: ubuntu-24.04
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    steps:
+      # The released source is checked out at the root; packaging scripts and the updater come from
+      # this workflow's own commit in .release-tooling/, so a backfill of an older tag still packages.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ inputs.tag || github.sha }}
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          path: .release-tooling
+      - run: rustup default stable
+      - run: ./scripts/build-release.sh --locked
+      - name: Package
+        run: .release-tooling/scripts/package-release.sh "${{ inputs.tag || 'v0.0.0-ci' }}" "${{ matrix.target }}" target/release/xenia dist
+      - name: Smoke test the packaged engine
+        shell: bash
+        run: |
+          tar -xzf dist/*.tar.gz -C "$RUNNER_TEMP"
+          "$RUNNER_TEMP"/xenia-*/xenia version
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: xenia-${{ matrix.target }}
+          path: dist/*.tar.gz
+          if-no-files-found: error
+
+  publish:
+    needs: binary
+    if: ${{ github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: xenia-*
+          path: dist
+          merge-multiple: true
+      - name: Checksums
+        working-directory: dist
+        run: sha256sum -- *.tar.gz > SHA256SUMS && cat SHA256SUMS
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+        run: gh release upload "$TAG" dist/*.tar.gz dist/SHA256SUMS --clobber --repo "${{ github.repository }}"
