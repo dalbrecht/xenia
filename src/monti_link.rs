@@ -183,16 +183,28 @@ pub fn prepare(
     path: &str,
     v: &mut Value,
 ) -> Result<Option<Pending>> {
+    claim(monti, method, path, v).map_err(|refusal| refusal.message)
+}
+
+/// `prepare`, keeping Monti's status so a caller can tell a refused token from other refusals.
+/// Errors raised before Monti is called carry status 0.
+pub fn claim(
+    monti: Option<&dyn Monti>,
+    method: &Method,
+    path: &str,
+    v: &mut Value,
+) -> std::result::Result<Option<Pending>, Refusal> {
+    let local = |message: String| Refusal { status: 0, message };
     if let Some(body) = v.as_object_mut() {
         body.remove("_job_id");
     }
     if method != Method::POST || path != "/api/jobs" {
         return Ok(None);
     }
-    let Some(ticket) = ticket_id(v)? else {
+    let Some(ticket) = ticket_id(v).map_err(local)? else {
         return Ok(None);
     };
-    let monti = monti.ok_or("This Xenia is not connected to Monti; set XENIA_MONTI_URL and XENIA_MONTI_TOKEN on the controller")?;
+    let monti = monti.ok_or_else(|| local("This Xenia is not connected to Monti; set XENIA_MONTI_URL and XENIA_MONTI_TOKEN on the controller".into()))?;
     let job = crate::id();
     monti
         .call(
@@ -200,7 +212,10 @@ pub fn prepare(
             &format!("/api/v1/tickets/{ticket}/claim"),
             json!({}),
         )
-        .map_err(|r| format!("Monti refused the claim: {}", r.message))?;
+        .map_err(|r| Refusal {
+            status: r.status,
+            message: format!("Monti refused the claim: {}", r.message),
+        })?;
     if let Err(refusal) = monti.call(
         "PUT",
         &format!("/api/v1/tickets/{ticket}/run"),
@@ -211,7 +226,10 @@ pub fn prepare(
             &format!("/api/v1/tickets/{ticket}/release"),
             json!({"reason":"Xenia could not record its run"}),
         );
-        return Err(format!("Monti refused the run link: {}", refusal.message));
+        return Err(Refusal {
+            status: refusal.status,
+            message: format!("Monti refused the run link: {}", refusal.message),
+        });
     }
     v["_job_id"] = json!(job);
     Ok(Some(Pending {

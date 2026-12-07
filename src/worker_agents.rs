@@ -29,6 +29,40 @@ const POLL_SECONDS: std::ops::RangeInclusive<i64> = 15..=3_600;
 const INSTRUCTIONS_LIMIT: usize = 20_000;
 const PROMPT_LIMIT: usize = 100_000;
 const LIVE: &str = "('queued','running','cancel_requested','unknown')";
+/// Agents whose dispatch is between asking Monti and storing the job's link. Deleting one then
+/// is refused, so a claim can never be left linked to an agent that no longer exists.
+static DISPATCHING: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+/// Marks an agent as dispatching until dropped.
+struct Dispatching(String);
+
+impl Dispatching {
+    fn start(id: &str) -> Result<Self> {
+        DISPATCHING
+            .lock()
+            .map_err(|e| e.to_string())?
+            .push(id.to_owned());
+        Ok(Self(id.to_owned()))
+    }
+}
+
+impl Drop for Dispatching {
+    fn drop(&mut self) {
+        if let Ok(mut busy) = DISPATCHING.lock() {
+            if let Some(i) = busy.iter().position(|id| id == &self.0) {
+                busy.remove(i);
+            }
+        }
+    }
+}
+
+fn dispatching(id: &str) -> bool {
+    DISPATCHING
+        .lock()
+        .map(|busy| busy.iter().any(|busy| busy == id))
+        .unwrap_or(true)
+}
+
 const CLOSING: &str = "Work in this repository on the current branch and commit your changes. Finish with a short summary of what you did and anything left open. When this run succeeds, Xenia moves the Monti ticket to review.";
 
 pub fn setup(db: &Connection) -> Result<()> {
@@ -95,6 +129,9 @@ pub fn handle(
                 .map_err(sql)?;
             if claimed {
                 return Err("This agent still holds a Monti claim; pause it and wait for its runs to finish and report".into());
+            }
+            if dispatching(id) {
+                return Err("This agent is starting a run; pause it and try again in a few seconds".into());
             }
             db.execute("DELETE FROM worker_agent_cooldowns WHERE agent_id=?1", [id])
                 .map_err(sql)?;
@@ -542,10 +579,16 @@ fn work(db: &crate::Db, monti: &dyn Monti, agent: &Due, at: i64) -> Result<Outco
             "node_id": agent.node,
             "monti_ticket_id": ticket_id,
         });
-        let pending = match monti_link::prepare(Some(monti), &Method::POST, "/api/jobs", &mut v) {
+        let pending = match monti_link::claim(Some(monti), &Method::POST, "/api/jobs", &mut v) {
             Ok(pending) => pending,
+            // A token that can read ready work but not write (or was revoked meanwhile).
+            Err(Refusal { status, message }) if status == 401 || status == 403 => {
+                return Ok(Outcome::Pause(format!(
+                    "Monti refused this agent's token: {message}"
+                )))
+            }
             // Another worker may have claimed it first; try again next poll.
-            Err(error) => return Ok(Outcome::Nothing(error)),
+            Err(refusal) => return Ok(Outcome::Nothing(refusal.message)),
         };
         let created = crate::api_locked(db, &Method::POST, "/api/jobs", v);
         monti_link::settle(db, Some(monti), Some(&agent.id), pending, &created, at)?;
@@ -587,7 +630,24 @@ pub fn pass<'m>(
     };
     for agent in agents {
         let monti = connect(&agent.token);
-        let outcome = work(db, monti.as_ref(), &agent, at)?;
+        let outcome = {
+            // Why: the controller lock is not held while Monti answers, so fence deletion instead.
+            let _fence = Dispatching::start(&agent.id)?;
+            let current: bool = db
+                .lock()
+                .map_err(|e| e.to_string())?
+                .query_row(
+                    "SELECT EXISTS(SELECT 1 FROM worker_agents WHERE id=?1 AND paused=0)",
+                    [&agent.id],
+                    |r| r.get(0),
+                )
+                .map_err(sql)?;
+            if !current {
+                // Deleted or paused since `due`: leave it alone.
+                continue;
+            }
+            work(db, monti.as_ref(), &agent, at)?
+        };
         let db = db.lock().map_err(|e| e.to_string())?;
         match outcome {
             // Ask again next pass so the agent fills up to its limit.
@@ -976,6 +1036,36 @@ mod tests {
         finish(&db, &first, "succeeded");
         monti.pass(&db, 1_300);
         assert_eq!(row(&db, &id)["failures"], 0);
+    }
+
+    #[test]
+    fn should_pause_when_monti_refuses_the_claim_for_the_token() {
+        let db = db();
+        let id = agent(&db);
+        let monti = FakeMonti::default();
+        monti.offer(json!([item(TICKET, "xenia")]));
+        monti.refuse("/claim", 403);
+        monti.pass(&db, 1_000);
+        let listed = row(&db, &id);
+        assert_eq!(listed["status"], "paused");
+        assert!(listed["pause_reason"]
+            .as_str()
+            .unwrap()
+            .contains("refused this agent's token"));
+        assert!(jobs(&db).is_empty());
+    }
+
+    #[test]
+    fn should_refuse_to_delete_an_agent_while_it_is_dispatching() {
+        let db = db();
+        let id = agent(&db);
+        let fence = Dispatching::start(&id).unwrap();
+        let delete = format!("/api/worker-agents/{id}/delete");
+        assert!(call(&db, &delete, json!({}), 1_001)
+            .unwrap_err()
+            .contains("starting a run"));
+        drop(fence);
+        call(&db, &delete, json!({}), 1_002).unwrap();
     }
 
     #[test]
