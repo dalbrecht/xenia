@@ -86,8 +86,11 @@ with tempfile.TemporaryDirectory(prefix="xenia-monti-link-") as tmp:
         until(lambda: any(p == "/api/v1/heartbeat" for _, p, _, _ in calls))
         assert api("monti-links", method="GET")["links"][0] == {**api("monti-links", method="GET")["links"][0], "job_id": job, "ticket_id": TICKET, "state": "claimed"}
 
-        with sqlite3.connect(root / "controller.db") as db:
+        # Why: closed explicitly, or Windows keeps the file locked and the temp directory cannot be removed.
+        db = sqlite3.connect(root / "controller.db")
+        with db:
             db.execute("UPDATE jobs SET state='succeeded', node_id='mini', branch='xenia/fix', worktree='/w/fix' WHERE id=?", (job,))
+        db.close()
         status = until(lambda: next((c for c in calls if c[1].endswith("/status")), None))
         assert status[2] == {"to": "in_review", "note": f"Xenia job {job} finished on mini. Branch: xenia/fix. Worktree: /w/fix."}, status
         assert any(c[1].endswith("/run") and c[2].get("branch") == "xenia/fix" for c in calls), calls
