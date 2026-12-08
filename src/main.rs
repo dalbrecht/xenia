@@ -23,6 +23,7 @@ use std::{
 };
 use uuid::Uuid;
 
+mod agent_prs;
 mod claude_worker;
 mod codex_protocol;
 mod codex_worker;
@@ -218,6 +219,7 @@ fn setup(path: &str) -> Result<Connection, String> {
     worker_agents::setup(&db)?;
     github_watch::setup(&db)?;
     compute_share::setup(&db)?;
+    agent_prs::setup(&db)?;
     Ok(db)
 }
 fn list(db: &Connection, sql: &str, names: &[&str]) -> Result<Value, String> {
@@ -389,6 +391,12 @@ fn api_locked(db: &Db, method: &Method, path: &str, v: Value) -> Result<Value, S
     }
     if method == Method::POST && path == "/api/diff/report" {
         return job_diffs::record(&db, &v, now());
+    }
+    if method == Method::POST && path == "/api/agent-pr/report" {
+        return agent_prs::record(&db, &v, now());
+    }
+    if let Some(result) = agent_prs::handle(&db, method, path, &v, now())? {
+        return Ok(result);
     }
     if let Some(result) = github_watch::handle(&db, method, path, &v)? {
         return Ok(result);
@@ -1343,6 +1351,15 @@ fn controller() -> Result<(), String> {
         thread::sleep(Duration::from_secs(1));
     });
     if let Some(github) = github_watch::HttpGitHub::from_env() {
+        let opener = db.clone();
+        thread::spawn(move || loop {
+            if let Err(error) = agent_prs::pass(&opener, &github, now()) {
+                eprintln!("Agent pull requests: {error}");
+            }
+            thread::sleep(agent_prs::PASS_INTERVAL);
+        });
+    }
+    if let Some(github) = github_watch::HttpGitHub::from_env() {
         // Why: its own thread, so a slow GitHub never delays claims or the coordinator.
         let watcher = db.clone();
         thread::spawn(move || loop {
@@ -1608,6 +1625,7 @@ fn handle_api(
             | "/api/approval/withdraw"
             | "/api/messages/ack"
             | "/api/diff/report"
+            | "/api/agent-pr/report"
             | "/api/report"
             | "/api/cleanup/claim"
             | "/api/cleanup/report"
@@ -2110,7 +2128,7 @@ fn work(
         }
     }
     let mut environment_context: Option<(Value, PathBuf)> = None;
-    let mut diff_context: Option<(PathBuf, PathBuf)> = None;
+    let mut diff_context: Option<(PathBuf, PathBuf, String)> = None;
     let mut run = || -> Result<(String, String, String), String> {
         let mut job = job.clone();
         let project = field(&job, "project")?;
@@ -2196,7 +2214,7 @@ fn work(
             .cloned()
             .unwrap_or(json!({"mode":"native"}));
         environment_context = Some((environment.clone(), path.clone()));
-        diff_context = Some((path.clone(), checkout.clone()));
+        diff_context = Some((path.clone(), checkout.clone(), branch.clone()));
         if environment["mode"] == "container"
             && env::var("XENIA_PROVIDER_BROKER").as_deref() == Ok("1")
         {
@@ -2570,7 +2588,14 @@ fn work(
         }
     }
     // Best effort: a review without a diff still works, so a failed capture never changes the outcome.
-    if let (Ok((state, _, _)), Some((worktree, checkout))) = (&outcome, &diff_context) {
+    if let (Ok((state, _, _)), Some((worktree, checkout, branch))) = (&outcome, &diff_context) {
+        if state == "succeeded" && env::var("XENIA_PUSH_AGENT_BRANCHES").as_deref() != Ok("0") {
+            // Why: Don chose a draft pull request once a run succeeds; a failed push is reported, not fatal.
+            let report = agent_prs::push(worktree, checkout, branch, &jobid, &node);
+            if let Err(error) = enqueue_to(&outbox, "/api/agent-pr/report", report) {
+                eprintln!("Could not persist the push report: {error}");
+            }
+        }
         if state == "succeeded" {
             match job_diffs::capture(worktree, checkout, &jobid, &node) {
                 Ok(diff) => {
