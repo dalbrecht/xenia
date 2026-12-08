@@ -39,8 +39,10 @@ blocks the merge, such as a required check: on a base branch that requires none 
 that the pull request is in "clean" or "unstable" status, and the reason says to require a
 check in the branch rules.
 
-After approval the controller asks GitHub on each pass whether the pull request merged or
-was closed.
+The controller asks GitHub on each pass whether an open pull request merged or was closed,
+so one a person merged by hand after auto-merge was refused is noticed too. A worker agent
+cannot be deleted while one of its approved pull requests waits to merge, because the merge
+is reported to Monti with that agent's token.
 
 ## Monti tickets
 

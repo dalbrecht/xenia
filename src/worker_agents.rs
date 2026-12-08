@@ -140,6 +140,18 @@ pub fn handle(
             if claimed {
                 return Err("This agent still holds a Monti claim; pause it and wait for its runs to finish and report".into());
             }
+            // Why: a merge is reported to Monti with the claiming agent's token, so deleting it
+            // while an approved pull request waits to merge would leave the ticket in review.
+            let merging: bool = db
+                .query_row(
+                    "SELECT EXISTS(SELECT 1 FROM monti_links l JOIN agent_prs p ON p.job_id=l.job_id WHERE l.agent_id=?1 AND l.state='reported' AND p.state IN ('approving','approved'))",
+                    [id],
+                    |r| r.get(0),
+                )
+                .map_err(sql)?;
+            if merging {
+                return Err("This agent's approved pull request has not merged yet, and Monti hears about the merge with this agent's token; delete it once the pull request merges or is closed".into());
+            }
             if dispatching(id) {
                 return Err("This agent is starting a run; pause it and try again in a few seconds".into());
             }
@@ -1107,6 +1119,17 @@ mod tests {
         db.lock()
             .unwrap()
             .execute("UPDATE monti_links SET state='reported'", [])
+            .unwrap();
+        db.lock()
+            .unwrap()
+            .execute("INSERT INTO agent_prs(job_id,branch,state,updated) SELECT job_id,'xenia/x','approved',0 FROM monti_links", [])
+            .unwrap();
+        assert!(call(&db, &delete, json!({}), 1_002)
+            .unwrap_err()
+            .contains("has not merged yet"));
+        db.lock()
+            .unwrap()
+            .execute("UPDATE agent_prs SET state='merged'", [])
             .unwrap();
         call(&db, &delete, json!({}), 1_002).unwrap();
         assert!(

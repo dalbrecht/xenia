@@ -341,8 +341,9 @@ struct Waiting {
     ticket: Option<Ticket>,
 }
 
-/// Opens waiting pull requests, approves the ones a person approved, and follows approved ones
-/// until GitHub merges or closes them. Holds the database only to read and write rows, never
+/// Opens waiting pull requests, approves the ones a person approved, and follows open ones
+/// until GitHub merges or closes them, including one a person merged by hand after auto-merge
+/// was refused. Holds the database only to read and write rows, never
 /// while GitHub answers. `monti_url` is Monti's web address, for links in descriptions.
 pub fn pass(
     db: &crate::Db,
@@ -357,7 +358,7 @@ pub fn pass(
         let db = db.lock().map_err(|e| e.to_string())?;
         let mut statement = db
             .prepare(
-                "SELECT a.job_id,a.repo,a.branch,COALESCE(a.base,'main'),a.state,a.node,COALESCE(j.prompt,''),a.subject,a.number,l.ticket_id,l.external_ref FROM agent_prs a LEFT JOIN jobs j ON j.id=a.job_id LEFT JOIN monti_links l ON l.job_id=a.job_id WHERE a.state IN ('opening','approving','approved') AND a.repo IS NOT NULL ORDER BY a.updated",
+                "SELECT a.job_id,a.repo,a.branch,COALESCE(a.base,'main'),a.state,a.node,COALESCE(j.prompt,''),a.subject,a.number,l.ticket_id,l.external_ref FROM agent_prs a LEFT JOIN jobs j ON j.id=a.job_id LEFT JOIN monti_links l ON l.job_id=a.job_id WHERE (a.state IN ('opening','approving','approved') OR (a.state IN ('open','approve_failed') AND a.number IS NOT NULL)) AND a.repo IS NOT NULL ORDER BY a.updated",
             )
             .map_err(sql)?;
         let rows = statement
@@ -407,8 +408,8 @@ pub fn pass(
                 params![item.job, state, at],
             ),
             Ok(Opened::Unchanged) => Ok(0),
-            // Why: an approved pull request stays approved while GitHub cannot be asked.
-            Err(error) if item.state == "approved" => {
+            // Why: a pull request being followed keeps its state while GitHub cannot be asked.
+            Err(error) if !matches!(item.state.as_str(), "opening" | "approving") => {
                 eprintln!("Agent pull request for job {}: {error}", item.job);
                 Ok(0)
             }
@@ -838,6 +839,37 @@ mod tests {
         run(&db, &github, 60).unwrap();
         assert!(github.calls.lock().unwrap().is_empty());
         assert_eq!(status(&db, "/api/agent-pr").unwrap()["state"], "approved");
+    }
+
+    #[test]
+    fn should_notice_a_pull_request_merged_by_hand_after_auto_merge_was_refused() {
+        let db = database();
+        report(&db, json!({})).unwrap();
+        run(&db, &Fake::new(vec![(201, PR())]), 30).unwrap();
+        // An open draft is followed too, and an unreachable GitHub changes nothing.
+        run(&db, &Fake::new(vec![]), 35).unwrap();
+        assert_eq!(status(&db, "/api/agent-pr").unwrap()["state"], "open");
+        status(&db, "/api/agent-pr/approve").unwrap();
+        run(
+            &db,
+            &Fake::new(vec![
+                (200, json!({"data":{}})),
+                (
+                    200,
+                    json!({"errors":[{"message":"Pull request is in clean status"}]}),
+                ),
+            ]),
+            40,
+        )
+        .unwrap();
+        assert_eq!(
+            status(&db, "/api/agent-pr").unwrap()["state"],
+            "approve_failed"
+        );
+        let github = Fake::new(vec![(200, json!({"state":"closed","merged":true}))]);
+        run(&db, &github, 50).unwrap();
+        assert_eq!(github.calls.lock().unwrap()[0].0, "GET");
+        assert_eq!(status(&db, "/api/agent-pr").unwrap()["state"], "merged");
     }
 
     #[test]
