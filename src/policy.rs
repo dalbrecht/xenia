@@ -12,22 +12,50 @@ pub struct Policy {
     pub platform: &'static str,
 }
 impl Policy {
+    /// The machine's policy: `policy` in worker.json, with environment variables overriding it.
     pub fn load() -> Result<Self, String> {
-        let enabled = |name: &str, default: bool| -> Result<bool, String> {
-            match std::env::var(name).ok().as_deref() {
-                None => Ok(default),
+        let saved = crate::enrollment::saved_policy()?;
+        Self::from_sources(&|name| std::env::var(name).ok(), &saved)
+    }
+
+    /// `env` reads an environment variable; `saved` is worker.json's `policy` object (or null).
+    pub fn from_sources(
+        env: &dyn Fn(&str) -> Option<String>,
+        saved: &Value,
+    ) -> Result<Self, String> {
+        let enabled = |name: &str, key: &str, default: bool| -> Result<bool, String> {
+            match env(name).as_deref() {
                 Some("1") => Ok(true),
                 Some("0") => Ok(false),
-                _ => Err(format!("{name} must be 0 or 1")),
+                Some(_) => Err(format!("{name} must be 0 or 1")),
+                None => match &saved[key] {
+                    Value::Null => Ok(default),
+                    Value::Bool(b) => Ok(*b),
+                    _ => Err(format!("worker.json policy.{key} must be true or false")),
+                },
             }
         };
-        let projects = std::env::var("XENIA_ALLOWED_PROJECTS")
-            .unwrap_or_default()
-            .split(',')
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-            .map(str::to_owned)
-            .collect::<Vec<_>>();
+        let projects = match env("XENIA_ALLOWED_PROJECTS") {
+            Some(list) => list
+                .split(',')
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(str::to_owned)
+                .collect::<Vec<_>>(),
+            None => match &saved["allowed_projects"] {
+                Value::Null => Vec::new(),
+                Value::Array(list) => list
+                    .iter()
+                    .map(|p| p.as_str().map(str::to_owned))
+                    .collect::<Option<Vec<_>>>()
+                    .ok_or("worker.json policy.allowed_projects must be a list of names")?,
+                _ => {
+                    return Err(
+                        "worker.json policy.allowed_projects must be a list of names".into(),
+                    )
+                }
+            },
+        };
         if projects.len() > 128
             || projects
                 .iter()
@@ -36,23 +64,32 @@ impl Policy {
             return Err("Allowed projects must be comma-separated project directory names".into());
         }
         let mut runners = Vec::new();
-        if enabled("XENIA_ALLOW_CODEX", true)? {
+        if enabled("XENIA_ALLOW_CODEX", "allow_codex", true)? {
             runners.push("codex".into());
         }
-        if enabled("XENIA_ALLOW_CLAUDE", true)? {
+        if enabled("XENIA_ALLOW_CLAUDE", "allow_claude", true)? {
             runners.push("claude".into());
         }
-        let max_workers = std::env::var("XENIA_CAPACITY")
-            .unwrap_or("1".into())
-            .parse::<u64>()
-            .map_err(|_| "Invalid maximum workers")?;
+        let max_workers = match env("XENIA_CAPACITY") {
+            Some(raw) => raw.parse::<u64>().map_err(|_| "Invalid maximum workers")?,
+            None => match &saved["max_workers"] {
+                Value::Null => 1,
+                v => v
+                    .as_u64()
+                    .ok_or("worker.json policy.max_workers must be a number")?,
+            },
+        };
         if !(1..=64).contains(&max_workers) {
             return Err("Maximum workers must be 1–64".into());
         }
         Ok(Self {
-            project_checkout: enabled("XENIA_ALLOW_PROJECT_CHECKOUT", false)?,
-            setup_scripts: enabled("XENIA_ALLOW_SETUP_SCRIPTS", false)?,
-            containers: enabled("XENIA_ALLOW_CONTAINERS", false)?,
+            project_checkout: enabled(
+                "XENIA_ALLOW_PROJECT_CHECKOUT",
+                "allow_project_checkout",
+                false,
+            )?,
+            setup_scripts: enabled("XENIA_ALLOW_SETUP_SCRIPTS", "allow_setup_scripts", false)?,
+            containers: enabled("XENIA_ALLOW_CONTAINERS", "allow_containers", false)?,
             runners,
             projects,
             max_workers,
@@ -122,6 +159,35 @@ mod tests {
             projects: vec!["example".into()],
             max_workers: 1,
             platform: "windows",
+        }
+    }
+    #[test]
+    fn worker_json_sets_the_policy_and_environment_variables_override_it() {
+        let saved = serde_json::json!({"allowed_projects":["monti","xenia"],"allow_project_checkout":true,"allow_codex":false,"max_workers":3});
+        let none = |_: &str| None;
+        let p = Policy::from_sources(&none, &saved).unwrap();
+        assert_eq!(p.projects, vec!["monti", "xenia"]);
+        assert!(p.project_checkout && !p.setup_scripts);
+        assert_eq!(p.runners, vec!["claude"]);
+        assert_eq!(p.max_workers, 3);
+        let env = |k: &str| match k {
+            "XENIA_ALLOWED_PROJECTS" => Some("monti".to_owned()),
+            "XENIA_ALLOW_PROJECT_CHECKOUT" => Some("0".to_owned()),
+            _ => None,
+        };
+        let p = Policy::from_sources(&env, &saved).unwrap();
+        assert_eq!(p.projects, vec!["monti"]);
+        assert!(!p.project_checkout);
+        let defaults = Policy::from_sources(&none, &Value::Null).unwrap();
+        assert!(defaults.projects.is_empty() && defaults.max_workers == 1);
+        assert_eq!(defaults.runners, vec!["codex", "claude"]);
+        for bad in [
+            serde_json::json!({"allowed_projects":"monti"}),
+            serde_json::json!({"allowed_projects":["../x"]}),
+            serde_json::json!({"allow_containers":"yes"}),
+            serde_json::json!({"max_workers":0}),
+        ] {
+            assert!(Policy::from_sources(&none, &bad).is_err(), "{bad}");
         }
     }
     #[test]

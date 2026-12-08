@@ -213,7 +213,7 @@ pub fn handle(
 }
 /// Where `xenia pair` keeps a headless worker's identity: `XENIA_WORKER_HOME`,
 /// else `.xenia-worker` in the user's home directory.
-fn worker_home() -> Option<std::path::PathBuf> {
+pub fn worker_home() -> Option<std::path::PathBuf> {
     if let Some(dir) = std::env::var_os("XENIA_WORKER_HOME").filter(|p| !p.is_empty()) {
         return Some(dir.into());
     }
@@ -221,6 +221,25 @@ fn worker_home() -> Option<std::path::PathBuf> {
         .or_else(|| std::env::var_os("USERPROFILE"))
         .filter(|p| !p.is_empty())
         .map(|h| std::path::Path::new(&h).join(".xenia-worker"))
+}
+/// worker.json's `policy` object, or null when there is none.
+pub fn saved_policy() -> Result<Value, String> {
+    Ok(saved_worker()?
+        .map(|(_, v)| v["policy"].clone())
+        .unwrap_or(Value::Null))
+}
+/// Rewrites worker.json's `policy` object, keeping the rest of the file.
+pub fn save_policy(policy: Value) -> Result<std::path::PathBuf, String> {
+    let home = worker_home().ok_or("Set HOME or XENIA_WORKER_HOME")?;
+    let path = home.join("worker.json");
+    let mut saved = saved_worker()?
+        .map(|(_, v)| v)
+        .unwrap_or_else(|| serde_json::json!({}));
+    saved["policy"] = policy;
+    std::fs::create_dir_all(&home).map_err(|e| format!("{}: {e}", home.display()))?;
+    std::fs::write(&path, format!("{saved:#}\n"))
+        .map_err(|e| format!("{}: {e}", path.display()))?;
+    Ok(path)
 }
 fn saved_worker() -> Result<Option<(std::path::PathBuf, Value)>, String> {
     let Some(home) = worker_home() else {

@@ -113,6 +113,28 @@ Optional settings go in the worker's environment:
 and `XENIA_WORKER_DB` still override the saved values, for setups that issue
 credentials another way.
 
+### Control it from the machine
+
+While it runs, the worker answers on a private local channel (`~/.xenia-worker/control.sock`,
+readable only by you; on Windows a loopback port and secret in `control.json`):
+
+```sh
+xenia worker status        # node, controller, paused or taking work, runs, allowed projects
+xenia worker pause         # runs in progress finish; nothing new starts (kept across restarts)
+xenia worker resume
+xenia worker rescan        # report the machine inventory again now
+xenia worker allow monti   # the first allow starts a list: only listed projects are allowed
+xenia worker block monti   # take a project off that list
+```
+
+Allowed projects and the other local permissions are saved as `policy` in
+`~/.xenia-worker/worker.json` (`allowed_projects`, `allow_project_checkout`,
+`allow_setup_scripts`, `allow_containers`, `allow_codex`, `allow_claude`,
+`max_workers`); a running worker picks up `allow` and `block` at once, and the
+`XENIA_*` variables above still override the file. A paused node shows as paused in
+Nodes and its Monti workers wait. If two workers share one home, only the first
+answers; set `XENIA_WORKER_HOME` per worker.
+
 ## 4. Keep it running
 
 On a Mac, `python3 scripts/xenia-host.py install worker` runs the worker as a launch agent

@@ -114,7 +114,7 @@ const NodeUI = (() => {
     const online = now - node.last_seen < 15;
     const policy = nodePolicy(node);
     const header = `<p class="breadcrumb"><button class="link-button" data-node-back>Nodes</button> <span aria-hidden="true">/</span></p>`
-      + `<div class="section-heading node-heading"><div><h2>${e(node.name)}</h2><p>${status(node.enrolled === 0 ? 'revoked' : node.connected_before === 0 ? 'never_connected' : online ? 'online' : 'offline')} ${e(node.occupied ?? 0)} of ${e(node.capacity)} running${policy.platform ? ` · ${e(policy.platform)}` : ''}</p></div></div>`
+      + `<div class="section-heading node-heading"><div><h2>${e(node.name)}</h2><p>${status(node.enrolled === 0 ? 'revoked' : node.connected_before === 0 ? 'never_connected' : online ? 'online' : 'offline')} ${e(node.occupied ?? 0)} of ${e(node.capacity)} running${policy.platform ? ` · ${e(policy.platform)}` : ''}${node.paused ? ' · <strong class="inventory-warning">Paused on the machine</strong>' : ''}</p></div></div>`
       + `<div class="node-tabs" role="tablist" aria-label="Node sections">${[['inventory', 'Inventory'], ['queues', 'Queues']].map(([id, label]) => `<button role="tab" data-node-tab="${id}" aria-selected="${tab === id}"${tab === id ? ' class="selected"' : ''}>${label}</button>`).join('')}</div>`;
     if (tab === 'queues') return `<div data-node-detail="${e(node.id)}">${header}${queuesHtml(node)}</div>`;
     let body;

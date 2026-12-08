@@ -59,6 +59,8 @@ jobs:
         run: python tests/node_metrics_api.py
       - name: Machine inventory in heartbeats
         run: python tests/node_inventory_api.py
+      - name: Worker control channel and CLI
+        run: python tests/worker_control_cli.py
       - name: GitHub runner start and stop
         run: python tests/github_runners_api.py
       - name: Monti ticket link

@@ -21,11 +21,16 @@ controller can open a terminal on any worker.
   report until the controller echoes its hash (`inventory_hash`); `POST
   /api/nodes/rescan` sets `inventory_rescan` in heartbeat replies and the worker
   answers with a fresh report. `POST /api/nodes/inventory` reads the latest.
-- **Control channel.** The headless worker serves a local socket
-  (`~/.xenia-worker/control.sock`, 0600) or a per-user named pipe on Windows:
-  status, pause, resume, drain, rescan, local policy and terminal permission.
-  `xenia worker status|pause|resume|allow` uses it. Local policy moves into
-  `worker.json`; environment variables still override.
+- **Control channel (built).** The headless worker serves a local socket
+  (`~/.xenia-worker/control.sock`, 0600) or, on Windows, a loopback port plus a
+  random secret in `control.json` in the user's profile (a named pipe needs
+  Win32 APIs the build does not use yet):
+  status, pause, resume, rescan and policy reload; drain and terminal permission
+  come with the panel and terminal phases. `xenia worker
+  status|pause|resume|rescan|allow|block` uses it. Local policy lives in
+  `worker.json` (`policy`); environment variables still override. A pause is kept
+  in a `paused` file, sent in the heartbeat and shown on the node page, and the
+  node's Monti workers wait while it lasts.
 - **Panel apps.** `apps/macos-worker` becomes a menu bar companion and
   `apps/windows-worker` a tray companion over the control channel. They install
   and update the service and never host the engine, so quitting them stops no

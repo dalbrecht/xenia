@@ -49,6 +49,7 @@ mod provider_broker;
 mod provisioning;
 mod transport;
 mod worker_agents;
+mod worker_control;
 
 const HTML: &str = include_str!("../web/index.html");
 const JS: &str = include_str!("../web/app.js");
@@ -189,6 +190,7 @@ fn setup(path: &str) -> Result<Connection, String> {
         "ALTER TABLE nodes ADD COLUMN policy TEXT NOT NULL DEFAULT '{}'",
         "ALTER TABLE nodes ADD COLUMN agent_runtime INTEGER NOT NULL DEFAULT 0",
         "ALTER TABLE nodes ADD COLUMN interactive TEXT NOT NULL DEFAULT '[]'",
+        "ALTER TABLE nodes ADD COLUMN paused INTEGER NOT NULL DEFAULT 0",
         "ALTER TABLE approval_requests ADD COLUMN delivered INTEGER NOT NULL DEFAULT 0",
         "ALTER TABLE approval_requests ADD COLUMN answers TEXT",
         "ALTER TABLE approval_requests ADD COLUMN withdrawn INTEGER NOT NULL DEFAULT 0",
@@ -717,6 +719,12 @@ fn api_locked(db: &Db, method: &Method, path: &str, v: Value) -> Result<Value, S
             tx.execute(
                 "UPDATE nodes SET agent_runtime=?1 WHERE id=?2",
                 params![v["agent_runtime"].as_u64() == Some(1), node],
+            )
+            .map_err(|e| e.to_string())?;
+            // Paused on the machine (`xenia worker pause` or its panel): no new work goes there.
+            tx.execute(
+                "UPDATE nodes SET paused=?1 WHERE id=?2",
+                params![v["paused"] == true, node],
             )
             .map_err(|e| e.to_string())?;
             tx.execute(
@@ -2858,7 +2866,7 @@ fn cleanup(item: &Value, root: &Path) -> Result<(), String> {
     Ok(())
 }
 fn worker() -> Result<(), String> {
-    let policy = policy::Policy::load()?;
+    let mut policy = policy::Policy::load()?;
     let enrollment::WorkerIdentity {
         token,
         url,
@@ -2907,6 +2915,8 @@ fn worker() -> Result<(), String> {
     let metrics = host_metrics::spawn(&root);
     let inventory = machine_inventory::spawn(&root);
     let mut controller_inventory_hash: Option<String> = None;
+    let control = worker_control::start(enrollment::worker_home().as_deref());
+    let mut connected = false;
     let github_runners = github_runners::Agent::spawn(github_runners::configured_dirs());
     let mut tasks: Vec<thread::JoinHandle<()>> = Vec::new();
     let mut probes: std::collections::HashMap<String, (std::time::Instant, bool)> =
@@ -2916,6 +2926,17 @@ fn worker() -> Result<(), String> {
         if stop_file.as_ref().is_some_and(|p| p.exists()) {
             break;
         }
+        if control.take_reload() {
+            match policy::Policy::load() {
+                Ok(updated) => policy = updated,
+                Err(error) => eprintln!("Kept the previous local policy: {error}"),
+            }
+        }
+        if control.take_rescan() {
+            inventory.rescan_now();
+        }
+        control.publish(json!({"node":node,"name":name,"controller":url,"capacity":capacity,"running":tasks.len(),"connected":connected,"policy":policy,"version":env!("CARGO_PKG_VERSION")}));
+        let paused = control.paused();
         let runners: Vec<&str> = ["codex", "claude"]
             .into_iter()
             .filter(|s| executable(s) && policy.runners.iter().any(|r| r == s))
@@ -2925,8 +2946,9 @@ fn worker() -> Result<(), String> {
             &url,
             &token,
             "/api/heartbeat",
-            json!({"id":node,"name":name,"capacity":capacity,"runners":runners,"instance_id":instance_id,"policy":policy,"agent_runtime":1,"interactive":job_messages::interactive_runners(),"metrics":metrics.take(),"inventory":inventory.for_heartbeat(controller_inventory_hash.as_deref()),"github_runners":github_runners.take_report(),"runner_results":runner_results}),
+            json!({"id":node,"name":name,"capacity":capacity,"runners":runners,"instance_id":instance_id,"policy":policy,"paused":paused,"agent_runtime":1,"interactive":job_messages::interactive_runners(),"metrics":metrics.take(),"inventory":inventory.for_heartbeat(controller_inventory_hash.as_deref()),"github_runners":github_runners.take_report(),"runner_results":runner_results}),
         );
+        connected = hb.is_ok();
         let hb = match hb {
             Ok(hb) => {
                 if let Some(error) = hb["metrics_error"].as_str() {
@@ -2951,7 +2973,10 @@ fn worker() -> Result<(), String> {
                 continue;
             }
         };
-        if tasks.len() < hb["capacity"].as_u64().unwrap_or(capacity).min(capacity) as usize {
+        // Paused: runs in progress finish, nothing new starts.
+        if !paused
+            && tasks.len() < hb["capacity"].as_u64().unwrap_or(capacity).min(capacity) as usize
+        {
             let claim = id();
             if let Some(item) = claim_with_retry(
                 &url,
@@ -3045,7 +3070,11 @@ fn worker() -> Result<(), String> {
         let configured = hb["capacity"].as_u64().unwrap_or(capacity);
         // The controller enforces its own count, but a worker must not exceed
         // its local limit if controller state is stale or was restored.
-        let available = configured.min(capacity).saturating_sub(tasks.len() as u64);
+        let available = if paused {
+            0
+        } else {
+            configured.min(capacity).saturating_sub(tasks.len() as u64)
+        };
         for _ in 0..available {
             if stop_file.as_ref().is_some_and(|p| p.exists()) {
                 break;
@@ -3117,14 +3146,21 @@ fn main() {
     }
     let result = match env::args().nth(1).as_deref() {
         Some("controller") => controller(),
-        Some("worker") => worker(),
+        Some("worker") => {
+            let rest: Vec<String> = env::args().skip(2).collect();
+            if rest.is_empty() {
+                worker()
+            } else {
+                worker_control::cli(&rest)
+            }
+        }
         Some("pair") => enrollment::pair_cli(),
         Some("agent-tool") => always_on::cli(),
         Some("version" | "--version" | "-V") => {
             println!("xenia {}", env!("CARGO_PKG_VERSION"));
             Ok(())
         }
-        _ => Err("Usage: xenia controller|worker|pair [SERVER]|version".into()),
+        _ => Err("Usage: xenia controller|worker [status|pause|resume|rescan|allow P|block P]|pair [SERVER]|version".into()),
     };
     if let Err(e) = result {
         eprintln!("{e}");

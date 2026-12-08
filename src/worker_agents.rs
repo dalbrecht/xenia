@@ -540,13 +540,14 @@ fn due(db: &Connection, at: i64) -> Result<Vec<Due>> {
         Option<i64>,
         Option<String>,
         Option<String>,
+        Option<bool>,
         i64,
         i64,
         i64,
     );
     let rows: Vec<Row> = {
         let mut stmt = db
-            .prepare(&format!("SELECT a.id,a.monti_token,a.node_id,a.runner,a.instructions,a.max_concurrent,a.poll_seconds,n.last_seen,n.runners,n.eligible,(SELECT COUNT(*) FROM monti_links l JOIN jobs j ON j.id=l.job_id WHERE l.agent_id=a.id AND j.state IN {LIVE}),a.max_runs_per_day,(SELECT COUNT(*) FROM monti_links l JOIN jobs j ON j.id=l.job_id WHERE l.agent_id=a.id AND j.created>?2) FROM worker_agents a LEFT JOIN nodes n ON n.id=a.node_id WHERE a.paused=0 AND a.next_poll<=?1 ORDER BY a.next_poll,a.id"))
+            .prepare(&format!("SELECT a.id,a.monti_token,a.node_id,a.runner,a.instructions,a.max_concurrent,a.poll_seconds,n.last_seen,n.runners,n.eligible,n.paused,(SELECT COUNT(*) FROM monti_links l JOIN jobs j ON j.id=l.job_id WHERE l.agent_id=a.id AND j.state IN {LIVE}),a.max_runs_per_day,(SELECT COUNT(*) FROM monti_links l JOIN jobs j ON j.id=l.job_id WHERE l.agent_id=a.id AND j.created>?2) FROM worker_agents a LEFT JOIN nodes n ON n.id=a.node_id WHERE a.paused=0 AND a.next_poll<=?1 ORDER BY a.next_poll,a.id"))
             .map_err(sql)?;
         let rows = stmt
             .query_map([at, at - DAY_SECONDS], |r| {
@@ -564,6 +565,7 @@ fn due(db: &Connection, at: i64) -> Result<Vec<Due>> {
                     r.get(10)?,
                     r.get(11)?,
                     r.get(12)?,
+                    r.get(13)?,
                 ))
             })
             .map_err(sql)?;
@@ -588,6 +590,7 @@ fn due(db: &Connection, at: i64) -> Result<Vec<Due>> {
         seen,
         runners,
         eligible,
+        node_paused,
         live,
         per_day,
         today,
@@ -598,6 +601,8 @@ fn due(db: &Connection, at: i64) -> Result<Vec<Due>> {
             .unwrap_or_default();
         let note = if !seen.is_some_and(|seen| at - seen < ONLINE_SECONDS) {
             Some("Waiting for its machine to come online".to_owned())
+        } else if node_paused == Some(true) {
+            Some("Its machine is paused; resume it there to pick up work again".to_owned())
         } else if !runners.iter().any(|r| r == &runner) {
             Some(format!("Its machine does not report the {runner} runner"))
         } else if live >= max {
@@ -1189,6 +1194,24 @@ mod tests {
         set("auto");
         monti.pass(&db, 1_002);
         assert_eq!(jobs(&db).len(), 1);
+    }
+
+    #[test]
+    fn should_wait_while_its_machine_is_paused() {
+        let db = db();
+        let id = agent(&db);
+        let monti = FakeMonti::default();
+        monti.offer(json!([item(TICKET, "xenia")]));
+        db.lock()
+            .unwrap()
+            .execute("UPDATE nodes SET paused=1", [])
+            .unwrap();
+        monti.pass(&db, 1_000);
+        assert!(monti.calls.borrow().is_empty());
+        assert!(row(&db, &id)["last_note"]
+            .as_str()
+            .unwrap()
+            .contains("paused"));
     }
 
     #[test]
