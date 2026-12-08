@@ -34,9 +34,7 @@ n/a: the controller runs in the browser; the Windows app only configures a worke
 
 ### [Node queues](../../rulings/node-queues.md)
 
-Status: proposed.
-
-Same as macOS, in the tray flyout.
+n/a: the flyout's Queues control ships with the tray app, under @ruling:worker-panel
 
 ### [Offline controller](../../rulings/offline-controller.md)
 

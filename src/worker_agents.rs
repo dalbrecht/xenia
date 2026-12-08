@@ -264,6 +264,8 @@ fn opt_in(db: &Connection, v: &Value) -> Result<Value> {
         )
     }
     .map_err(sql)?;
+    // Why: the project-wide switch means every machine, so it replaces per-machine On/Auto.
+    crate::node_queues::reset_project(db, &project)?;
     // Why: an agent waiting out its poll interval should see a newly opted-in project now.
     if on {
         db.execute("UPDATE worker_agents SET next_poll=0", [])
@@ -568,9 +570,7 @@ fn due(db: &Connection, at: i64) -> Result<Vec<Due>> {
         rows.collect::<std::result::Result<_, _>>().map_err(sql)?
     };
     let all_projects: Vec<(String, String)> = {
-        let mut stmt = db
-            .prepare("SELECT p.id,p.name FROM projects p JOIN worker_agent_projects o ON o.project_id=p.id")
-            .map_err(sql)?;
+        let mut stmt = db.prepare("SELECT id,name FROM projects").map_err(sql)?;
         let rows = stmt
             .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
             .map_err(sql)?;
@@ -607,7 +607,9 @@ fn due(db: &Connection, at: i64) -> Result<Vec<Due>> {
             Some(format!(
                 "Reached its limit of {per_day} runs in 24 hours; raise it in Edit worker or wait"
             ))
-        } else if all_projects.is_empty() {
+        } else if !all_projects.iter().any(|(pid, _)| {
+            crate::node_queues::mode(db, &node, pid).ok() == Some(crate::node_queues::Mode::Auto)
+        }) {
             Some("No project is turned on for automatic pickup".to_owned())
         } else {
             None
@@ -626,7 +628,10 @@ fn due(db: &Connection, at: i64) -> Result<Vec<Due>> {
         let projects = all_projects
             .iter()
             .filter(|(pid, _)| {
-                eligible.contains(pid) && crate::provisioning::runner_ready(db, &node, pid, &runner)
+                eligible.contains(pid)
+                    && crate::node_queues::mode(db, &node, pid).ok()
+                        == Some(crate::node_queues::Mode::Auto)
+                    && crate::provisioning::runner_ready(db, &node, pid, &runner)
             })
             .map(|(pid, name)| (name.clone(), pid.clone()))
             .collect();
@@ -747,15 +752,11 @@ fn work(db: &crate::Db, monti: &dyn Monti, agent: &Due, at: i64) -> Result<Outco
         }
         // Why: `due` read the opt-ins before Monti answered; turning a project off since then
         // must stop a claim that has not been sent yet.
-        let still_on: bool = db
-            .lock()
-            .map_err(|e| e.to_string())?
-            .query_row(
-                "SELECT EXISTS(SELECT 1 FROM worker_agent_projects WHERE project_id=?1)",
-                [project],
-                |r| r.get(0),
-            )
-            .map_err(sql)?;
+        let still_on = crate::node_queues::mode(
+            &*db.lock().map_err(|e| e.to_string())?,
+            &agent.node,
+            project,
+        )? == crate::node_queues::Mode::Auto;
         if !still_on {
             no_project += 1;
             continue;
@@ -1152,6 +1153,42 @@ mod tests {
         )
         .unwrap_err()
         .contains("auto_pull"));
+    }
+
+    #[test]
+    fn should_follow_the_queue_set_for_its_machine() {
+        let db = db();
+        let id = agent(&db);
+        let monti = FakeMonti::default();
+        monti.offer(json!([item(TICKET, "xenia")]));
+        // Opted in project-wide, but On (not Auto) on this machine: nothing is picked up.
+        let set = |mode: &str| {
+            crate::api_locked(
+                &db,
+                &Method::POST,
+                "/api/nodes/queue",
+                json!({"node_id":"mini","project_id":"p","mode":mode}),
+            )
+            .unwrap();
+        };
+        set("on");
+        monti.pass(&db, 1_000);
+        assert!(monti.calls.borrow().is_empty());
+        assert_eq!(
+            row(&db, &id)["last_note"],
+            "No project is turned on for automatic pickup"
+        );
+        // Auto on this machine picks it up even after the project-wide switch is turned off.
+        call(
+            &db,
+            "/api/worker-agents/projects",
+            json!({"project_id":"p","auto_pull":false}),
+            1_001,
+        )
+        .unwrap();
+        set("auto");
+        monti.pass(&db, 1_002);
+        assert_eq!(jobs(&db).len(), 1);
     }
 
     #[test]

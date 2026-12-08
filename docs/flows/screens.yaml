@@ -153,7 +153,7 @@ screens:
         kind: tabs
         items:
           - {label: Inventory, to: workspace.node-inventory}
-          - {label: Queues, to: workspace.node-queues, status: proposed}
+          - {label: Queues, to: workspace.node-queues}
           - {label: Terminal, to: workspace.node-terminal, status: proposed}
           - {label: Activity, status: proposed}
       - {region: rescan, kind: action, label: Rescan}
@@ -171,10 +171,11 @@ screens:
     area: workspace
     purpose: Choose which projects a worker takes work from, and whether its Monti worker picks up ready tickets by itself, within what the machine allows.
     presentation: push
-    status: proposed
     platforms: [web]
     platformNote: Controller pages run in the browser; the machine's own panel is worker.panel.
     states: [loading, online, offline, controller-change, machine-blocked]
+    files:
+      web: [web/index.html, web/app.js, web/nodes.js]
     layout:
       - region: navigation
         kind: nav
@@ -188,6 +189,7 @@ screens:
       - {region: header, kind: header, label: Node name and status}
       - region: node-actions
         kind: bar
+        status: proposed
         children:
           - {region: pause, kind: action, label: Pause or Resume}
           - region: open-terminal
@@ -199,8 +201,8 @@ screens:
         items:
           - {label: Inventory, to: workspace.node-inventory}
           - {label: Queues, to: workspace.node-queues}
-          - {label: Terminal, to: workspace.node-terminal}
-          - {label: Activity}
+          - {label: Terminal, to: workspace.node-terminal, status: proposed}
+          - {label: Activity, status: proposed}
       - {region: layers, kind: section, label: What Allowed here and the queue mean}
       - {region: capacity, kind: field, label: Runs at a time}
       - region: queues

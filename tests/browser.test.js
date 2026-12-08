@@ -17,6 +17,8 @@ test('configures project environments and assignments with local permissions and
 test('configures project environments and assignments with local permissions and setup states on a desktop',()=>runCase('project_environments_ui.cjs',{XENIA_TEST_WIDTH:'1440'}));
 test('opens a node and reads its machine inventory on a phone',()=>runCase('node_inventory_ui.cjs',{XENIA_TEST_WIDTH:'320'}));
 test('opens a node and reads its machine inventory on a desktop',()=>runCase('node_inventory_ui.cjs',{XENIA_TEST_WIDTH:'1440'}));
+test('sets one queue, a project on every machine and every queue at once on a phone',()=>runCase('node_queues_ui.cjs',{XENIA_TEST_WIDTH:'320'}));
+test('sets one queue, a project on every machine and every queue at once on a desktop',()=>runCase('node_queues_ui.cjs',{XENIA_TEST_WIDTH:'1440'}));
 test('approves a waiting worker with one click and rejects another on a phone',()=>runCase('node_pairing_ui.cjs',{XENIA_TEST_WIDTH:'320'}));
 test('approves a waiting worker with one click and rejects another on a desktop',()=>runCase('node_pairing_ui.cjs',{XENIA_TEST_WIDTH:'1440'}));
 test('shows operator approvals as text and records decisions at 390 pixels',()=>runCase('approval_ui.cjs',{XENIA_TEST_WIDTH:'390'}));

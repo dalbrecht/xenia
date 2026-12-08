@@ -272,13 +272,17 @@ Used in flows:
 
 - Purpose: Choose which projects a worker takes work from, and whether its Monti worker picks up ready tickets by itself, within what the machine allows.
 - Presentation: push
-- Status: proposed
+- Status: shipped
 - Platforms: web
 
 ![workspace.node-queues on web-narrow](wireframes/workspace.node-queues.web-narrow.svg)
 ![workspace.node-queues on web-wide](wireframes/workspace.node-queues.web-wide.svg)
 
-Files: none.
+Files:
+
+- web: [web/index.html](../../../web/index.html)
+- web: [web/app.js](../../../web/app.js)
+- web: [web/nodes.js](../../../web/nodes.js)
 
 Screenshots: none.
 
