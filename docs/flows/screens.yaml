@@ -198,12 +198,12 @@ screens:
           - {label: Queues, to: workspace.node-queues}
           - {label: Terminal, to: workspace.node-terminal}
           - {label: Activity}
-      - {region: layers, kind: section, label: What the three switches mean}
+      - {region: layers, kind: section, label: What Allowed here and the queue mean}
       - {region: capacity, kind: field, label: Runs at a time}
       - region: queues
         kind: list
         label: Projects on this node
-        item: {region: queue, kind: row, label: Project and its switches}
+        item: {region: queue, kind: row, label: Project and its queue setting}
         empty:
           label: No projects allowed on this machine
       - {region: matrix, kind: list, label: Every node at a glance}
@@ -408,7 +408,7 @@ screens:
       - region: queues
         kind: list
         label: Queues
-        item: {region: queue, kind: row, label: Project and its switches}
+        item: {region: queue, kind: row, label: Project and its queue setting}
       - {region: capacity, kind: field, label: Runs at a time}
       - {region: machine, kind: section, label: This machine}
       - region: footer

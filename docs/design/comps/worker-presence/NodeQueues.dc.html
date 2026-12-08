@@ -47,18 +47,14 @@ th{font-size:11px;font-weight:600;color:#5b5b64;letter-spacing:.04em}
       <a href="#" style="padding:10px 14px;text-decoration:none;color:#5b5b64">Activity</a>
     </nav>
 
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-bottom:22px">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-bottom:22px">
       <section style="background:#fff;border:1px solid #e5e5e8;border-radius:10px;padding:16px">
         <p style="margin:0 0 6px;font-size:11px;font-weight:700;letter-spacing:.1em;color:#5b5b64">ALLOWED ON THIS MACHINE</p>
         <p style="margin:0;font-size:13px;line-height:1.5">The ceiling, set in the menu bar app on the Mac. The controller can turn a queue off or back on inside it, never past it.</p>
       </section>
       <section style="background:#fff;border:1px solid #e5e5e8;border-radius:10px;padding:16px">
-        <p style="margin:0 0 6px;font-size:11px;font-weight:700;letter-spacing:.1em;color:#5b5b64">TAKES WORK</p>
-        <p style="margin:0;font-size:13px;line-height:1.5">Whether this node accepts runs for the project. Same switch as the menu bar; the last change wins and both show who made it.</p>
-      </section>
-      <section style="background:#fff;border:1px solid #e5e5e8;border-radius:10px;padding:16px">
-        <p style="margin:0 0 6px;font-size:11px;font-weight:700;letter-spacing:.1em;color:#5b5b64">AUTOMATIC PICKUP</p>
-        <p style="margin:0;font-size:13px;line-height:1.5">The Monti worker on this node pulls ready tickets by itself. Same setting as Agents › Monti workers, shown here too.</p>
+        <p style="margin:0 0 6px;font-size:11px;font-weight:700;letter-spacing:.1em;color:#5b5b64">QUEUE: OFF, ON, AUTO</p>
+        <p style="margin:0;font-size:13px;line-height:1.5">Off takes no work. On takes work you send. Auto also lets this node's Monti worker pick up ready tickets. Same control as the menu bar; both show who changed it last.</p>
       </section>
     </div>
 
@@ -70,11 +66,11 @@ th{font-size:11px;font-weight:600;color:#5b5b64;letter-spacing:.04em}
           <span style="color:#5b5b64">machine max 4</span></span>
       </div>
       <table style="border-collapse:collapse;width:100%;min-width:720px">
-        <thead><tr><th scope="col">Project</th><th scope="col">Allowed here</th><th scope="col">Takes work</th><th scope="col">Automatic pickup</th><th scope="col">Agents</th><th scope="col">Last change</th></tr></thead>
+        <thead><tr><th scope="col">Project</th><th scope="col">Allowed here</th><th scope="col">Queue</th><th scope="col">Today</th><th scope="col">Agents</th><th scope="col">Last change</th></tr></thead>
         <tbody>
-          <tr><td style="font-weight:600">monti</td><td>Yes</td><td><label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" checked> On</label></td><td><label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" checked> On · 2 of 5 today</label></td><td>Claude Code, Codex</td><td style="color:#5b5b64">Don, menu bar · 2 h ago</td></tr>
-          <tr><td style="font-weight:600">xenia</td><td>Yes</td><td><label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" checked> On</label></td><td><label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox"> Off</label></td><td>Claude Code</td><td style="color:#5b5b64">Don, controller · yesterday</td></tr>
-          <tr><td style="font-weight:600">amicus-platform</td><td>Yes</td><td><label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox"> Off</label></td><td><label style="display:inline-flex;gap:6px;align-items:center;color:#5b5b64"><input type="checkbox" disabled> Needs Takes work</label></td><td>Claude Code, Codex</td><td style="color:#5b5b64">Don, controller · 3 d ago</td></tr>
+          <tr><td style="font-weight:600">monti</td><td>Yes</td><td><select aria-label="monti queue" style="font:inherit;font-size:13px;padding:5px 8px;border:1px solid #dedee4;border-radius:7px;background:#fff"><option>Off</option><option>On</option><option selected>Auto</option></select></td><td style="color:#5b5b64">2 of 5 automatic runs</td><td>Claude Code, Codex</td><td style="color:#5b5b64">Don, menu bar · 2 h ago</td></tr>
+          <tr><td style="font-weight:600">xenia</td><td>Yes</td><td><select aria-label="xenia queue" style="font:inherit;font-size:13px;padding:5px 8px;border:1px solid #dedee4;border-radius:7px;background:#fff"><option>Off</option><option selected>On</option><option>Auto</option></select></td><td style="color:#5b5b64">—</td><td>Claude Code</td><td style="color:#5b5b64">Don, controller · yesterday</td></tr>
+          <tr><td style="font-weight:600">amicus-platform</td><td>Yes</td><td><select aria-label="amicus-platform queue" style="font:inherit;font-size:13px;padding:5px 8px;border:1px solid #dedee4;border-radius:7px;background:#fff"><option selected>Off</option><option>On</option><option>Auto</option></select></td><td style="color:#5b5b64">—</td><td>Claude Code, Codex</td><td style="color:#5b5b64">Don, controller · 3 d ago</td></tr>
           <tr><td style="font-weight:600">starboard</td><td style="color:#5b5b64">Not checked out</td><td colspan="2"><a href="#" style="font-weight:600;text-decoration:none">Assign and prepare</a> <span style="color:#5b5b64">(needs project checkout allowed on the Mac)</span></td><td>—</td><td style="color:#5b5b64">—</td></tr>
           <tr><td style="font-weight:600">dopo-legacy</td><td style="color:#805400;font-weight:600">Blocked on the Mac</td><td colspan="2" style="color:#5b5b64">Allow it in the menu bar app first</td><td>—</td><td style="color:#5b5b64">buildrunner, menu bar · 5 d ago</td></tr>
         </tbody>
@@ -86,9 +82,9 @@ th{font-size:11px;font-weight:600;color:#5b5b64;letter-spacing:.04em}
       <table style="border-collapse:collapse;width:100%;min-width:560px">
         <thead><tr><th scope="col">Project</th><th scope="col">mac-mini-m4pro-24-mi</th><th scope="col">da-mac-book-m4pro-24-local</th><th scope="col">da-win-2026-a</th></tr></thead>
         <tbody>
-          <tr><td style="font-weight:600">monti</td><td>Takes work · Auto</td><td>Takes work</td><td style="color:#5b5b64">Off</td></tr>
-          <tr><td style="font-weight:600">xenia</td><td>Takes work</td><td>Takes work · Auto</td><td style="color:#5b5b64">Not checked out</td></tr>
-          <tr><td style="font-weight:600">amicus-platform</td><td style="color:#5b5b64">Off</td><td>Takes work</td><td>Takes work</td></tr>
+          <tr><td style="font-weight:600">monti</td><td>Auto</td><td>On</td><td style="color:#5b5b64">Off</td></tr>
+          <tr><td style="font-weight:600">xenia</td><td>On</td><td>Auto</td><td style="color:#5b5b64">Not checked out</td></tr>
+          <tr><td style="font-weight:600">amicus-platform</td><td style="color:#5b5b64">Off</td><td>On</td><td>On</td></tr>
         </tbody>
       </table>
     </section>

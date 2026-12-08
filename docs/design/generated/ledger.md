@@ -131,8 +131,8 @@ Latest amendment 2026-12-08: Waiting workers show their code and are approved wi
 
 ### Node queues
 
-- Web controller: The node page's Queues tab explains three layers above a table: Allowed here (read-only, set on the machine), Takes work and Automatic pickup (switches), with agents and the last change with who and where. Automatic pickup is disabled until Takes work is on. A project blocked on the machine says to allow it there. Runs at a time is a stepper within the machine maximum. Every node at a glance lists projects by nodes.
-- macOS worker: The panel's Queues list has the same two switches per project, a Check out link for a project that is not checked out, and a note when the controller made the last change.
+- Web controller: The node page's Queues tab explains Allowed here (read-only, set on the machine) and the queue setting above a table. Each project has one queue control with three values, Off, On and Auto, plus today's automatic runs, agents and the last change with who and where. A project blocked on the machine says to allow it there. Runs at a time is a stepper within the machine maximum. Every node at a glance lists projects by nodes.
+- macOS worker: The panel's Queues list has one segmented control per project (Off, On, Auto) under a one-line legend, a Check out link for a project that is not checked out, and a note when the controller made the last change.
 - Windows worker: Same as macOS, in the tray flyout.
 
 ### Remote terminal
@@ -150,5 +150,5 @@ Latest amendment 2026-12-08: Waiting workers show their code and are approved wi
 ### Worker panel
 
 - Web controller: n/a: the controller runs in the browser; it shows whether a node's desktop app is connected in the node header
-- macOS worker: A menu bar extra with five icon states (idle, working with a run count, paused, offline, terminal open as an orange ring). Its window-style panel shows the node and controller, Pause or Resume, runs in progress with Open, queue switches, runs at a time, a machine summary, and Open controller, Settings and Quit. Quit closes the app only; the background worker keeps running.
+- macOS worker: A menu bar extra with five icon states (idle, working with a run count, paused, offline, terminal open as an orange ring). Its window-style panel shows the node and controller, Pause or Resume, runs in progress with Open, one Off/On/Auto control per queue, runs at a time, a machine summary, and Open controller, Settings and Quit. Quit closes the app only; the background worker keeps running.
 - Windows worker: The same panel as a notification-area flyout opened by left click; right click gives Pause, Open controller, Settings and Quit.

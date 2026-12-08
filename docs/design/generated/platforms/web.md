@@ -36,7 +36,7 @@ New work opens from the toolbar on every view and width as a dialog that picks a
 
 Status: proposed.
 
-The node page's Queues tab explains three layers above a table: Allowed here (read-only, set on the machine), Takes work and Automatic pickup (switches), with agents and the last change with who and where. Automatic pickup is disabled until Takes work is on. A project blocked on the machine says to allow it there. Runs at a time is a stepper within the machine maximum. Every node at a glance lists projects by nodes.
+The node page's Queues tab explains Allowed here (read-only, set on the machine) and the queue setting above a table. Each project has one queue control with three values, Off, On and Auto, plus today's automatic runs, agents and the last change with who and where. A project blocked on the machine says to allow it there. Runs at a time is a stepper within the machine maximum. Every node at a glance lists projects by nodes.
 
 ### [Offline controller](../../rulings/offline-controller.md)
 

@@ -36,7 +36,7 @@ n/a: the controller runs in the browser; the macOS app only configures a worker
 
 Status: proposed.
 
-The panel's Queues list has the same two switches per project, a Check out link for a project that is not checked out, and a note when the controller made the last change.
+The panel's Queues list has one segmented control per project (Off, On, Auto) under a one-line legend, a Check out link for a project that is not checked out, and a note when the controller made the last change.
 
 ### [Offline controller](../../rulings/offline-controller.md)
 
@@ -82,7 +82,7 @@ n/a: the worker app only shows the code after Request access; approval happens i
 
 Status: proposed.
 
-A menu bar extra with five icon states (idle, working with a run count, paused, offline, terminal open as an orange ring). Its window-style panel shows the node and controller, Pause or Resume, runs in progress with Open, queue switches, runs at a time, a machine summary, and Open controller, Settings and Quit. Quit closes the app only; the background worker keeps running.
+A menu bar extra with five icon states (idle, working with a run count, paused, offline, terminal open as an orange ring). Its window-style panel shows the node and controller, Pause or Resume, runs in progress with Open, one Off/On/Auto control per queue, runs at a time, a machine summary, and Open controller, Settings and Quit. Quit closes the app only; the background worker keeps running.
 
 ### [Worker settings](../../rulings/worker-settings.md)
 

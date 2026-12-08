@@ -5,7 +5,7 @@ status: proposed
 owner: split
 cells:
   web: "n/a: the controller runs in the browser; it shows whether a node's desktop app is connected in the node header"
-  macos: "A menu bar extra with five icon states (idle, working with a run count, paused, offline, terminal open as an orange ring). Its window-style panel shows the node and controller, Pause or Resume, runs in progress with Open, queue switches, runs at a time, a machine summary, and Open controller, Settings and Quit. Quit closes the app only; the background worker keeps running."
+  macos: "A menu bar extra with five icon states (idle, working with a run count, paused, offline, terminal open as an orange ring). Its window-style panel shows the node and controller, Pause or Resume, runs in progress with Open, one Off/On/Auto control per queue, runs at a time, a machine summary, and Open controller, Settings and Quit. Quit closes the app only; the background worker keeps running."
   windows: "The same panel as a notification-area flyout opened by left click; right click gives Pause, Open controller, Settings and Quit."
 assertions: []
 refs: ['@screen:worker.panel', '@screen:worker.settings', '@ruling:worker-settings']
