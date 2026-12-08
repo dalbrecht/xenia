@@ -56,9 +56,11 @@ One row per pattern. Read its row before changing the UI it names.
 
 ### Monti workers
 
-- Web controller: List Monti workers on the Agents screen with a status chip, the last poll note and any pause reason; add and edit them in inline forms. The Monti token is entered as a password and shown only as its last four characters.
+- Web controller: List Monti workers on the Agents screen with a status chip, runs today against the daily limit, the last poll note and any pause reason; add and edit them in inline forms. Above the list, Automatic pickup has one checkbox per project; nothing is picked up until a project is turned on. The Monti token is entered as a password and shown only as its last four characters.
 - macOS worker: n/a: the desktop worker apps do not show controller agents
 - Windows worker: n/a: the desktop worker apps do not show controller agents
+
+Latest amendment 2026-12-08: Automatic pickup is opt-in per project (a checkbox per project above the worker list), only person-approved plans are picked up, and each worker shows runs today against its daily limit (Don 2026-12-08).
 
 ### New work
 

@@ -16,7 +16,9 @@ class FakeMonti(http.server.BaseHTTPRequestHandler):
         reply = {}
         if self.path == "/api/v1/ready-work":
             claimed = any(p.endswith("/claim") for _, p, _, _ in calls)
-            reply = [] if claimed else [{"ticket": {"id": TICKET, "title": "Fix the thing", "spec": "## Plan\nDo it."}, "project_name": "xenia", "groups": []}]
+            reply = [] if claimed else [{"ticket": {"id": TICKET, "title": "Fix the thing", "spec": "## Plan\nDo it.", "plan_approved_by": "don"}, "project_name": "xenia", "groups": []}]
+        if self.path == "/api/v1/actors":
+            reply = [{"id": "don", "kind": "human", "display_name": "Don"}]
         data = json.dumps(reply).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
@@ -88,6 +90,11 @@ with tempfile.TemporaryDirectory(prefix="xenia-worker-agents-") as tmp:
         refused = api("worker-agents", {"name": "Mini", "node_id": "mini", "runner": "codex", "monti_token": "agent-token"}, status=400)
         assert "codex runner" in refused["error"], refused
         agent = api("worker-agents", {"name": "Mini", "node_id": "mini", "runner": "claude", "monti_token": "agent-token", "instructions": "Keep it small."})["id"]
+        # Automatic pickup is opt-in per project: until it is on, the agent does not ask Monti.
+        until(lambda: api("worker-agents", method="GET")["agents"][0]["last_note"] == "No project is turned on for automatic pickup")
+        assert calls == [], calls
+        api("worker-agents/projects", {"project_id": project, "auto_pull": True})
+        assert api("worker-agents", method="GET")["projects"] == [{"id": project, "name": "xenia", "auto_pull": True}]
 
         claim = until(lambda: next((c for c in calls if c[1].endswith("/claim")), None))
         assert claim[1] == f"/api/v1/tickets/{TICKET}/claim" and claim[3] == "Bearer agent-token", claim

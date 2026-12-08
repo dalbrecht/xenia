@@ -25,6 +25,10 @@ const COOLDOWN_SECONDS: i64 = 86_400;
 /// Failed runs in a row after which an agent pauses itself.
 const FAILURE_LIMIT: i64 = 3;
 const DEFAULT_POLL_SECONDS: i64 = 60;
+/// Runs an agent may start in any 24 hours unless set otherwise: a budget, not a throughput goal.
+const DEFAULT_RUNS_PER_DAY: i64 = 5;
+const RUNS_PER_DAY: std::ops::RangeInclusive<i64> = 1..=100;
+const DAY_SECONDS: i64 = 86_400;
 const POLL_SECONDS: std::ops::RangeInclusive<i64> = 15..=3_600;
 const INSTRUCTIONS_LIMIT: usize = 20_000;
 const PROMPT_LIMIT: usize = 100_000;
@@ -68,9 +72,21 @@ const CLOSING: &str = "Work in this repository on the current branch and commit 
 pub fn setup(db: &Connection) -> Result<()> {
     db.execute_batch(
         "CREATE TABLE IF NOT EXISTS worker_agents(id TEXT PRIMARY KEY, name TEXT NOT NULL, node_id TEXT NOT NULL, runner TEXT NOT NULL, monti_token TEXT NOT NULL, instructions TEXT NOT NULL DEFAULT '', max_concurrent INTEGER NOT NULL DEFAULT 1, poll_seconds INTEGER NOT NULL DEFAULT 60, paused INTEGER NOT NULL DEFAULT 0, pause_reason TEXT, failures INTEGER NOT NULL DEFAULT 0, next_poll INTEGER NOT NULL DEFAULT 0, last_poll INTEGER, last_note TEXT, created INTEGER NOT NULL, updated INTEGER NOT NULL);
-         CREATE TABLE IF NOT EXISTS worker_agent_cooldowns(agent_id TEXT NOT NULL, ticket_id TEXT NOT NULL, until INTEGER NOT NULL, PRIMARY KEY(agent_id,ticket_id));",
+         CREATE TABLE IF NOT EXISTS worker_agent_cooldowns(agent_id TEXT NOT NULL, ticket_id TEXT NOT NULL, until INTEGER NOT NULL, PRIMARY KEY(agent_id,ticket_id));
+         CREATE TABLE IF NOT EXISTS worker_agent_projects(project_id TEXT PRIMARY KEY);",
     )
-    .map_err(|e| e.to_string())
+    .map_err(|e| e.to_string())?;
+    // `worker_agent_projects`: the Xenia projects whose tickets agents may pick up on their own.
+    // A project not listed is never picked up, so automatic work is opt-in per project.
+    if let Err(e) = db.execute(
+        &format!("ALTER TABLE worker_agents ADD COLUMN max_runs_per_day INTEGER NOT NULL DEFAULT {DEFAULT_RUNS_PER_DAY}"),
+        [],
+    ) {
+        if !e.to_string().contains("duplicate column name") {
+            return Err(e.to_string());
+        }
+    }
+    Ok(())
 }
 
 /// Pauses every agent that uses `token`, after Monti refused it (401/403) for a heartbeat or report.
@@ -107,6 +123,9 @@ pub fn handle(
     };
     if method != Method::POST {
         return Err("Use POST".into());
+    }
+    if rest == "projects" {
+        return opt_in(db, v).map(Some);
     }
     let (id, action) = rest.split_once('/').unwrap_or((rest, ""));
     let exists: bool = db
@@ -169,9 +188,9 @@ pub fn handle(
 fn list(db: &Connection, at: i64) -> Result<Value> {
     let mut agents = crate::list_params(
         db,
-        "SELECT a.id,a.name,a.node_id,n.name,a.runner,a.instructions,a.max_concurrent,a.poll_seconds,a.paused,a.pause_reason,a.failures,a.last_poll,a.last_note,substr(a.monti_token,-4),n.last_seen FROM worker_agents a LEFT JOIN nodes n ON n.id=a.node_id ORDER BY a.name",
-        &["id", "name", "node_id", "node_name", "runner", "instructions", "max_concurrent", "poll_seconds", "paused", "pause_reason", "failures", "last_poll", "last_note", "token_hint", "last_seen"],
-        [],
+        "SELECT a.id,a.name,a.node_id,n.name,a.runner,a.instructions,a.max_concurrent,a.poll_seconds,a.max_runs_per_day,(SELECT COUNT(*) FROM monti_links l JOIN jobs j ON j.id=l.job_id WHERE l.agent_id=a.id AND j.created>?1),a.paused,a.pause_reason,a.failures,a.last_poll,a.last_note,substr(a.monti_token,-4),n.last_seen FROM worker_agents a LEFT JOIN nodes n ON n.id=a.node_id ORDER BY a.name",
+        &["id", "name", "node_id", "node_name", "runner", "instructions", "max_concurrent", "poll_seconds", "max_runs_per_day", "runs_today", "paused", "pause_reason", "failures", "last_poll", "last_note", "token_hint", "last_seen"],
+        [at - DAY_SECONDS],
     )?;
     for agent in agents.as_array_mut().into_iter().flatten() {
         let id = agent["id"].as_str().unwrap_or("").to_owned();
@@ -198,7 +217,59 @@ fn list(db: &Connection, at: i64) -> Result<Value> {
         agent["live_jobs"] = live;
         agent.as_object_mut().map(|a| a.remove("last_seen"));
     }
-    Ok(json!({"agents":agents}))
+    let projects = crate::list(
+        db,
+        "SELECT p.id,p.name,EXISTS(SELECT 1 FROM worker_agent_projects o WHERE o.project_id=p.id) FROM projects p ORDER BY p.name",
+        &["id", "name", "auto_pull"],
+    )?;
+    let projects: Vec<Value> = projects
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|p| {
+            let mut p = p.clone();
+            p["auto_pull"] = json!(p["auto_pull"] == json!(1));
+            p
+        })
+        .collect();
+    Ok(json!({"agents":agents,"projects":projects}))
+}
+
+/// Opts a project in to (or out of) automatic pickup: `{"project_id": id, "auto_pull": bool}`.
+fn opt_in(db: &Connection, v: &Value) -> Result<Value> {
+    let project = text(v, "project_id")?.ok_or("Choose a project (project_id)")?;
+    let on = v
+        .get("auto_pull")
+        .and_then(Value::as_bool)
+        .ok_or("auto_pull must be true or false")?;
+    let exists: bool = db
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM projects WHERE id=?1)",
+            [&project],
+            |r| r.get(0),
+        )
+        .map_err(sql)?;
+    if !exists {
+        return Err("Project not found".into());
+    }
+    if on {
+        db.execute(
+            "INSERT OR IGNORE INTO worker_agent_projects(project_id) VALUES(?1)",
+            [&project],
+        )
+    } else {
+        db.execute(
+            "DELETE FROM worker_agent_projects WHERE project_id=?1",
+            [&project],
+        )
+    }
+    .map_err(sql)?;
+    // Why: an agent waiting out its poll interval should see a newly opted-in project now.
+    if on {
+        db.execute("UPDATE worker_agents SET next_poll=0", [])
+            .map_err(sql)?;
+    }
+    Ok(json!({"project_id":project,"auto_pull":on}))
 }
 
 struct Fields {
@@ -209,6 +280,7 @@ struct Fields {
     instructions: Option<String>,
     max_concurrent: Option<i64>,
     poll_seconds: Option<i64>,
+    max_runs_per_day: Option<i64>,
 }
 
 fn text(v: &Value, key: &str) -> Result<Option<String>> {
@@ -242,6 +314,7 @@ fn fields(v: &Value) -> Result<Fields> {
         },
         max_concurrent: number(v, "max_concurrent")?,
         poll_seconds: number(v, "poll_seconds")?,
+        max_runs_per_day: number(v, "max_runs_per_day")?,
     })
 }
 
@@ -255,6 +328,7 @@ fn validate(
     instructions: &str,
     max_concurrent: i64,
     poll_seconds: i64,
+    max_runs_per_day: i64,
 ) -> Result<()> {
     if name.is_empty() || name.chars().count() > 80 {
         return Err("Name the agent (up to 80 characters)".into());
@@ -275,6 +349,13 @@ fn validate(
             "poll_seconds must be between {} and {}",
             POLL_SECONDS.start(),
             POLL_SECONDS.end()
+        ));
+    }
+    if !RUNS_PER_DAY.contains(&max_runs_per_day) {
+        return Err(format!(
+            "max_runs_per_day must be between {} and {}",
+            RUNS_PER_DAY.start(),
+            RUNS_PER_DAY.end()
         ));
     }
     let node: Option<(i64, String)> = db
@@ -308,6 +389,7 @@ fn create(db: &Connection, v: &Value, at: i64) -> Result<Value> {
     let instructions = f.instructions.unwrap_or_default();
     let max_concurrent = f.max_concurrent.unwrap_or(1);
     let poll_seconds = f.poll_seconds.unwrap_or(DEFAULT_POLL_SECONDS);
+    let max_runs_per_day = f.max_runs_per_day.unwrap_or(DEFAULT_RUNS_PER_DAY);
     validate(
         db,
         &name,
@@ -317,11 +399,12 @@ fn create(db: &Connection, v: &Value, at: i64) -> Result<Value> {
         &instructions,
         max_concurrent,
         poll_seconds,
+        max_runs_per_day,
     )?;
     let id = crate::id();
     db.execute(
-        "INSERT INTO worker_agents(id,name,node_id,runner,monti_token,instructions,max_concurrent,poll_seconds,created,updated) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?9)",
-        params![id, name, node, runner, token, instructions, max_concurrent, poll_seconds, at],
+        "INSERT INTO worker_agents(id,name,node_id,runner,monti_token,instructions,max_concurrent,poll_seconds,max_runs_per_day,created,updated) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?10)",
+        params![id, name, node, runner, token, instructions, max_concurrent, poll_seconds, max_runs_per_day, at],
     )
     .map_err(sql)?;
     Ok(json!({"id":id}))
@@ -329,11 +412,11 @@ fn create(db: &Connection, v: &Value, at: i64) -> Result<Value> {
 
 fn update(db: &Connection, id: &str, v: &Value, at: i64) -> Result<Value> {
     let f = fields(v)?;
-    let current: (String, String, String, String, String, i64, i64) = db
+    let current: (String, String, String, String, String, i64, i64, i64) = db
         .query_row(
-            "SELECT name,node_id,runner,monti_token,instructions,max_concurrent,poll_seconds FROM worker_agents WHERE id=?1",
+            "SELECT name,node_id,runner,monti_token,instructions,max_concurrent,poll_seconds,max_runs_per_day FROM worker_agents WHERE id=?1",
             [id],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?)),
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?)),
         )
         .map_err(sql)?;
     let name = f.name.unwrap_or(current.0);
@@ -343,6 +426,7 @@ fn update(db: &Connection, id: &str, v: &Value, at: i64) -> Result<Value> {
     let instructions = f.instructions.unwrap_or(current.4);
     let max_concurrent = f.max_concurrent.unwrap_or(current.5);
     let poll_seconds = f.poll_seconds.unwrap_or(current.6);
+    let max_runs_per_day = f.max_runs_per_day.unwrap_or(current.7);
     validate(
         db,
         &name,
@@ -352,10 +436,11 @@ fn update(db: &Connection, id: &str, v: &Value, at: i64) -> Result<Value> {
         &instructions,
         max_concurrent,
         poll_seconds,
+        max_runs_per_day,
     )?;
     db.execute(
-        "UPDATE worker_agents SET name=?2,node_id=?3,runner=?4,monti_token=?5,instructions=?6,max_concurrent=?7,poll_seconds=?8,next_poll=0,updated=?9 WHERE id=?1",
-        params![id, name, node, runner, token, instructions, max_concurrent, poll_seconds, at],
+        "UPDATE worker_agents SET name=?2,node_id=?3,runner=?4,monti_token=?5,instructions=?6,max_concurrent=?7,poll_seconds=?8,max_runs_per_day=?9,next_poll=0,updated=?10 WHERE id=?1",
+        params![id, name, node, runner, token, instructions, max_concurrent, poll_seconds, max_runs_per_day, at],
     )
     .map_err(sql)?;
     Ok(json!({"id":id}))
@@ -454,13 +539,15 @@ fn due(db: &Connection, at: i64) -> Result<Vec<Due>> {
         Option<String>,
         Option<String>,
         i64,
+        i64,
+        i64,
     );
     let rows: Vec<Row> = {
         let mut stmt = db
-            .prepare(&format!("SELECT a.id,a.monti_token,a.node_id,a.runner,a.instructions,a.max_concurrent,a.poll_seconds,n.last_seen,n.runners,n.eligible,(SELECT COUNT(*) FROM monti_links l JOIN jobs j ON j.id=l.job_id WHERE l.agent_id=a.id AND j.state IN {LIVE}) FROM worker_agents a LEFT JOIN nodes n ON n.id=a.node_id WHERE a.paused=0 AND a.next_poll<=?1 ORDER BY a.next_poll,a.id"))
+            .prepare(&format!("SELECT a.id,a.monti_token,a.node_id,a.runner,a.instructions,a.max_concurrent,a.poll_seconds,n.last_seen,n.runners,n.eligible,(SELECT COUNT(*) FROM monti_links l JOIN jobs j ON j.id=l.job_id WHERE l.agent_id=a.id AND j.state IN {LIVE}),a.max_runs_per_day,(SELECT COUNT(*) FROM monti_links l JOIN jobs j ON j.id=l.job_id WHERE l.agent_id=a.id AND j.created>?2) FROM worker_agents a LEFT JOIN nodes n ON n.id=a.node_id WHERE a.paused=0 AND a.next_poll<=?1 ORDER BY a.next_poll,a.id"))
             .map_err(sql)?;
         let rows = stmt
-            .query_map([at], |r| {
+            .query_map([at, at - DAY_SECONDS], |r| {
                 Ok((
                     r.get(0)?,
                     r.get(1)?,
@@ -473,20 +560,39 @@ fn due(db: &Connection, at: i64) -> Result<Vec<Due>> {
                     r.get(8)?,
                     r.get(9)?,
                     r.get(10)?,
+                    r.get(11)?,
+                    r.get(12)?,
                 ))
             })
             .map_err(sql)?;
         rows.collect::<std::result::Result<_, _>>().map_err(sql)?
     };
     let all_projects: Vec<(String, String)> = {
-        let mut stmt = db.prepare("SELECT id,name FROM projects").map_err(sql)?;
+        let mut stmt = db
+            .prepare("SELECT p.id,p.name FROM projects p JOIN worker_agent_projects o ON o.project_id=p.id")
+            .map_err(sql)?;
         let rows = stmt
             .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
             .map_err(sql)?;
         rows.collect::<std::result::Result<_, _>>().map_err(sql)?
     };
     let mut ready = Vec::new();
-    for (id, token, node, runner, instructions, max, poll, seen, runners, eligible, live) in rows {
+    for (
+        id,
+        token,
+        node,
+        runner,
+        instructions,
+        max,
+        poll,
+        seen,
+        runners,
+        eligible,
+        live,
+        per_day,
+        today,
+    ) in rows
+    {
         let runners: Vec<String> = runners
             .and_then(|r| serde_json::from_str(&r).ok())
             .unwrap_or_default();
@@ -497,6 +603,12 @@ fn due(db: &Connection, at: i64) -> Result<Vec<Due>> {
         } else if live >= max {
             // Full: check again next pass without asking Monti.
             continue;
+        } else if today >= per_day {
+            Some(format!(
+                "Reached its limit of {per_day} runs in 24 hours; raise it in Edit worker or wait"
+            ))
+        } else if all_projects.is_empty() {
+            Some("No project is turned on for automatic pickup".to_owned())
         } else {
             None
         };
@@ -592,7 +704,24 @@ fn work(db: &crate::Db, monti: &dyn Monti, agent: &Due, at: i64) -> Result<Outco
     if items.is_empty() {
         return Ok(Outcome::Nothing("No ready work".into()));
     }
-    let (mut no_project, mut cooling) = (0, 0);
+    // Why: Monti lets an agent approve a low-risk plan, but automatic pickup is only for plans a
+    // person approved, so the human gate on what runs unattended stays with a person.
+    let people: HashSet<String> = match monti.call("GET", "/api/v1/actors", json!({})) {
+        Ok(actors) => actors
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|a| a["kind"] == "human")
+            .filter_map(|a| a["id"].as_str().map(str::to_owned))
+            .collect(),
+        Err(refusal) => {
+            return Ok(Outcome::Nothing(format!(
+                "Could not ask Monti who approved the plans: {}",
+                refusal.message
+            )))
+        }
+    };
+    let (mut no_project, mut cooling, mut unapproved) = (0, 0, 0);
     for item in &items {
         let ticket = &item["ticket"];
         let Some(ticket_id) = ticket["id"].as_str() else {
@@ -609,6 +738,28 @@ fn work(db: &crate::Db, monti: &dyn Monti, agent: &Due, at: i64) -> Result<Outco
             no_project += 1;
             continue;
         };
+        if !ticket["plan_approved_by"]
+            .as_str()
+            .is_some_and(|approver| people.contains(approver))
+        {
+            unapproved += 1;
+            continue;
+        }
+        // Why: `due` read the opt-ins before Monti answered; turning a project off since then
+        // must stop a claim that has not been sent yet.
+        let still_on: bool = db
+            .lock()
+            .map_err(|e| e.to_string())?
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM worker_agent_projects WHERE project_id=?1)",
+                [project],
+                |r| r.get(0),
+            )
+            .map_err(sql)?;
+        if !still_on {
+            no_project += 1;
+            continue;
+        }
         let mut v = json!({
             "project_id": project,
             "prompt": prompt(&agent.instructions, ticket),
@@ -641,7 +792,12 @@ fn work(db: &crate::Db, monti: &dyn Monti, agent: &Due, at: i64) -> Result<Outco
     let mut skipped = Vec::new();
     if no_project > 0 {
         skipped.push(format!(
-            "{no_project} with no Xenia project of the same name checked out on this machine"
+            "{no_project} with no Xenia project of the same name that is turned on for automatic pickup and checked out on this machine"
+        ));
+    }
+    if unapproved > 0 {
+        skipped.push(format!(
+            "{unapproved} whose plan was not approved by a person"
         ));
     }
     if cooling > 0 {
@@ -721,6 +877,8 @@ mod tests {
         ready: RefCell<Value>,
         refuse: RefCell<Vec<(String, Refusal)>>,
         calls: RefCell<Vec<(String, String)>>,
+        /// Runs while Monti answers ready-work, as an operator acting mid-pass would.
+        meanwhile: RefCell<Option<Box<dyn Fn()>>>,
     }
 
     struct As<'a>(&'a FakeMonti, String);
@@ -744,7 +902,16 @@ mod tests {
                 return Err(refuse.remove(i).1);
             }
             if path == "/api/v1/ready-work" {
+                if let Some(meanwhile) = self.0.meanwhile.borrow_mut().take() {
+                    meanwhile();
+                }
                 return Ok(self.0.ready.borrow().clone());
+            }
+            if path == "/api/v1/actors" {
+                return Ok(json!([
+                    {"id":"don","kind":"human","display_name":"Don"},
+                    {"id":"planner","kind":"agent","display_name":"Planner"}
+                ]));
             }
             Ok(json!({}))
         }
@@ -774,12 +941,12 @@ mod tests {
     }
 
     fn item(ticket: &str, project: &str) -> Value {
-        json!({"ticket":{"id":ticket,"title":"Fix the thing","spec":"## Plan\nDo it."},"project_name":project,"groups":[]})
+        json!({"ticket":{"id":ticket,"title":"Fix the thing","spec":"## Plan\nDo it.","plan_approved_by":"don"},"project_name":project,"groups":[]})
     }
 
     fn db() -> crate::Db {
         let db = crate::setup(":memory:").unwrap();
-        db.execute_batch("INSERT INTO projects VALUES('p','xenia','git@example:xenia'); INSERT INTO projects VALUES('q','elsewhere','git@example:q');").unwrap();
+        db.execute_batch("INSERT INTO projects VALUES('p','xenia','git@example:xenia'); INSERT INTO projects VALUES('q','elsewhere','git@example:q'); INSERT INTO worker_agent_projects VALUES('p');").unwrap();
         db.execute(
             "INSERT INTO nodes(id,name,capacity,last_seen,runners,eligible) VALUES('mini','Mac mini',2,?1,'[\"claude\"]','[\"p\"]')",
             [1_000],
@@ -903,6 +1070,7 @@ mod tests {
             calls.iter().map(|(_, c)| c.as_str()).collect::<Vec<_>>(),
             vec![
                 "GET /api/v1/ready-work".to_owned(),
+                "GET /api/v1/actors".to_owned(),
                 format!("POST /api/v1/tickets/{TICKET}/claim"),
                 format!("PUT /api/v1/tickets/{TICKET}/run"),
             ]
@@ -913,7 +1081,193 @@ mod tests {
 
         // Its one slot is taken, so the next pass does not ask Monti.
         monti.pass(&db, 1_001);
-        assert_eq!(monti.calls.borrow().len(), 3);
+        assert_eq!(monti.calls.borrow().len(), 4);
+    }
+
+    #[test]
+    fn should_only_pick_up_projects_that_are_turned_on() {
+        let db = db();
+        let id = agent(&db);
+        let monti = FakeMonti::default();
+        monti.offer(json!([item(TICKET, "xenia")]));
+        call(
+            &db,
+            "/api/worker-agents/projects",
+            json!({"project_id":"p","auto_pull":false}),
+            1_000,
+        )
+        .unwrap();
+        let listed = call(&db, "/api/worker-agents", Value::Null, 1_000).unwrap();
+        assert_eq!(
+            listed["projects"],
+            json!([{"id":"q","name":"elsewhere","auto_pull":false},{"id":"p","name":"xenia","auto_pull":false}])
+        );
+
+        // With nothing turned on, Monti is not even asked.
+        monti.pass(&db, 1_000);
+        assert!(monti.calls.borrow().is_empty());
+        assert_eq!(
+            row(&db, &id)["last_note"],
+            "No project is turned on for automatic pickup"
+        );
+
+        // Turning one on makes a waiting agent look again at once.
+        call(
+            &db,
+            "/api/worker-agents/projects",
+            json!({"project_id":"q","auto_pull":true}),
+            1_001,
+        )
+        .unwrap();
+        monti.pass(&db, 1_001);
+        assert!(jobs(&db).is_empty());
+        assert!(row(&db, &id)["last_note"]
+            .as_str()
+            .unwrap()
+            .contains("1 with no Xenia project of the same name that is turned on"));
+
+        call(
+            &db,
+            "/api/worker-agents/projects",
+            json!({"project_id":"p","auto_pull":true}),
+            1_002,
+        )
+        .unwrap();
+        monti.pass(&db, 1_002);
+        assert_eq!(jobs(&db).len(), 1);
+
+        assert!(call(
+            &db,
+            "/api/worker-agents/projects",
+            json!({"project_id":"nope","auto_pull":true}),
+            1_003
+        )
+        .unwrap_err()
+        .contains("Project not found"));
+        assert!(call(
+            &db,
+            "/api/worker-agents/projects",
+            json!({"project_id":"p"}),
+            1_003
+        )
+        .unwrap_err()
+        .contains("auto_pull"));
+    }
+
+    #[test]
+    fn should_not_claim_for_a_project_turned_off_during_the_pass() {
+        let db = db();
+        let id = agent(&db);
+        let monti = FakeMonti::default();
+        monti.offer(json!([item(TICKET, "xenia")]));
+        let operator = db.clone();
+        *monti.meanwhile.borrow_mut() = Some(Box::new(move || {
+            call(
+                &operator,
+                "/api/worker-agents/projects",
+                json!({"project_id":"p","auto_pull":false}),
+                1_000,
+            )
+            .unwrap();
+        }));
+        monti.pass(&db, 1_000);
+        assert!(jobs(&db).is_empty());
+        assert!(!monti
+            .calls
+            .borrow()
+            .iter()
+            .any(|(_, c)| c.ends_with("/claim")));
+        assert!(row(&db, &id)["last_note"]
+            .as_str()
+            .unwrap()
+            .contains("1 with no Xenia project"));
+    }
+
+    #[test]
+    fn should_skip_plans_that_no_person_approved() {
+        let db = db();
+        let id = agent(&db);
+        let monti = FakeMonti::default();
+        let mut by_agent = item(TICKET, "xenia");
+        by_agent["ticket"]["plan_approved_by"] = json!("planner");
+        let mut unknown = item(OTHER, "xenia");
+        unknown["ticket"]["plan_approved_by"] = Value::Null;
+        monti.offer(json!([by_agent, unknown]));
+        monti.pass(&db, 1_000);
+        assert!(jobs(&db).is_empty());
+        assert!(row(&db, &id)["last_note"]
+            .as_str()
+            .unwrap()
+            .contains("2 whose plan was not approved by a person"));
+
+        // A refused actor list starts nothing rather than guessing.
+        monti.offer(json!([item(TICKET, "xenia")]));
+        monti.refuse("/actors", 500);
+        monti.pass(&db, 1_060);
+        assert!(jobs(&db).is_empty());
+        assert!(row(&db, &id)["last_note"]
+            .as_str()
+            .unwrap()
+            .starts_with("Could not ask Monti who approved the plans"));
+
+        monti.pass(&db, 1_120);
+        assert_eq!(jobs(&db).len(), 1);
+    }
+
+    #[test]
+    fn should_stop_at_the_daily_run_limit() {
+        let db = db();
+        let id = agent(&db);
+        call(
+            &db,
+            &format!("/api/worker-agents/{id}"),
+            json!({"max_runs_per_day":2}),
+            1_000,
+        )
+        .unwrap();
+        assert!(call(
+            &db,
+            &format!("/api/worker-agents/{id}"),
+            json!({"max_runs_per_day":0}),
+            1_000
+        )
+        .unwrap_err()
+        .contains("max_runs_per_day"));
+        assert_eq!(row(&db, &id)["max_runs_per_day"], 2);
+        let monti = FakeMonti::default();
+        for (n, at) in [(1, 1_000), (2, 1_001)] {
+            monti.offer(json!([item(
+                &format!("0193a5e2-7c4b-7000-8000-00000000010{n}"),
+                "xenia"
+            )]));
+            monti.pass(&db, at);
+            let (job, ..) = jobs(&db).last().unwrap().clone();
+            finish(&db, &job, "succeeded");
+            // Jobs record the wall clock; place this one at the pass's time.
+            db.lock()
+                .unwrap()
+                .execute("UPDATE jobs SET created=?2 WHERE id=?1", params![job, at])
+                .unwrap();
+        }
+        assert_eq!(jobs(&db).len(), 2);
+        assert_eq!(row(&db, &id)["runs_today"], 2);
+
+        let asked = monti.calls.borrow().len();
+        monti.offer(json!([item(TICKET, "xenia")]));
+        monti.pass(&db, 1_002);
+        assert_eq!(
+            monti.calls.borrow().len(),
+            asked,
+            "Monti is not asked once the limit is reached"
+        );
+        assert!(row(&db, &id)["last_note"]
+            .as_str()
+            .unwrap()
+            .contains("limit of 2 runs in 24 hours"));
+
+        // A day after the first runs, it may start again.
+        monti.pass(&db, 1_000 + DAY_SECONDS + 2);
+        assert_eq!(jobs(&db).len(), 3);
     }
 
     #[test]
@@ -933,7 +1287,7 @@ mod tests {
         assert!(row(&db, &id)["last_note"]
             .as_str()
             .unwrap()
-            .contains("1 with no Xenia project of the same name checked out"));
+            .contains("1 with no Xenia project of the same name"));
         assert!(jobs(&db).is_empty());
 
         monti.offer(json!([item(TICKET, "xenia")]));

@@ -90,6 +90,29 @@ The thread creates at most one job per agent per pass. After a job is created,
 the agent polls again on the next pass so that it fills up to `max_concurrent`.
 When no work is found, it waits `poll_seconds`.
 
+### Guardrails for unattended work (2026-12-08)
+
+Automatic pickup runs work nobody pressed a button for, so three rules hold on top of
+Monti's own:
+
+- **Opt-in per project.** `worker_agent_projects` lists the Xenia projects whose tickets
+  agents may pick up. A project starts off. With none on, agents do not ask Monti at all
+  and say "No project is turned on for automatic pickup".
+  `POST /api/worker-agents/projects {"project_id", "auto_pull": bool}` turns one on or off,
+  and `GET /api/worker-agents` returns `projects` with their `auto_pull`.
+- **Person-approved plans only.** Monti lets an agent approve a low- or medium-risk plan.
+  An agent picks up a ticket only when `plan_approved_by` is a `human` actor in
+  `GET /api/v1/actors`. Others are counted as "whose plan was not approved by a person".
+  If the actor list cannot be read, nothing starts.
+- **Daily run limit.** `max_runs_per_day` (default 5, 1 to 100) caps the runs an agent
+  starts in any 24 hours. At the limit it does not ask Monti until the oldest run ages
+  out. `runs_today` is listed with each agent.
+
+Concurrency stays `max_concurrent` per agent, bounded by the machine's capacity, and the
+queue's [compute share](compute-share.md) still decides which project's job a machine runs
+next. Review and merge stay with a person: the agent stops at `in_review`, and the draft
+PR merges only after Approve.
+
 ### Prompt
 
 The prompt has the agent's `instructions`, then the ticket title, its approved

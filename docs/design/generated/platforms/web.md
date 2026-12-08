@@ -26,7 +26,7 @@ Proposed skills lead the Attention screen as cards with the skill name, whether 
 
 ### [Monti workers](../../rulings/monti-workers.md)
 
-List Monti workers on the Agents screen with a status chip, the last poll note and any pause reason; add and edit them in inline forms. The Monti token is entered as a password and shown only as its last four characters.
+List Monti workers on the Agents screen with a status chip, runs today against the daily limit, the last poll note and any pause reason; add and edit them in inline forms. Above the list, Automatic pickup has one checkbox per project; nothing is picked up until a project is turned on. The Monti token is entered as a password and shown only as its last four characters.
 
 ### [New work](../../rulings/new-work.md)
 
