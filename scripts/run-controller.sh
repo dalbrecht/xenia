@@ -25,6 +25,13 @@ if [ -z "${XENIA_GITHUB_TOKEN:-}" ] && [ -f "$GITHUB_TOKEN_FILE" ]; then
   XENIA_GITHUB_TOKEN=$(tr -d '\r\n' < "$GITHUB_TOKEN_FILE")
   export XENIA_GITHUB_TOKEN
 fi
+# Tailscale logins trusted for no-typing browser sign-in, one per line or comma-separated, from
+# `$DATA_DIR/tailscale-logins`; an explicit XENIA_TAILSCALE_LOGINS still wins.
+TAILSCALE_LOGINS_FILE="$DATA_DIR/tailscale-logins"
+if [ -z "${XENIA_TAILSCALE_LOGINS:-}" ] && [ -f "$TAILSCALE_LOGINS_FILE" ]; then
+  XENIA_TAILSCALE_LOGINS=$(tr '\r\n' ',,' < "$TAILSCALE_LOGINS_FILE")
+  export XENIA_TAILSCALE_LOGINS
+fi
 XENIA_DB=${XENIA_DB:-"$DATA_DIR/controller.db"}
 XENIA_LISTEN=${XENIA_LISTEN:-127.0.0.1:8080}
 XENIA_ENGINE=${XENIA_ENGINE:-"$ROOT/target/release/xenia"}

@@ -10,7 +10,7 @@ Six destinations (Conversations, Work queue, Nodes, Projects, Agents, Attention)
 
 ### [Controller sign-in](../../rulings/controller-sign-in.md)
 
-Connect with a controller token, a pairing link or a scanned QR code. The camera stops as soon as a scan ends or the dialog closes. Sign-out clears the stored token and every piece of workspace data on screen, and a response that arrives late cannot bring them back.
+On the tailnet, a browser signs itself in from its Tailscale login with no typing; when Xenia refuses, the dialog says why and what to do and offers Sign in with Tailscale again. Otherwise connect with a controller token, a pairing link or a scanned QR code. The camera stops as soon as a scan ends or the dialog closes. Sign-out clears the stored token and every piece of workspace data on screen, and a response that arrives late cannot bring them back.
 
 ### [Design tokens](../../rulings/tokens.md)
 

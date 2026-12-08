@@ -43,7 +43,8 @@ async function api(path, body) {
   if (generation !== authGeneration) throw Error('Session ended.');
   if (response.status === 401) {
     localStorage.removeItem('xenia-device-token');
-    if (!$('#auth').open) $('#auth').showModal();
+    if (!tailscaleTried) signInWithTailscale();
+    else if (!$('#auth').open) $('#auth').showModal();
     throw Error('Enter a valid controller token.');
   }
   if (!response.ok) {
@@ -454,9 +455,35 @@ $('#pair-linkform').onsubmit = event => {
   try { stopPairScan(); redeemPairingLink(new FormData(event.target).get('link')); event.target.reset(); }
   catch(error) {showError(error);}
 };
+// Signs in with no typing when Xenia sits behind tailscale serve and trusts this Tailscale login.
+// Asked once per page load by itself; the button in the sign-in dialog asks again.
+let tailscaleTried = false;
+async function signInWithTailscale() {
+  tailscaleTried = true;
+  const generation = ++authGeneration;
+  $('#connection').textContent = 'Signing in with Tailscale…';
+  $('#tailscale-status').textContent = 'Signing in with Tailscale…';
+  let result = null, reason = 'Xenia could not sign you in with Tailscale just now. Try again, or use the controller token.';
+  try {
+    const response = await fetch('/api/pairing/tailscale', {method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'});
+    const body = await response.json().catch(() => ({}));
+    if (response.ok && body.token) result = body; else if (body.error) reason = body.error;
+  } catch {}
+  if (generation !== authGeneration) return;
+  if (result) {
+    token = result.token; localStorage.setItem('xenia-device-token', token); sessionStorage.removeItem('xenia-token');
+    $('#tailscale-status').textContent = 'Signed in with Tailscale.';
+    stopPairScan(); if ($('#auth').open) $('#auth').close(); refresh();
+    return;
+  }
+  $('#tailscale-status').textContent = reason;
+  $('#connection').textContent = 'Signed out';
+  if (!$('#auth').open) $('#auth').showModal();
+}
+$('#tailscale-signin').onclick = () => signInWithTailscale();
 window.addEventListener('hashchange', () => { const code = takePairingCode(); if (code) redeemPairing(code); });
 if (pairingCode) redeemPairing(pairingCode);
-else if (!token) { $('#connection').textContent = 'Signed out'; $('#auth').showModal(); } else refresh();
+else if (!token) signInWithTailscale(); else refresh();
 function eligibilityFingerprint(data) {
   return JSON.stringify(data.nodes.map(n => ({id:n.id,name:n.name,runners:n.runners,eligible:n.eligible,online:data.now-n.last_seen<15})));
 }

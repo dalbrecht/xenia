@@ -373,7 +373,7 @@ Used in flows:
 
 ### Connect (`access.connect`)
 
-- Purpose: Authenticate with a controller token, pairing link or QR scanner.
+- Purpose: Sign in with no typing from a trusted Tailscale login, or with a controller token, pairing link or QR scanner.
 - Presentation: dialog
 - Status: shipped
 - Platforms: web

@@ -14,6 +14,112 @@ pub fn authorized(db: &Db, supplied: &str, root: &str) -> Result<bool, String> {
     }
     db.lock().map_err(|e|e.to_string())?.query_row("SELECT EXISTS(SELECT 1 FROM paired_devices WHERE digest=?1 AND expires>?2 AND owner=?3)",params![digest(supplied),now(),digest(root)],|r|r.get(0)).map_err(|e|e.to_string())
 }
+/// Drops expired devices and those of an old controller token, then refuses a 33rd device.
+fn make_room_for_device(tx: &rusqlite::Transaction, owner: &str) -> Result<(), String> {
+    tx.execute(
+        "DELETE FROM paired_devices WHERE expires<=?1 OR owner<>?2",
+        params![now(), owner],
+    )
+    .map_err(|e| e.to_string())?;
+    let count: i64 = tx
+        .query_row("SELECT count(*) FROM paired_devices", [], |r| r.get(0))
+        .map_err(|e| e.to_string())?;
+    if count >= 32 {
+        return Err("Device limit reached; revoke an existing device".into());
+    }
+    Ok(())
+}
+
+/// Stores a new 30-day device credential (its digest only) and returns it once.
+fn insert_device(tx: &rusqlite::Transaction, owner: &str) -> Result<Value, String> {
+    let credential = format!("{}{}", id().replace('-', ""), id().replace('-', ""));
+    let expires = now() + 30 * 24 * 60 * 60;
+    tx.execute(
+        "INSERT INTO paired_devices VALUES(?1,?2,?3,?4,?5)",
+        params![id(), digest(&credential), now(), expires, owner],
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(json!({"token":credential,"expires":expires}))
+}
+
+/// Parses `XENIA_TAILSCALE_LOGINS`: comma-separated Tailscale logins, blanks dropped.
+pub fn parse_tailscale_logins(raw: &str) -> Vec<String> {
+    raw.split(',')
+        .map(str::trim)
+        .filter(|login| !login.is_empty())
+        .map(str::to_owned)
+        .collect()
+}
+
+/// Why a browser may not sign in with Tailscale, or `None` when it may. The login header is
+/// believed only from loopback: `tailscale serve` connects from there after stripping any
+/// identity headers a client sent, and Funnel and tagged devices get none.
+pub fn tailscale_refusal(
+    peer_is_loopback: bool,
+    login: Option<&str>,
+    allowed: &[String],
+) -> Option<&'static str> {
+    if allowed.is_empty() {
+        return Some("tailscale_sign_in_off");
+    }
+    let login = login.map(str::trim).filter(|login| !login.is_empty());
+    let Some(login) = login.filter(|_| peer_is_loopback) else {
+        return Some("tailscale_sign_in_needs_tailscale_serve");
+    };
+    if login.len() > 256
+        || !allowed
+            .iter()
+            .any(|entry| entry.eq_ignore_ascii_case(login))
+    {
+        return Some("tailscale_login_not_allowed");
+    }
+    None
+}
+
+/// Signs a browser in from its Tailscale login with a 30-day device credential, the same kind a
+/// scanned pairing code gives. `403 {error, reason}` says why not.
+pub fn tailscale_sign_in(
+    db: &Db,
+    root: &str,
+    peer_is_loopback: bool,
+    login: Option<&str>,
+    allowed: &[String],
+) -> Result<HttpResponse, String> {
+    let mut result = match tailscale_refusal(peer_is_loopback, login, allowed) {
+        Some(reason) => response(
+            403,
+            json!({"error": tailscale_message(reason), "reason": reason}).to_string(),
+            "application/json",
+        ),
+        None => {
+            let mut db = db.lock().map_err(|e| e.to_string())?;
+            let owner = digest(root);
+            let tx = db.transaction().map_err(|e| e.to_string())?;
+            match make_room_for_device(&tx, &owner) {
+                Ok(()) => {
+                    let issued = insert_device(&tx, &owner)?;
+                    tx.commit().map_err(|e| e.to_string())?;
+                    response(200, issued.to_string(), "application/json")
+                }
+                Err(error) => response(400, json!({"error":error}).to_string(), "application/json"),
+            }
+        }
+    };
+    result.headers_mut().insert(
+        hyper::header::CACHE_CONTROL,
+        hyper::header::HeaderValue::from_static("no-store"),
+    );
+    Ok(result)
+}
+
+fn tailscale_message(reason: &str) -> &'static str {
+    match reason {
+        "tailscale_sign_in_off" => "Tailscale sign-in is off. Set XENIA_TAILSCALE_LOGINS to your Tailscale login on the controller, or sign in with the controller token.",
+        "tailscale_login_not_allowed" => "Your Tailscale login is not in XENIA_TAILSCALE_LOGINS. Sign in with the controller token instead.",
+        _ => "This browser did not reach Xenia through Tailscale. Open Xenia at its .ts.net address, or sign in with the controller token.",
+    }
+}
+
 pub fn handle(
     db: &Db,
     method: &Method,
@@ -77,17 +183,7 @@ pub fn handle(
                     .filter(|s| s.len() == 64 && s.bytes().all(|b| b.is_ascii_hexdigit()))
                     .ok_or("Invalid pairing code")?;
                 let tx = db.transaction().map_err(|e| e.to_string())?;
-                tx.execute(
-                    "DELETE FROM paired_devices WHERE expires<=?1 OR owner<>?2",
-                    params![now(), owner],
-                )
-                .map_err(|e| e.to_string())?;
-                let count: i64 = tx
-                    .query_row("SELECT count(*) FROM paired_devices", [], |r| r.get(0))
-                    .map_err(|e| e.to_string())?;
-                if count >= 32 {
-                    return Err("Device limit reached; revoke an existing device".into());
-                }
+                make_room_for_device(&tx, &owner)?;
                 if tx
                     .execute(
                         "DELETE FROM pairing_codes WHERE digest=?1 AND expires>?2 AND owner=?3",
@@ -98,15 +194,9 @@ pub fn handle(
                 {
                     return Err("Pairing code expired or already used. Generate another QR code on the controller.".into());
                 }
-                let credential = format!("{}{}", id().replace('-', ""), id().replace('-', ""));
-                let expires = now() + 30 * 24 * 60 * 60;
-                tx.execute(
-                    "INSERT INTO paired_devices VALUES(?1,?2,?3,?4,?5)",
-                    params![id(), digest(&credential), now(), expires, owner],
-                )
-                .map_err(|e| e.to_string())?;
+                let issued = insert_device(&tx, &owner)?;
                 tx.commit().map_err(|e| e.to_string())?;
-                Ok(json!({"token":credential,"expires":expires}))
+                Ok(issued)
             }
             "/api/pairing/cancel" => {
                 db.execute("DELETE FROM pairing_codes WHERE owner=?1", [owner])
@@ -147,4 +237,50 @@ pub fn handle(
         hyper::header::HeaderValue::from_static("no-store"),
     );
     Ok(Some(response))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tailscale_logins_parse_without_blanks() {
+        assert_eq!(parse_tailscale_logins(" a@x, ,b@y,"), vec!["a@x", "b@y"]);
+        assert!(parse_tailscale_logins("").is_empty());
+    }
+
+    #[test]
+    fn tailscale_sign_in_needs_loopback_an_allowed_login_and_a_list() {
+        let allowed = vec!["Don@Example.com".to_owned()];
+        assert_eq!(
+            tailscale_refusal(true, Some(" don@example.com "), &allowed),
+            None
+        );
+        assert_eq!(
+            tailscale_refusal(true, Some("don@example.com"), &[]),
+            Some("tailscale_sign_in_off")
+        );
+        for (loopback, login) in [
+            (false, Some("don@example.com")),
+            (true, None),
+            (true, Some("  ")),
+        ] {
+            assert_eq!(
+                tailscale_refusal(loopback, login, &allowed),
+                Some("tailscale_sign_in_needs_tailscale_serve")
+            );
+        }
+        assert_eq!(
+            tailscale_refusal(true, Some("mallory@example.com"), &allowed),
+            Some("tailscale_login_not_allowed")
+        );
+        let long = format!("{}@x", "a".repeat(300));
+        assert_eq!(
+            tailscale_refusal(true, Some(&long), &[long.clone()]),
+            Some("tailscale_login_not_allowed")
+        );
+        assert!(tailscale_message("tailscale_sign_in_off").contains("XENIA_TAILSCALE_LOGINS"));
+        assert!(tailscale_message("tailscale_login_not_allowed").contains("not in"));
+        assert!(tailscale_message("other").contains(".ts.net"));
+    }
 }
