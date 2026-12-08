@@ -2878,13 +2878,8 @@ fn worker() -> Result<(), String> {
     if !component(&node) || node.len() > 128 {
         return Err("Node ID must be a simple name".into());
     }
-    let capacity = env::var("XENIA_CAPACITY")
-        .unwrap_or("1".into())
-        .parse::<u64>()
-        .map_err(|_| "Invalid capacity")?;
-    if !(1..=64).contains(&capacity) {
-        return Err("Capacity must be 1–64".into());
-    }
+    // The machine's ceiling: XENIA_CAPACITY, else worker.json policy.max_workers, else 1.
+    let capacity = policy.max_workers;
     let root = env::var_os("XENIA_PROJECTS_ROOT")
         .map(PathBuf::from)
         .or_else(|| env::var_os("HOME").map(|h| Path::new(&h).join("projects")))

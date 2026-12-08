@@ -54,12 +54,16 @@ with tempfile.TemporaryDirectory(prefix="xwc-") as tmp:
         assert allowed.returncode == 0 and "now only the listed ones" in allowed.stdout, allowed
         assert json.loads((home / "worker.json").read_text())["policy"]["allowed_projects"] == ["monti"]
 
+        # The saved maximum sets how many runs the worker takes at once.
+        saved = json.loads((home / "worker.json").read_text()); saved["policy"]["max_workers"] = 3
+        (home / "worker.json").write_text(json.dumps(saved))
         procs.append(subprocess.Popen([binary, "worker"], env=worker_env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
         status = until(lambda: (r := cli("status")).returncode == 0 and r)
-        assert "Node:        ctl (ctl)" in status.stdout and "taking work" in status.stdout and "Allowed:     monti" in status.stdout, status.stdout
+        assert "Node:        ctl (ctl)" in status.stdout and "taking work" in status.stdout and "Allowed:     monti" in status.stdout and "Running:     0 of 3" in status.stdout, status.stdout
         if os.name != "nt":
             assert oct((home / "control.sock").stat().st_mode & 0o777) == "0o600"
         until(lambda: json.loads(node()["policy"]).get("projects") == ["monti"])
+        assert node()["capacity"] == 3, node()
 
         # A change made while it runs is picked up without a restart and reaches the controller.
         added = cli("allow", "xenia")

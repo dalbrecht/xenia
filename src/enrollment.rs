@@ -350,7 +350,9 @@ pub fn pair_cli() -> Result<(), String> {
         return pair(&url, &node, &name, None);
     }
     let home = worker_home().ok_or("Set XENIA_WORKER_HOME to a private directory")?;
-    if let Some((_, saved)) = saved_worker()? {
+    // A worker.json holding only local policy (`xenia worker allow` before pairing) is not a pairing.
+    let existing = saved_worker()?.map(|(_, v)| v);
+    if let Some(saved) = existing.as_ref().filter(|v| v.get("node_id").is_some()) {
         return Err(format!(
             "This computer is already paired with {} as {}. Start it with `xenia worker`. To pair again, revoke {} in Xenia Nodes, then delete {}.",
             saved["controller"].as_str().unwrap_or("?"),
@@ -377,7 +379,10 @@ pub fn pair_cli() -> Result<(), String> {
         }
     })?;
     let result = pair(&url, &node, &name, Some((&path, reserved))).and_then(|()| {
-        let saved = json!({"controller":url,"node_id":node,"name":name,"credential_file":path.display().to_string()});
+        let mut saved = json!({"controller":url,"node_id":node,"name":name,"credential_file":path.display().to_string()});
+        if let Some(policy) = existing.as_ref().map(|v| v["policy"].clone()).filter(|p| !p.is_null()) {
+            saved["policy"] = policy;
+        }
         std::fs::write(home.join("worker.json"), format!("{saved:#}\n"))
             .map_err(|e| format!("Approved, but saving {} failed ({e}); revoke {node} in Nodes and pair again", home.join("worker.json").display()))
     });

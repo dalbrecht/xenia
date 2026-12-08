@@ -83,6 +83,8 @@ with tempfile.TemporaryDirectory(prefix='xenia-node-pair-') as tmp:
         # code, the operator enters only that code, and the worker saves its own
         # identity so `xenia worker` needs no configuration.
         home=root/'headless-home';plainenv={k:v for k,v in env.items() if not k.startswith('XENIA_')}|{'XENIA_WORKER_HOME':str(home),'XENIA_PAIR_STOP_FILE':str(stop)}
+        # Local policy saved before pairing (`xenia worker allow`) is not a pairing and survives it.
+        home.mkdir(mode=0o700);(home/'worker.json').write_text(json.dumps({'policy':{'allowed_projects':['monti']}}))
         child=subprocess.Popen([binary,'pair',f'127.0.0.1:{port}','--node-id','headless','--name','Closet mini'],env=plainenv,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
         child.wait(timeout=20);assert child.returncode!=0 and 'connection failed' in child.stderr.read() and not any(r['node_id']=='headless' for r in api('node-pairing/list')),'A bare host must mean HTTPS'
         child=subprocess.Popen([binary,'pair',url,'--node-id','headless','--name','Closet mini'],env=plainenv,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
@@ -97,7 +99,7 @@ with tempfile.TemporaryDirectory(prefix='xenia-node-pair-') as tmp:
         out,_=child.communicate(timeout=20);out=''.join(lines)+out;assert child.returncode==0,out
         token=credential.read_text().strip();assert len(token)==64 and token not in out and 'xenia worker' in out
         if os.name=='posix':assert credential.stat().st_mode&0o777==0o600
-        saved=json.loads((home/'worker.json').read_text());assert saved=={'controller':url,'node_id':'headless','name':'Closet mini','credential_file':str(credential)},saved
+        saved=json.loads((home/'worker.json').read_text());assert saved=={'controller':url,'node_id':'headless','name':'Closet mini','credential_file':str(credential),'policy':{'allowed_projects':['monti']}},saved
         again=subprocess.run([binary,'pair',url],env=plainenv,capture_output=True,text=True,timeout=10)
         assert again.returncode!=0 and 'already paired' in again.stderr and credential.read_text().strip()==token,again.stderr
         workerenv=plainenv|{'XENIA_PROJECTS_ROOT':str(root),'XENIA_STOP_FILE':str(root/'headless-stop')}
