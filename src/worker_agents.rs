@@ -569,10 +569,12 @@ fn due(db: &Connection, at: i64) -> Result<Vec<Due>> {
             .map_err(sql)?;
         rows.collect::<std::result::Result<_, _>>().map_err(sql)?
     };
-    let all_projects: Vec<(String, String)> = {
-        let mut stmt = db.prepare("SELECT id,name FROM projects").map_err(sql)?;
+    let all_projects: Vec<(String, String, String)> = {
+        let mut stmt = db
+            .prepare("SELECT id,name,repository FROM projects")
+            .map_err(sql)?;
         let rows = stmt
-            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
             .map_err(sql)?;
         rows.collect::<std::result::Result<_, _>>().map_err(sql)?
     };
@@ -607,7 +609,7 @@ fn due(db: &Connection, at: i64) -> Result<Vec<Due>> {
             Some(format!(
                 "Reached its limit of {per_day} runs in 24 hours; raise it in Edit worker or wait"
             ))
-        } else if !all_projects.iter().any(|(pid, _)| {
+        } else if !all_projects.iter().any(|(pid, _, _)| {
             crate::node_queues::mode(db, &node, pid).ok() == Some(crate::node_queues::Mode::Auto)
         }) {
             Some("No project is turned on for automatic pickup".to_owned())
@@ -627,13 +629,20 @@ fn due(db: &Connection, at: i64) -> Result<Vec<Due>> {
             .unwrap_or_default();
         let projects = all_projects
             .iter()
-            .filter(|(pid, _)| {
+            .filter(|(pid, _, _)| {
                 eligible.contains(pid)
                     && crate::node_queues::mode(db, &node, pid).ok()
                         == Some(crate::node_queues::Mode::Auto)
                     && crate::provisioning::runner_ready(db, &node, pid, &runner)
             })
-            .map(|(pid, name)| (name.clone(), pid.clone()))
+            // Why: Monti names imported projects `owner/repo`, which Xenia cannot use as a name
+            // (it is a folder), so a Xenia project also answers to `name/repository`.
+            .flat_map(|(pid, name, repository)| {
+                [
+                    (name.clone(), pid.clone()),
+                    (format!("{name}/{repository}"), pid.clone()),
+                ]
+            })
             .collect();
         let cooling = {
             let mut stmt = db
@@ -1047,6 +1056,35 @@ mod tests {
         assert!(call(&db, "/api/worker-agents/missing", json!({}), 1_001)
             .unwrap_err()
             .contains("not found"));
+    }
+
+    #[test]
+    fn should_match_a_monti_owner_repo_name_to_a_project_and_its_repository() {
+        let db = db();
+        db.lock()
+            .unwrap()
+            .execute_batch("INSERT INTO projects VALUES('d','dalbrecht','monti'); INSERT INTO worker_agent_projects VALUES('d'); UPDATE nodes SET eligible='[\"p\",\"d\"]';")
+            .unwrap();
+        let id = agent(&db);
+        let monti = FakeMonti::default();
+        monti.offer(json!([
+            item(OTHER, "dalbrecht/xenia"),
+            item(TICKET, "dalbrecht/monti")
+        ]));
+        monti.pass(&db, 1_000);
+        let started = jobs(&db);
+        assert_eq!(started.len(), 1);
+        let project: String = db
+            .lock()
+            .unwrap()
+            .query_row(
+                "SELECT project_id FROM jobs WHERE id=?1",
+                [&started[0].0],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(project, "d");
+        assert_eq!(row(&db, &id)["status"], "working");
     }
 
     #[test]
