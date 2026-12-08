@@ -5,7 +5,8 @@
 //! time counting less (a linear decay to zero at 24 hours). Projects without a share only get a
 //! slot when no project with a share has work waiting, so idle share is lent rather than wasted.
 //! A cap limits how many of a project's jobs run at once. Inside a project, the oldest job goes
-//! first. With no shares set, claiming stays first in, first out. See `docs/compute-share.md`.
+//! first. With no shares set, claiming stays first in, first out. Use can instead be measured
+//! by model spend: tokens the runner reported, weighted the same way. See `docs/compute-share.md`.
 use hyper::Method;
 use rusqlite::{params, Connection, OptionalExtension};
 use serde_json::{json, Value};
@@ -23,6 +24,7 @@ const BUSY: &str = "'running','cancel_requested','unknown'";
 pub fn setup(db: &Connection) -> Result<()> {
     db.execute_batch(&format!(
         "CREATE TABLE IF NOT EXISTS project_shares(project_id TEXT PRIMARY KEY, share INTEGER NOT NULL, cap INTEGER);
+         CREATE TABLE IF NOT EXISTS compute_settings(id INTEGER PRIMARY KEY CHECK(id=1), measure TEXT NOT NULL);
          CREATE TABLE IF NOT EXISTS job_slots(job_id TEXT PRIMARY KEY, project_id TEXT NOT NULL, started INTEGER NOT NULL, ended INTEGER);
          CREATE TRIGGER IF NOT EXISTS job_slot_start AFTER UPDATE OF state ON jobs
            WHEN NEW.state='running' AND OLD.state='queued'
@@ -50,6 +52,26 @@ pub fn decayed_seconds(start: i64, end: i64, now: i64) -> f64 {
     (oldest - newest) - (oldest * oldest - newest * newest) / (2.0 * window)
 }
 
+/// A token count at `at`, weighted like slot time: 1 now, 0 at 24 hours ago.
+pub fn decayed_tokens(tokens: i64, at: i64, now: i64) -> f64 {
+    let age = (now - at).max(0);
+    if age >= WINDOW_SECONDS {
+        return 0.0;
+    }
+    tokens as f64 * (1.0 - age as f64 / WINDOW_SECONDS as f64)
+}
+
+/// How use is measured: `slot_time` (the default) or `model_spend`.
+pub fn measure(db: &Connection) -> Result<String> {
+    let stored: Option<String> = db
+        .query_row("SELECT measure FROM compute_settings WHERE id=1", [], |r| {
+            r.get(0)
+        })
+        .optional()
+        .map_err(sql)?;
+    Ok(stored.unwrap_or_else(|| "slot_time".into()))
+}
+
 /// Where one project stands against its share.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Standing {
@@ -73,22 +95,47 @@ pub fn standings(db: &Connection, now: i64) -> Result<HashMap<String, Standing>>
         [now - WINDOW_SECONDS],
     )
     .map_err(sql)?;
+    db.execute(
+        "DELETE FROM usage_events WHERE at<?1",
+        [now - WINDOW_SECONDS],
+    )
+    .map_err(sql)?;
     let mut usage: HashMap<String, f64> = HashMap::new();
-    let mut statement = db
-        .prepare("SELECT project_id,started,ended FROM job_slots")
-        .map_err(sql)?;
-    let slots = statement
-        .query_map([], |r| {
-            Ok((
-                r.get::<_, String>(0)?,
-                r.get::<_, i64>(1)?,
-                r.get::<_, Option<i64>>(2)?,
-            ))
-        })
-        .map_err(sql)?;
-    for slot in slots {
-        let (project, started, ended) = slot.map_err(sql)?;
-        *usage.entry(project).or_default() += decayed_seconds(started, ended.unwrap_or(now), now);
+    if measure(db)? == "model_spend" {
+        let mut statement = db
+            .prepare("SELECT project_id,at,tokens FROM usage_events")
+            .map_err(sql)?;
+        let events = statement
+            .query_map([], |r| {
+                Ok((
+                    r.get::<_, String>(0)?,
+                    r.get::<_, i64>(1)?,
+                    r.get::<_, i64>(2)?,
+                ))
+            })
+            .map_err(sql)?;
+        for event in events {
+            let (project, at, tokens) = event.map_err(sql)?;
+            *usage.entry(project).or_default() += decayed_tokens(tokens, at, now);
+        }
+    } else {
+        let mut statement = db
+            .prepare("SELECT project_id,started,ended FROM job_slots")
+            .map_err(sql)?;
+        let slots = statement
+            .query_map([], |r| {
+                Ok((
+                    r.get::<_, String>(0)?,
+                    r.get::<_, i64>(1)?,
+                    r.get::<_, Option<i64>>(2)?,
+                ))
+            })
+            .map_err(sql)?;
+        for slot in slots {
+            let (project, started, ended) = slot.map_err(sql)?;
+            *usage.entry(project).or_default() +=
+                decayed_seconds(started, ended.unwrap_or(now), now);
+        }
     }
     let total: f64 = usage.values().sum();
     let mut statement = db
@@ -177,7 +224,7 @@ pub fn choose(
             Some((
                 index,
                 format!(
-                    "{} is furthest below its share: {:.0}% of recent compute against a {}% share",
+                    "{} is furthest below its share: {:.0}% of recent use against a {}% share",
                     name(projects[index]),
                     s.used,
                     s.share
@@ -224,6 +271,18 @@ pub fn handle(
     }
     match path {
         "/api/compute/shares" => shares(db, now).map(Some),
+        "/api/compute/measure" => {
+            let measure = v["measure"].as_str().unwrap_or("");
+            if measure != "slot_time" && measure != "model_spend" {
+                return Err("measure must be slot_time or model_spend".into());
+            }
+            db.execute(
+                "INSERT INTO compute_settings(id,measure) VALUES(1,?1) ON CONFLICT(id) DO UPDATE SET measure=excluded.measure",
+                [measure],
+            )
+            .map_err(sql)?;
+            shares(db, now).map(Some)
+        }
         "/api/compute/share" => {
             set_share(db, v)?;
             shares(db, now).map(Some)
@@ -316,7 +375,7 @@ fn shares(db: &Connection, now: i64) -> Result<Value> {
     let total: i64 = standings.values().map(|s| s.share).sum();
     let capped = waiting.is_empty() || next.is_some();
     Ok(json!({
-        "measure": "slot_time",
+        "measure": measure(db)?,
         "window_hours": WINDOW_SECONDS / 3600,
         "total_share": total,
         "projects": projects,
@@ -337,6 +396,7 @@ mod tests {
              INSERT INTO projects VALUES('m','Monti','r'),('x','Xenia','r'),('d','Dopo','r');",
         )
         .unwrap();
+        crate::job_usage::setup(&db).unwrap();
         setup(&db).unwrap();
         db
     }
@@ -590,6 +650,71 @@ mod tests {
         let answer = post(&idle, "/api/compute/shares", json!({}), now).unwrap();
         assert_eq!(answer["next"], Value::Null);
         assert_eq!(answer["all_capped"], false);
+    }
+
+    #[test]
+    fn should_measure_use_by_model_spend_when_chosen() {
+        let db = database();
+        let now = 1_000_000;
+        assert_eq!(decayed_tokens(1000, now, now), 1000.0);
+        assert_eq!(decayed_tokens(1000, now - WINDOW_SECONDS / 2, now), 500.0);
+        assert_eq!(decayed_tokens(1000, now - WINDOW_SECONDS, now), 0.0);
+        assert_eq!(decayed_tokens(1000, now + 10, now), 1000.0);
+        post(
+            &db,
+            "/api/compute/share",
+            json!({"project":"m","share":50}),
+            now,
+        )
+        .unwrap();
+        post(
+            &db,
+            "/api/compute/share",
+            json!({"project":"x","share":50}),
+            now,
+        )
+        .unwrap();
+        // Slot time says Monti used everything; tokens say Xenia did.
+        slot(&db, "m", now - 3600, Some(now));
+        db.execute_batch(&format!(
+            "INSERT INTO usage_events VALUES('a','x',{now},3000),('b','m',{now},1000),('old','m',{},99999)",
+            now - 2 * WINDOW_SECONDS
+        ))
+        .unwrap();
+        assert_eq!(pick(&db, now, &["m", "x"]).unwrap(), Some(1));
+        let answer = post(
+            &db,
+            "/api/compute/measure",
+            json!({"measure":"model_spend"}),
+            now,
+        )
+        .unwrap();
+        assert_eq!(answer["measure"], "model_spend");
+        assert_eq!(answer["projects"][1]["used"], 25.0);
+        assert_eq!(answer["projects"][2]["used"], 75.0);
+        assert_eq!(pick(&db, now, &["x", "m"]).unwrap(), Some(1));
+        let kept: i64 = db
+            .query_row("SELECT count(*) FROM usage_events", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(kept, 2);
+        assert_eq!(
+            post(
+                &db,
+                "/api/compute/measure",
+                json!({"measure":"dollars"}),
+                now
+            )
+            .unwrap_err(),
+            "measure must be slot_time or model_spend"
+        );
+        post(
+            &db,
+            "/api/compute/measure",
+            json!({"measure":"slot_time"}),
+            now,
+        )
+        .unwrap();
+        assert_eq!(pick(&db, now, &["m", "x"]).unwrap(), Some(1));
     }
 
     #[test]
