@@ -90,10 +90,12 @@ with tempfile.TemporaryDirectory(prefix="xenia-monti-link-") as tmp:
         db = sqlite3.connect(root / "controller.db")
         with db:
             db.execute("UPDATE jobs SET state='succeeded', node_id='mini', branch='xenia/fix', worktree='/w/fix' WHERE id=?", (job,))
+            # The worker's push report: its pull request is open, so the review links it at once.
+            db.execute("INSERT INTO agent_prs(job_id,repo,branch,state,url,updated) VALUES(?,'dalbrecht/monti','xenia/fix','open','https://github.com/dalbrecht/monti/pull/7',0)", (job,))
         db.close()
         status = until(lambda: next((c for c in calls if c[1].endswith("/status")), None))
         assert status[2] == {"to": "in_review", "note": f"Xenia job {job} finished on mini. Branch: xenia/fix. Worktree: /w/fix."}, status
-        assert any(c[1].endswith("/run") and c[2].get("branch") == "xenia/fix" for c in calls), calls
+        assert any(c[1].endswith("/run") and c[2].get("branch") == "xenia/fix" and c[2].get("url") == "https://github.com/dalbrecht/monti/pull/7" for c in calls), calls
         until(lambda: api("monti-links", method="GET")["links"][0]["state"] == "reported")
     finally:
         process.terminate()

@@ -13,10 +13,15 @@ rules pass.
    not on GitHub, or when the run made no commits. Agents are told to commit their work.
 3. The worker reports the outcome through its durable outbox to
    `POST /api/agent-pr/report` (worker token): `id`, `node_id`, `branch`, `repo`
-   (`owner/name`), `base` (the checkout's current branch), `head`, `pushed`, `error`.
+   (`owner/name`), `base` (the checkout's current branch), `head`, `subject` (the head
+   commit's subject), `pushed`, `error`.
 4. Every 15 seconds the controller opens a **draft** pull request for each pushed branch
-   with `XENIA_GITHUB_TOKEN`, titled from the prompt's first line. If one is already open
-   for the branch, it adopts it. It also adds the repository to the GitHub watch list, so
+   with `XENIA_GITHUB_TOKEN`. It is titled with the head commit's subject, so a squash merge
+   keeps the agent's conventional-commit message for release notes; without one, with
+   `Agent: ` and the prompt's first line. For a Monti ticket the description names the ticket
+   (a link when `XENIA_MONTI_URL` is `https://`), and when the ticket was imported from an
+   issue of the same repository it says `Closes #N`, so the merge closes the issue. If one
+   is already open for the branch, it adopts it. It also adds the repository to the GitHub watch list, so
    the pull request's checks show on the console's GitHub screen.
 
 A follow-up run on the same branch pushes again; the open pull request keeps its number
@@ -28,8 +33,23 @@ Set `XENIA_PUSH_AGENT_BRANCHES=0` on a worker to keep its branches local.
 
 `POST /api/agent-pr/approve {id}` (operator token) asks the controller to mark the pull
 request ready for review and turn on auto-merge with squash. The next pass does both
-through GitHub's GraphQL API. If the repository does not allow auto-merge, the pull
-request stays open with the reason, and approving again retries.
+through GitHub's GraphQL API. If GitHub refuses, the pull request stays open with the
+reason, and approving again retries. GitHub only turns auto-merge on while something still
+blocks the merge, such as a required check: on a base branch that requires none it answers
+that the pull request is in "clean" or "unstable" status, and the reason says to require a
+check in the branch rules.
+
+After approval the controller asks GitHub on each pass whether the pull request merged or
+was closed.
+
+## Monti tickets
+
+A succeeded run waits up to two minutes for its pull request to open before it moves its
+Monti ticket to review, so the ticket's run links the pull request. Approving in Monti's
+review approves the ticket **on merge**: it stays in review until the pull request merges,
+then the controller reports `POST /api/v1/tickets/{id}/run/merged` with the claiming
+worker's token and Monti moves it to done. If Monti refuses (no approval waiting, or a
+Monti older than 0.7), the link shows `merge_unreported` with the reason.
 
 ## State
 
@@ -46,5 +66,7 @@ request stays open with the reason, and approving again retries.
 | `approving` | Approved; the controller marks it ready and turns on auto-merge next. |
 | `approve_failed` | GitHub refused; `error` says why. Approve again to retry. |
 | `approved` | Ready for review with auto-merge on. |
+| `merged` | GitHub merged it. |
+| `closed` | It was closed without merging. |
 
 Without `XENIA_GITHUB_TOKEN` on the controller, pushed branches stay in `opening`.

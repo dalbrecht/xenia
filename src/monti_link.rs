@@ -1,6 +1,8 @@
 //! Runs that execute Monti tickets. Xenia acts as a Monti worker: creating a job for a ticket
 //! claims the ticket and records the job as its run, heartbeats keep the claim while the job
 //! is live, and a finished job moves the ticket to review (or releases it when the job failed).
+//! A succeeded job waits briefly for its pull request so the review links it, and when a
+//! reviewer approved it on merge, the merge is reported so Monti moves the ticket to done.
 //!
 //! Network calls never run while the controller database is locked.
 use hyper::Method;
@@ -12,6 +14,8 @@ type Result<T> = std::result::Result<T, String>;
 
 /// How often live runs refresh their Monti claims and finished runs report back.
 pub const TICK_INTERVAL: Duration = Duration::from_secs(15);
+/// How long a succeeded run waits for its pull request to open before it reports without one.
+pub const PR_WAIT_SECS: i64 = 120;
 /// Monti's error for a refused call, kept apart so a refusal is final and an outage retries.
 #[derive(Debug, PartialEq)]
 pub struct Refusal {
@@ -143,6 +147,10 @@ pub fn setup(db: &Connection) -> Result<()> {
     for sql in [
         "ALTER TABLE monti_links ADD COLUMN agent_id TEXT",
         "ALTER TABLE monti_links ADD COLUMN agent_counted INTEGER NOT NULL DEFAULT 0",
+        // `external_ref`: the ticket's link to an outside system, such as its GitHub issue.
+        "ALTER TABLE monti_links ADD COLUMN external_ref TEXT",
+        // `waiting_since`: when a succeeded run began waiting for its pull request to open.
+        "ALTER TABLE monti_links ADD COLUMN waiting_since INTEGER",
     ] {
         if let Err(e) = db.execute(sql, []) {
             if !e.to_string().contains("duplicate column name") {
@@ -173,6 +181,8 @@ fn ticket_id(v: &Value) -> Result<Option<String>> {
 pub struct Pending {
     pub ticket_id: String,
     pub job_id: String,
+    /// The ticket's `external_ref`, from Monti's answer to the claim.
+    pub external_ref: Option<String>,
 }
 
 /// Before `POST /api/jobs` locks the database: claims the ticket in Monti and records the new
@@ -206,7 +216,7 @@ pub fn claim(
     };
     let monti = monti.ok_or_else(|| local("This Xenia is not connected to Monti; set XENIA_MONTI_URL and XENIA_MONTI_TOKEN on the controller".into()))?;
     let job = crate::id();
-    monti
+    let claimed = monti
         .call(
             "POST",
             &format!("/api/v1/tickets/{ticket}/claim"),
@@ -235,6 +245,7 @@ pub fn claim(
     Ok(Some(Pending {
         ticket_id: ticket,
         job_id: job,
+        external_ref: claimed["external_ref"].as_str().map(str::to_owned),
     }))
 }
 
@@ -255,8 +266,8 @@ pub fn settle(
             .lock()
             .map_err(|e| e.to_string())?
             .execute(
-                "INSERT INTO monti_links(job_id,ticket_id,updated,agent_id) VALUES(?1,?2,?3,?4)",
-                params![pending.job_id, pending.ticket_id, at, agent],
+                "INSERT INTO monti_links(job_id,ticket_id,updated,agent_id,external_ref) VALUES(?1,?2,?3,?4,?5)",
+                params![pending.job_id, pending.ticket_id, at, agent, pending.external_ref],
             )
             .map(|_| ())
             .map_err(|e| e.to_string()),
@@ -300,6 +311,10 @@ struct Due {
     error: Option<String>,
     /// The claiming worker agent's Monti token; `None` means the controller's own token.
     token: Option<String>,
+    /// The run's pull request state and address (`agent_prs`), when the worker reported one.
+    pr_state: Option<String>,
+    pr_url: Option<String>,
+    waiting_since: Option<i64>,
 }
 
 const LIVE: [&str; 4] = ["queued", "running", "cancel_requested", "unknown"];
@@ -315,7 +330,7 @@ pub fn tick(db: &crate::Db, connect: &Connect<'_>, at: i64) -> Result<()> {
     let due: Vec<Due> = {
         let db = db.lock().map_err(|e| e.to_string())?;
         let mut stmt = db
-            .prepare("SELECT l.job_id,l.ticket_id,j.state,j.node_id,j.branch,j.worktree,j.error,a.monti_token FROM monti_links l JOIN jobs j ON j.id=l.job_id LEFT JOIN worker_agents a ON a.id=l.agent_id WHERE l.state='claimed' ORDER BY l.updated")
+            .prepare("SELECT l.job_id,l.ticket_id,j.state,j.node_id,j.branch,j.worktree,j.error,a.monti_token,p.state,p.url,l.waiting_since FROM monti_links l JOIN jobs j ON j.id=l.job_id LEFT JOIN worker_agents a ON a.id=l.agent_id LEFT JOIN agent_prs p ON p.job_id=l.job_id WHERE l.state='claimed' ORDER BY l.updated")
             .map_err(|e| e.to_string())?;
         let rows = stmt
             .query_map([], |r| {
@@ -328,6 +343,9 @@ pub fn tick(db: &crate::Db, connect: &Connect<'_>, at: i64) -> Result<()> {
                     worktree: r.get(5)?,
                     error: r.get(6)?,
                     token: r.get(7)?,
+                    pr_state: r.get(8)?,
+                    pr_url: r.get(9)?,
+                    waiting_since: r.get(10)?,
                 })
             })
             .map_err(|e| e.to_string())?;
@@ -350,6 +368,24 @@ pub fn tick(db: &crate::Db, connect: &Connect<'_>, at: i64) -> Result<()> {
         }
     }
     for run in due.iter().filter(|d| !LIVE.contains(&d.state.as_str())) {
+        // Why: the review should link the pull request, which opens on the controller's next
+        // GitHub pass after the worker's push report; wait for it, but not forever.
+        if run.state == "succeeded" && matches!(run.pr_state.as_deref(), None | Some("opening")) {
+            match run.waiting_since {
+                None => {
+                    db.lock()
+                        .map_err(|e| e.to_string())?
+                        .execute(
+                            "UPDATE monti_links SET waiting_since=?2 WHERE job_id=?1",
+                            params![run.job_id, at],
+                        )
+                        .map_err(|e| e.to_string())?;
+                    continue;
+                }
+                Some(since) if at - since < PR_WAIT_SECS => continue,
+                Some(_) => {}
+            }
+        }
         let Some(monti) = connect(run.token.as_deref()) else {
             eprintln!(
                 "Monti report for job {}: no Monti token for this run",
@@ -377,6 +413,48 @@ pub fn tick(db: &crate::Db, connect: &Connect<'_>, at: i64) -> Result<()> {
             )
             .map_err(|e| e.to_string())?;
     }
+    report_merges(db, connect, at)
+}
+
+/// Tells Monti about runs whose pull request merged, so a ticket approved on merge moves to
+/// done. A refusal is final: Monti said no approval is waiting, or it is older than this API.
+fn report_merges(db: &crate::Db, connect: &Connect<'_>, at: i64) -> Result<()> {
+    type Merged = (String, String, Option<String>, Option<String>);
+    let merged: Vec<Merged> = {
+        let db = db.lock().map_err(|e| e.to_string())?;
+        let mut stmt = db
+            .prepare("SELECT l.job_id,l.ticket_id,p.url,a.monti_token FROM monti_links l JOIN agent_prs p ON p.job_id=l.job_id LEFT JOIN worker_agents a ON a.id=l.agent_id WHERE l.state='reported' AND p.state='merged' ORDER BY l.updated,l.job_id")
+            .map_err(|e| e.to_string())?;
+        let rows = stmt
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
+            .map_err(|e| e.to_string())?;
+        rows.collect::<std::result::Result<_, _>>()
+            .map_err(|e| e.to_string())?
+    };
+    for (job, ticket, url, token) in merged {
+        let Some(monti) = connect(token.as_deref()) else {
+            continue;
+        };
+        let (state, error) = match monti.call(
+            "POST",
+            &format!("/api/v1/tickets/{ticket}/run/merged"),
+            json!({ "run_id": job, "url": url }),
+        ) {
+            Ok(_) => ("merged", None),
+            Err(refusal) if refusal.is_final() => ("merge_unreported", Some(refusal.message)),
+            Err(refusal) => {
+                eprintln!("Monti merge report for job {job}: {}", refusal.message);
+                continue;
+            }
+        };
+        db.lock()
+            .map_err(|e| e.to_string())?
+            .execute(
+                "UPDATE monti_links SET state=?2,error=?3,updated=?4 WHERE job_id=?1",
+                params![job, state, error, at],
+            )
+            .map_err(|e| e.to_string())?;
+    }
     Ok(())
 }
 
@@ -384,11 +462,12 @@ fn report(monti: &dyn Monti, run: &Due) -> std::result::Result<&'static str, Ref
     let ticket = &run.ticket_id;
     if run.state == "succeeded" {
         if let Some(branch) = &run.branch {
-            monti.call(
-                "PUT",
-                &format!("/api/v1/tickets/{ticket}/run"),
-                json!({"system":"xenia","run_id":run.job_id,"branch":branch}),
-            )?;
+            let mut link = json!({"system":"xenia","run_id":run.job_id,"branch":branch});
+            if let Some(url) = &run.pr_url {
+                // Why: the ticket's run links the pull request the reviewer approves (xenia#43).
+                link["url"] = json!(url);
+            }
+            monti.call("PUT", &format!("/api/v1/tickets/{ticket}/run"), link)?;
         }
         let note = format!(
             "Xenia job {} finished on {}. Branch: {}. Worktree: {}.",
@@ -476,6 +555,9 @@ mod tests {
             {
                 return Err(refuse.remove(i).1);
             }
+            if path.ends_with("/claim") {
+                return Ok(json!({"external_ref":"https://github.com/dalbrecht/monti/issues/54"}));
+            }
             Ok(json!({}))
         }
     }
@@ -487,6 +569,7 @@ mod tests {
         db.execute_batch("CREATE TABLE jobs(id TEXT PRIMARY KEY, state TEXT NOT NULL, node_id TEXT, branch TEXT, worktree TEXT, error TEXT);").unwrap();
         setup(&db).unwrap();
         crate::worker_agents::setup(&db).unwrap();
+        crate::agent_prs::setup(&db).unwrap();
         Arc::new(Mutex::new(db))
     }
 
@@ -515,6 +598,16 @@ mod tests {
             .unwrap();
     }
 
+    fn pr(db: &crate::Db, id: &str, state: &str, url: Option<&str>) {
+        db.lock()
+            .unwrap()
+            .execute(
+                "INSERT OR REPLACE INTO agent_prs(job_id,repo,branch,state,url,updated) VALUES(?1,'dalbrecht/monti','xenia/b',?2,?3,0)",
+                params![id, state, url],
+            )
+            .unwrap();
+    }
+
     fn link_state(db: &crate::Db, id: &str) -> (String, Option<String>) {
         db.lock()
             .unwrap()
@@ -534,6 +627,10 @@ mod tests {
             .unwrap()
             .unwrap();
         assert_eq!(v["_job_id"], json!(pending.job_id));
+        assert_eq!(
+            pending.external_ref.as_deref(),
+            Some("https://github.com/dalbrecht/monti/issues/54")
+        );
         assert_eq!(
             monti.paths(),
             vec![
@@ -592,6 +689,7 @@ mod tests {
             Some(Pending {
                 ticket_id: TICKET.into(),
                 job_id: "j1".into(),
+                external_ref: Some("https://github.com/dalbrecht/monti/issues/54".into()),
             })
         };
         settle(
@@ -604,6 +702,19 @@ mod tests {
         )
         .unwrap();
         assert_eq!(link_state(&db, "j1"), ("claimed".into(), None));
+        let stored: Option<String> = db
+            .lock()
+            .unwrap()
+            .query_row(
+                "SELECT external_ref FROM monti_links WHERE job_id='j1'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(
+            stored.as_deref(),
+            Some("https://github.com/dalbrecht/monti/issues/54")
+        );
         settle(
             &db,
             Some(&monti),
@@ -628,6 +739,7 @@ mod tests {
         job(&db, "live", "running");
         job(&db, "done", "succeeded");
         job(&db, "broken", "failed");
+        pr(&db, "done", "not_pushed", None);
         tick(&db, &|_| Some(Box::new(&monti) as Box<dyn Monti>), 10).unwrap();
         let paths = monti.paths();
         assert_eq!(paths[0], "POST /api/v1/heartbeat");
@@ -702,5 +814,81 @@ mod tests {
             message: String::new()
         }
         .is_final());
+    }
+
+    #[test]
+    fn should_wait_for_the_pull_request_and_link_it_when_reporting() {
+        let db = db();
+        let monti = FakeMonti::default();
+        let connect = |_: Option<&str>| Some(Box::new(&monti) as Box<dyn Monti>);
+        job(&db, "done", "succeeded");
+        tick(&db, &connect, 100).unwrap();
+        pr(&db, "done", "opening", None);
+        tick(&db, &connect, 100 + PR_WAIT_SECS - 1).unwrap();
+        assert!(
+            monti.calls.borrow().is_empty(),
+            "still waiting for the pull request"
+        );
+        assert_eq!(link_state(&db, "done").0, "claimed");
+        let url = "https://github.com/dalbrecht/monti/pull/7";
+        pr(&db, "done", "open", Some(url));
+        tick(&db, &connect, 100 + PR_WAIT_SECS - 1).unwrap();
+        let calls = monti.calls.borrow().clone();
+        assert_eq!(calls[0].1, format!("/api/v1/tickets/{TICKET}/run"));
+        assert_eq!(calls[0].2["url"], url);
+        assert_eq!(link_state(&db, "done").0, "reported");
+
+        // Without a pull request it reports anyway once the wait is over, with no url.
+        let db = self::db();
+        monti.calls.borrow_mut().clear();
+        job(&db, "slow", "succeeded");
+        tick(&db, &connect, 100).unwrap();
+        tick(&db, &connect, 100 + PR_WAIT_SECS).unwrap();
+        let calls = monti.calls.borrow().clone();
+        assert_eq!(calls[0].2.get("url"), None);
+        assert_eq!(link_state(&db, "slow").0, "reported");
+    }
+
+    #[test]
+    fn should_report_a_merged_pull_request_once() {
+        let db = db();
+        let monti = FakeMonti::default();
+        let connect = |_: Option<&str>| Some(Box::new(&monti) as Box<dyn Monti>);
+        let url = "https://github.com/dalbrecht/monti/pull/7";
+        for id in ["a", "b", "c"] {
+            job(&db, id, "succeeded");
+            pr(&db, id, "approved", Some(url));
+        }
+        tick(&db, &connect, 10).unwrap();
+        monti.calls.borrow_mut().clear();
+        tick(&db, &connect, 20).unwrap();
+        assert!(
+            monti.calls.borrow().is_empty(),
+            "approved is not merged yet"
+        );
+        for id in ["a", "b", "c"] {
+            pr(&db, id, "merged", Some(url));
+        }
+        monti.refuse("/run/merged", 0);
+        monti.refuse("/run/merged", 422);
+        tick(&db, &connect, 30).unwrap();
+        let calls = monti.calls.borrow().clone();
+        assert_eq!(calls.len(), 3);
+        assert_eq!(calls[2].1, format!("/api/v1/tickets/{TICKET}/run/merged"));
+        assert_eq!(calls[2].2, json!({ "run_id": "c", "url": url }));
+        assert_eq!(link_state(&db, "a").0, "reported", "an outage retries");
+        assert_eq!(
+            link_state(&db, "b"),
+            ("merge_unreported".into(), Some("refused 422".into()))
+        );
+        assert_eq!(link_state(&db, "c").0, "merged");
+        monti.calls.borrow_mut().clear();
+        tick(&db, &connect, 40).unwrap();
+        assert_eq!(
+            monti.paths(),
+            vec![format!("POST /api/v1/tickets/{TICKET}/run/merged")]
+        );
+        assert_eq!(link_state(&db, "a").0, "merged");
+        tick(&db, &|_| None, 50).unwrap();
     }
 }

@@ -1407,8 +1407,9 @@ fn controller() -> Result<(), String> {
     });
     if let Some(github) = github_watch::HttpGitHub::from_env() {
         let opener = db.clone();
+        let monti_url = env::var("XENIA_MONTI_URL").ok();
         thread::spawn(move || loop {
-            if let Err(error) = agent_prs::pass(&opener, &github, now()) {
+            if let Err(error) = agent_prs::pass(&opener, &github, monti_url.as_deref(), now()) {
                 eprintln!("Agent pull requests: {error}");
             }
             thread::sleep(agent_prs::PASS_INTERVAL);
