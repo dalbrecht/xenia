@@ -1,0 +1,76 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-08T21:05:00Z"
+ },
+ "title": "Xenia worker desktop presence",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1000,
+   "h": 760,
+   "title": "macOS menu bar app"
+  },
+  "WindowsTray.dc.html": {
+   "x": 1080,
+   "y": 0,
+   "w": 1000,
+   "h": 760,
+   "title": "Windows tray flyout"
+  },
+  "NodeInventory.dc.html": {
+   "x": 0,
+   "y": 1120,
+   "w": 1280,
+   "h": 1080,
+   "title": "Controller: node detail, Inventory",
+   "expand": "fill"
+  },
+  "NodeQueues.dc.html": {
+   "x": 1360,
+   "y": 1120,
+   "w": 1280,
+   "h": 1000,
+   "title": "Controller: node detail, Queues",
+   "expand": "fill"
+  },
+  "NodeTerminal.dc.html": {
+   "x": 2720,
+   "y": 1120,
+   "w": 1280,
+   "h": 900,
+   "title": "Controller: node detail, Terminal",
+   "expand": "fill"
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "WindowsTray.dc.html",
+  "NodeInventory.dc.html",
+  "NodeQueues.dc.html",
+  "NodeTerminal.dc.html"
+ ],
+ "notes": {
+  "t1": {
+   "x": 0,
+   "y": -300,
+   "text": "On the worker machine",
+   "kind": "title1",
+   "maxW": 2080
+  },
+  "t2": {
+   "x": 0,
+   "y": 860,
+   "text": "In the Xenia controller",
+   "kind": "title1",
+   "maxW": 4000
+  }
+ },
+ "designSystems": []
+}

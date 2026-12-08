@@ -119,6 +119,136 @@ screens:
       - {region: mode, kind: field, label: 'Native, Container or Hybrid'}
       - {region: setup, kind: section, label: Setup scripts and container recipe}
       - {region: save, kind: primary-action, label: Save environment, to: workspace.projects}
+  workspace.node-inventory:
+    title: Node inventory
+    area: workspace
+    purpose: See what a worker machine has installed and checked out, as the worker last reported it, and ask it to rescan.
+    presentation: push
+    status: proposed
+    platforms: [web]
+    platformNote: Controller pages run in the browser; the machine's own panel is worker.panel.
+    states: [loading, online, offline, never-reported]
+    layout:
+      - region: navigation
+        kind: nav
+        items:
+          - {label: Conversations, to: workspace.conversations}
+          - {label: Work queue, to: workspace.queue}
+          - {label: Nodes, to: workspace.nodes}
+          - {label: Projects, to: workspace.projects}
+          - {label: Agents, to: workspace.agents}
+          - {label: Attention, to: workspace.attention}
+      - {region: header, kind: header, label: Node name and status}
+      - region: node-actions
+        kind: bar
+        children:
+          - {region: pause, kind: action, label: Pause or Resume}
+          - region: open-terminal
+            kind: primary-action
+            label: Open terminal
+            to: workspace.node-terminal
+      - region: sections
+        kind: tabs
+        items:
+          - {label: Inventory, to: workspace.node-inventory}
+          - {label: Queues, to: workspace.node-queues}
+          - {label: Terminal, to: workspace.node-terminal}
+          - {label: Activity}
+      - {region: rescan, kind: action, label: Rescan}
+      - {region: machine, kind: card, label: Machine}
+      - {region: agents, kind: card, label: Agent CLIs}
+      - {region: ides, kind: card, label: IDEs and apps}
+      - {region: toolchains, kind: list, label: Toolchains}
+      - region: checkouts
+        kind: list
+        label: Checked-out repositories
+        item: {region: checkout, kind: row, label: Repository and its state}
+  workspace.node-queues:
+    title: Node queues
+    area: workspace
+    purpose: Choose which projects a worker takes work from, and whether its Monti worker picks up ready tickets by itself, within what the machine allows.
+    presentation: push
+    status: proposed
+    platforms: [web]
+    platformNote: Controller pages run in the browser; the machine's own panel is worker.panel.
+    states: [loading, online, offline, controller-change, machine-blocked]
+    layout:
+      - region: navigation
+        kind: nav
+        items:
+          - {label: Conversations, to: workspace.conversations}
+          - {label: Work queue, to: workspace.queue}
+          - {label: Nodes, to: workspace.nodes}
+          - {label: Projects, to: workspace.projects}
+          - {label: Agents, to: workspace.agents}
+          - {label: Attention, to: workspace.attention}
+      - {region: header, kind: header, label: Node name and status}
+      - region: node-actions
+        kind: bar
+        children:
+          - {region: pause, kind: action, label: Pause or Resume}
+          - region: open-terminal
+            kind: primary-action
+            label: Open terminal
+            to: workspace.node-terminal
+      - region: sections
+        kind: tabs
+        items:
+          - {label: Inventory, to: workspace.node-inventory}
+          - {label: Queues, to: workspace.node-queues}
+          - {label: Terminal, to: workspace.node-terminal}
+          - {label: Activity}
+      - {region: layers, kind: section, label: What Allowed here and the queue mean}
+      - {region: capacity, kind: field, label: Runs at a time}
+      - region: queues
+        kind: list
+        label: Projects on this node
+        item: {region: queue, kind: row, label: Project and its queue setting}
+        empty:
+          label: No projects allowed on this machine
+      - {region: matrix, kind: list, label: Every node at a glance}
+  workspace.node-terminal:
+    title: Node terminal
+    area: workspace
+    purpose: Open a shell on a worker machine from the browser, over the controller, when the machine allows it.
+    presentation: push
+    status: proposed
+    platforms: [web]
+    platformNote: Controller pages run in the browser; the machine's own panel is worker.panel.
+    states: [not-allowed, sign-in-needed, connecting, open, ended, offline]
+    layout:
+      - region: navigation
+        kind: nav
+        items:
+          - {label: Conversations, to: workspace.conversations}
+          - {label: Work queue, to: workspace.queue}
+          - {label: Nodes, to: workspace.nodes}
+          - {label: Projects, to: workspace.projects}
+          - {label: Agents, to: workspace.agents}
+          - {label: Attention, to: workspace.attention}
+      - {region: header, kind: header, label: Node name and status}
+      - region: node-actions
+        kind: bar
+        children:
+          - {region: pause, kind: action, label: Pause or Resume}
+          - region: open-terminal
+            kind: primary-action
+            label: Open terminal
+            to: workspace.node-terminal
+      - region: sections
+        kind: tabs
+        items:
+          - {label: Inventory, to: workspace.node-inventory}
+          - {label: Queues, to: workspace.node-queues}
+          - {label: Terminal, to: workspace.node-terminal}
+          - {label: Activity}
+      - region: terminal
+        kind: section
+        children:
+          - {region: session-bar, kind: bar, label: Session details and End session}
+          - {region: screen, kind: media, label: Terminal screen}
+      - {region: access, kind: card, label: Why this session is allowed}
+      - {region: session-log, kind: list, label: Session log}
   workspace.nodes:
     title: Nodes
     area: workspace
@@ -140,7 +270,15 @@ screens:
           - {label: Agents, to: workspace.agents}
           - {label: Attention, to: workspace.attention}
       - {region: waiting, kind: list, label: Waiting workers to approve or reject}
-      - {region: nodes, kind: list, label: Enrolled workers}
+      - region: nodes
+        kind: list
+        label: Enrolled workers
+        item:
+          region: node-row
+          kind: row
+          label: Worker
+          to: workspace.node-inventory
+          status: proposed
       - {region: permissions, kind: section, label: Local worker permissions}
       - {region: connect, kind: action, label: Connect worker, to: access.worker}
   workspace.projects:
@@ -247,6 +385,42 @@ screens:
       - {region: instructions, kind: text, label: Run xenia pair or use Request access}
       - {region: manual, kind: section, label: Manual legacy worker credential}
       - {region: nodes, kind: action, label: Enter the worker's code, to: workspace.nodes}
+  worker.panel:
+    title: Worker panel
+    area: worker
+    purpose: Show what this machine is doing for the controller from the menu bar or tray, pause it, and choose the queues it takes work from, without stopping the background worker.
+    presentation: sheet
+    status: proposed
+    platforms: [macos, windows]
+    platformNote: A menu bar extra on macOS and a notification-area flyout on Windows; Linux comes later.
+    states: [idle, working, paused, offline, not-paired, terminal-open, update-waiting]
+    layout:
+      - {region: identity, kind: header, label: Node name and status}
+      - {region: pause, kind: action, label: Pause or Resume}
+      - {region: terminal-banner, kind: banner, label: Terminal session open}
+      - {region: update-banner, kind: banner, label: Update waiting}
+      - region: running
+        kind: list
+        label: Runs in progress
+        item: {region: run, kind: row, label: Run}
+        empty:
+          label: Nothing running
+      - region: queues
+        kind: list
+        label: Queues
+        item: {region: queue, kind: row, label: Project and its queue setting}
+      - {region: capacity, kind: field, label: Runs at a time}
+      - {region: machine, kind: section, label: This machine}
+      - region: footer
+        kind: bar
+        children:
+          - region: open-controller
+            kind: action
+            label: Open controller
+            to: workspace.node-inventory
+            platformNote: Opens the controller in the browser.
+          - {region: settings, kind: action, label: Settings, to: worker.settings}
+          - {region: quit, kind: action, label: Quit the app}
   worker.settings:
     title: Worker settings
     area: worker
@@ -264,3 +438,9 @@ screens:
       - {region: permissions, kind: section, label: Local execution permissions}
       - {region: credential, kind: field, label: Worker credential}
       - {region: enrollment, kind: primary-action, label: Request access}
+      - region: allowed-projects
+        kind: section
+        label: Projects this machine allows
+        status: proposed
+      - {region: remote-terminal, kind: field, label: Allow remote terminal, status: proposed}
+      - {region: service, kind: section, label: Background worker service, status: proposed}

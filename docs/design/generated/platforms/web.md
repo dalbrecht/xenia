@@ -32,6 +32,12 @@ List Monti workers on the Agents screen with a status chip, runs today against t
 
 New work opens from the toolbar on every view and width as a dialog that picks a project and its execution environment, then takes a task prompt and starts the work.
 
+### [Node queues](../../rulings/node-queues.md)
+
+Status: proposed.
+
+The node page's Queues tab explains Allowed here (read-only, set on the machine) and the queue setting above a table. Each project has one queue control with three values, Off, On and Auto, plus today's automatic runs, agents and the last change with who and where. A project blocked on the machine says to allow it there. Runs at a time is a stepper within the machine maximum. Every node at a glance lists projects by nodes.
+
 ### [Offline controller](../../rulings/offline-controller.md)
 
 The controller installs as a web app and opens its app shell from the cache when the server is unreachable. API answers are never cached, so no stale workspace data is shown.
@@ -48,9 +54,21 @@ Pair phone shows a short-lived, single-use QR code for the controller's HTTPS ad
 
 Projects lists each project's checkout, execution environment (Native, Container or Hybrid) and worker assignments with their setup state. Dialogs add a project, edit its environment and assign it to an eligible worker; the worker's local permissions are shown, never raised.
 
+### [Remote terminal](../../rulings/remote-terminal.md)
+
+Status: proposed.
+
+The node page's Terminal tab shows a dark terminal with a session bar (shell, user, directory, duration, idle limit, New tab, End session), an Access card saying why the session is allowed and the current sign-in limit, and a Session log of who, when, how long and how each ended. Not allowed on the machine and sign-in needed are states with the next step, never a dead button.
+
 ### [Standing agents](../../rulings/standing-agents.md)
 
 Agents lists standing agents with their instructions, policy, durable tasks, memory, timers and source credentials; Attention lists operator outcomes to acknowledge. A task chosen while the list reloads stays chosen, and paging works across agents.
+
+### [Worker inventory](../../rulings/worker-inventory.md)
+
+Status: proposed.
+
+The node page's Inventory tab shows the worker's last report: a Machine card, Agent CLIs (version, signed in, interactive), IDEs and apps, a Toolchains table with the projects that need each tool, and Checked-out repositories with branch, clean or dirty, ahead or behind, and the linked controller project or Add as project. A missing tool a project needs is shown in the warning color. Rescan asks the worker to report again; the report time is always shown.
 
 ### [Worker nodes](../../rulings/worker-nodes.md)
 
@@ -59,6 +77,12 @@ Nodes lists waiting requests (with their codes) and enrolled workers with runner
 ### [Worker pairing code](../../rulings/worker-pairing-code.md)
 
 Each waiting worker in Nodes shows its name, node ID, platform, request time and eight-character code, with Approve and Reject. Approve connects it in one click; the code is shown so the operator can compare it with the worker.
+
+### [Worker panel](../../rulings/worker-panel.md)
+
+Status: proposed.
+
+n/a: the controller runs in the browser; it shows whether a node's desktop app is connected in the node header
 
 ### [Worker settings](../../rulings/worker-settings.md)
 

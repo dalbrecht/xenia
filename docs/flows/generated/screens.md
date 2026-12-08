@@ -64,6 +64,9 @@ Reached from:
 - `workspace.agents`
 - `workspace.attention`
 - `workspace.conversations`
+- `workspace.node-inventory`
+- `workspace.node-queues`
+- `workspace.node-terminal`
 - `workspace.nodes`
 - `workspace.projects`
 - `workspace.queue`
@@ -134,6 +137,9 @@ Reached from:
 - `workspace.agents`
 - `workspace.attention`
 - `workspace.conversations`
+- `workspace.node-inventory`
+- `workspace.node-queues`
+- `workspace.node-terminal`
 - `workspace.nodes`
 - `workspace.projects`
 - `workspace.queue`
@@ -178,6 +184,9 @@ Reached from:
 - `workspace.agents`
 - `workspace.attention`
 - `workspace.conversations`
+- `workspace.node-inventory`
+- `workspace.node-queues`
+- `workspace.node-terminal`
 - `workspace.nodes`
 - `workspace.projects`
 - `workspace.queue`
@@ -216,6 +225,117 @@ Used in flows:
 
 - [Enroll and constrain a worker](../flows/enroll-worker.md)
 
+### Node inventory (`workspace.node-inventory`)
+
+- Purpose: See what a worker machine has installed and checked out, as the worker last reported it, and ask it to rescan.
+- Presentation: push
+- Status: proposed
+- Platforms: web
+
+![workspace.node-inventory on web-narrow](wireframes/workspace.node-inventory.web-narrow.svg)
+![workspace.node-inventory on web-wide](wireframes/workspace.node-inventory.web-wide.svg)
+
+Files: none.
+
+Screenshots: none.
+
+Navigates to:
+
+- `workspace.agents`
+- `workspace.attention`
+- `workspace.conversations`
+- `workspace.node-inventory`
+- `workspace.node-queues`
+- `workspace.node-terminal`
+- `workspace.nodes`
+- `workspace.projects`
+- `workspace.queue`
+
+Reached from:
+
+- `worker.panel`
+- `workspace.node-inventory`
+- `workspace.node-queues`
+- `workspace.node-terminal`
+- `workspace.nodes`
+
+Used in flows:
+
+- [Manage a worker and its queues from either side](../flows/manage-worker-queues.md)
+- [Open a terminal on a worker](../flows/open-worker-terminal.md)
+
+### Node queues (`workspace.node-queues`)
+
+- Purpose: Choose which projects a worker takes work from, and whether its Monti worker picks up ready tickets by itself, within what the machine allows.
+- Presentation: push
+- Status: proposed
+- Platforms: web
+
+![workspace.node-queues on web-narrow](wireframes/workspace.node-queues.web-narrow.svg)
+![workspace.node-queues on web-wide](wireframes/workspace.node-queues.web-wide.svg)
+
+Files: none.
+
+Screenshots: none.
+
+Navigates to:
+
+- `workspace.agents`
+- `workspace.attention`
+- `workspace.conversations`
+- `workspace.node-inventory`
+- `workspace.node-queues`
+- `workspace.node-terminal`
+- `workspace.nodes`
+- `workspace.projects`
+- `workspace.queue`
+
+Reached from:
+
+- `workspace.node-inventory`
+- `workspace.node-queues`
+- `workspace.node-terminal`
+
+Used in flows:
+
+- [Manage a worker and its queues from either side](../flows/manage-worker-queues.md)
+
+### Node terminal (`workspace.node-terminal`)
+
+- Purpose: Open a shell on a worker machine from the browser, over the controller, when the machine allows it.
+- Presentation: push
+- Status: proposed
+- Platforms: web
+
+![workspace.node-terminal on web-narrow](wireframes/workspace.node-terminal.web-narrow.svg)
+![workspace.node-terminal on web-wide](wireframes/workspace.node-terminal.web-wide.svg)
+
+Files: none.
+
+Screenshots: none.
+
+Navigates to:
+
+- `workspace.agents`
+- `workspace.attention`
+- `workspace.conversations`
+- `workspace.node-inventory`
+- `workspace.node-queues`
+- `workspace.node-terminal`
+- `workspace.nodes`
+- `workspace.projects`
+- `workspace.queue`
+
+Reached from:
+
+- `workspace.node-inventory`
+- `workspace.node-queues`
+- `workspace.node-terminal`
+
+Used in flows:
+
+- [Open a terminal on a worker](../flows/open-worker-terminal.md)
+
 ### Nodes (`workspace.nodes`)
 
 - Purpose: Review workers, approve a waiting worker with one click and inspect local policy.
@@ -239,6 +359,7 @@ Navigates to:
 - `workspace.agents`
 - `workspace.attention`
 - `workspace.conversations`
+- `workspace.node-inventory`
 - `workspace.nodes`
 - `workspace.projects`
 - `workspace.queue`
@@ -249,6 +370,9 @@ Reached from:
 - `workspace.agents`
 - `workspace.attention`
 - `workspace.conversations`
+- `workspace.node-inventory`
+- `workspace.node-queues`
+- `workspace.node-terminal`
 - `workspace.nodes`
 - `workspace.projects`
 - `workspace.queue`
@@ -256,6 +380,8 @@ Reached from:
 Used in flows:
 
 - [Enroll and constrain a worker](../flows/enroll-worker.md)
+- [Manage a worker and its queues from either side](../flows/manage-worker-queues.md)
+- [Open a terminal on a worker](../flows/open-worker-terminal.md)
 
 ### Projects (`workspace.projects`)
 
@@ -294,6 +420,9 @@ Reached from:
 - `workspace.attention`
 - `workspace.conversations`
 - `workspace.environment`
+- `workspace.node-inventory`
+- `workspace.node-queues`
+- `workspace.node-terminal`
 - `workspace.nodes`
 - `workspace.projects`
 - `workspace.queue`
@@ -333,6 +462,9 @@ Reached from:
 - `workspace.agents`
 - `workspace.attention`
 - `workspace.conversations`
+- `workspace.node-inventory`
+- `workspace.node-queues`
+- `workspace.node-terminal`
 - `workspace.nodes`
 - `workspace.projects`
 - `workspace.queue`
@@ -460,6 +592,31 @@ Used in flows:
 
 ## worker
 
+### Worker panel (`worker.panel`)
+
+- Purpose: Show what this machine is doing for the controller from the menu bar or tray, pause it, and choose the queues it takes work from, without stopping the background worker.
+- Presentation: sheet
+- Status: proposed
+- Platforms: macos, windows
+
+![worker.panel on desktop](wireframes/worker.panel.desktop.svg)
+
+Files: none.
+
+Screenshots: none.
+
+Navigates to:
+
+- `worker.settings`
+- `workspace.node-inventory`
+
+Reached from: none.
+
+Used in flows:
+
+- [Manage a worker and its queues from either side](../flows/manage-worker-queues.md)
+- [Open a terminal on a worker](../flows/open-worker-terminal.md)
+
 ### Worker settings (`worker.settings`)
 
 - Purpose: Configure connection, local execution permissions and enrollment; start or stop the worker.
@@ -478,8 +635,12 @@ Screenshots: none.
 
 Navigates to: none.
 
-Reached from: none.
+Reached from:
+
+- `worker.panel`
 
 Used in flows:
 
 - [Enroll and constrain a worker](../flows/enroll-worker.md)
+- [Manage a worker and its queues from either side](../flows/manage-worker-queues.md)
+- [Open a terminal on a worker](../flows/open-worker-terminal.md)

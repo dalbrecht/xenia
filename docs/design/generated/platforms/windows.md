@@ -32,6 +32,12 @@ n/a: the desktop worker apps do not show controller agents
 
 n/a: the controller runs in the browser; the Windows app only configures a worker
 
+### [Node queues](../../rulings/node-queues.md)
+
+Status: proposed.
+
+Same as macOS, in the tray flyout.
+
 ### [Offline controller](../../rulings/offline-controller.md)
 
 n/a: the controller runs in the browser; the Windows app only configures a worker
@@ -48,9 +54,21 @@ n/a: the controller runs in the browser; the Windows app only configures a worke
 
 n/a: the controller runs in the browser; the Windows app only configures a worker
 
+### [Remote terminal](../../rulings/remote-terminal.md)
+
+Status: proposed.
+
+Same as macOS, with the ring on the tray icon.
+
 ### [Standing agents](../../rulings/standing-agents.md)
 
 n/a: the controller runs in the browser; the Windows app only configures a worker
+
+### [Worker inventory](../../rulings/worker-inventory.md)
+
+Status: proposed.
+
+Same as macOS, in the tray flyout.
 
 ### [Worker nodes](../../rulings/worker-nodes.md)
 
@@ -59,6 +77,12 @@ n/a: the controller runs in the browser; the Windows app only configures a worke
 ### [Worker pairing code](../../rulings/worker-pairing-code.md)
 
 n/a: the worker app only shows the code after Request access; approval happens in the web controller
+
+### [Worker panel](../../rulings/worker-panel.md)
+
+Status: proposed.
+
+The same panel as a notification-area flyout opened by left click; right click gives Pause, Open controller, Settings and Quit.
 
 ### [Worker settings](../../rulings/worker-settings.md)
 

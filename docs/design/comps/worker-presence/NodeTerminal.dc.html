@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Node detail: terminal</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#52558f}a:hover{color:#414479}
+td,th{padding:10px 12px;text-align:left;border-bottom:1px solid #e7e7ea;font-size:13px}
+th{font-size:11px;font-weight:600;color:#5b5b64;letter-spacing:.04em}
+</style>
+</helmet>
+<div style="min-height:900px;font-family:Inter,system-ui,sans-serif;background:#f7f7f6;color:#252631;display:flex;flex-wrap:wrap">
+  <aside style="flex:1 1 200px;max-width:232px;background:#22232d;color:#eaeaf1;padding:28px 16px;box-sizing:border-box">
+    <div style="display:flex;align-items:center;gap:12px;font-weight:700;font-size:19px;padding:0 10px 36px"><span style="width:36px;height:36px;border-radius:10px;background:#8183c7;display:grid;place-items:center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></span>Xenia</div>
+    <nav style="display:grid;gap:5px;font-size:14px">
+      <a href="#" style="color:#a8a9b7;text-decoration:none;padding:12px;border-radius:7px">Conversations</a>
+      <a href="#" style="color:#a8a9b7;text-decoration:none;padding:12px;border-radius:7px">Work queue</a>
+      <a href="#" style="color:#fff;background:#393a49;text-decoration:none;padding:12px;border-radius:7px">Nodes</a>
+      <a href="#" style="color:#a8a9b7;text-decoration:none;padding:12px;border-radius:7px">Projects</a>
+      <a href="#" style="color:#a8a9b7;text-decoration:none;padding:12px;border-radius:7px">Agents</a>
+      <a href="#" style="color:#a8a9b7;text-decoration:none;padding:12px;border-radius:7px">Attention</a>
+    </nav>
+  </aside>
+  <main style="flex:999 1 560px;min-width:0;padding:36px clamp(20px,4vw,56px);box-sizing:border-box">
+    <p style="margin:0 0 8px;font-size:13px"><a href="#" style="text-decoration:none">Nodes</a> <span style="color:#6e7080">/</span></p>
+    <header style="display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;padding-bottom:18px">
+      <div>
+        <h1 style="margin:0;font-size:29px;letter-spacing:-.04em">mac-mini-m4pro-24-mi</h1>
+        <p style="margin:6px 0 0;font-size:13px;color:#5b5b64"><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#216842;margin-right:6px"></span>Online · 1 of 2 running · Xenia 0.4.0 · menu bar app connected</p>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button style="border:1px solid #dedee4;background:#fff;border-radius:7px;padding:10px 14px;font:inherit;font-size:13px;font-weight:600;color:#383a4a">Pause</button>
+        <button style="border:0;background:#52558f;color:#fff;border-radius:7px;padding:10px 14px;font:inherit;font-size:13px;font-weight:600">Terminal open</button>
+      </div>
+    </header>
+    <nav aria-label="Node sections" style="display:flex;gap:4px;border-bottom:1px solid #e5e5e8;margin-bottom:24px;font-size:14px;flex-wrap:wrap">
+      <a href="NodeInventory.dc.html" style="padding:10px 14px;text-decoration:none;color:#5b5b64">Inventory</a>
+      <a href="NodeQueues.dc.html" style="padding:10px 14px;text-decoration:none;color:#5b5b64">Queues</a>
+      <a href="#" aria-current="page" style="padding:10px 14px;text-decoration:none;color:#252631;font-weight:600;border-bottom:2px solid #52558f">Terminal</a>
+      <a href="#" style="padding:10px 14px;text-decoration:none;color:#5b5b64">Activity</a>
+    </nav>
+
+    <div style="display:flex;flex-wrap:wrap;gap:18px;align-items:flex-start">
+      <section aria-label="Terminal session" style="flex:999 1 520px;min-width:0;background:#17181f;border-radius:10px;overflow:hidden">
+        <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:10px 14px;background:#252631;color:#eaeaf1;font-size:12px">
+          <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#78b79a"></span>
+          <span style="flex:1;min-width:200px">zsh as <b>buildrunner</b> · ~/projects · 4 min · ends after 30 min idle</span>
+          <button style="border:1px solid #565766;background:transparent;color:#eaeaf1;border-radius:6px;padding:5px 10px;font:inherit;font-size:12px">New tab</button>
+          <button style="border:0;background:#f0a05a;color:#17181f;border-radius:6px;padding:5px 10px;font:inherit;font-size:12px;font-weight:700">End session</button>
+        </div>
+        <pre style="margin:0;padding:16px;min-height:440px;box-sizing:border-box;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;line-height:1.6;color:#d6d7e0;white-space:pre-wrap">buildrunner@mac-mini projects % cd xenia &amp;&amp; git status -sb
+## main...origin/main [behind 3]
+buildrunner@mac-mini xenia % git pull --ff-only
+Updating 3f78b71..9c2e1d4
+Fast-forward
+ src/worker_agents.rs | 42 ++++++++++++++++++++++++++++--------
+ 1 file changed, 33 insertions(+), 9 deletions(-)
+buildrunner@mac-mini xenia % claude --version
+2.4.1 (Claude Code)
+buildrunner@mac-mini xenia % <span style="background:#d6d7e0;color:#17181f"> </span></pre>
+      </section>
+
+      <aside style="flex:1 1 280px;display:flex;flex-direction:column;gap:14px">
+        <section style="background:#fff;border:1px solid #e5e5e8;border-radius:10px;padding:16px">
+          <h2 style="margin:0 0 8px;font-size:15px">Access</h2>
+          <p style="margin:0;font-size:13px;line-height:1.55">Allowed on this Mac (menu bar app › Settings). Over the controller's Tailscale address only. You signed in with Tailscale as dalbrecht@ 6 days ago; sessions need a sign-in from the last 30 days (<a href="#" style="font-weight:600;text-decoration:none">change limit</a>).</p>
+          <p style="margin:10px 0 0;font-size:13px;line-height:1.55">The Mac shows an orange ring in its menu bar while this is open, and anyone there can end it.</p>
+        </section>
+        <section style="background:#fff;border:1px solid #e5e5e8;border-radius:10px;padding:16px">
+          <h2 style="margin:0 0 8px;font-size:15px">Session log</h2>
+          <ul style="list-style:none;margin:0;padding:0;font-size:13px;line-height:1.5">
+            <li style="padding:7px 0;border-bottom:1px solid #eeeef1">Now · Don · open, 4 min</li>
+            <li style="padding:7px 0;border-bottom:1px solid #eeeef1">Today 11:02 · Don · 18 min · ended by Don</li>
+            <li style="padding:7px 0;border-bottom:1px solid #eeeef1">Yesterday · Don · 31 min · idle timeout</li>
+            <li style="padding:7px 0">Dec 5 · refused: not allowed on the Mac</li>
+          </ul>
+          <p style="margin:10px 0 0;font-size:12px;color:#5b5b64">Who, when, how long and how it ended. What was typed is not recorded.</p>
+        </section>
+      </aside>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":900}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

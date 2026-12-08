@@ -11,6 +11,9 @@ flowchart LR
     workspace_attention["workspace.attention"]
     workspace_conversations["workspace.conversations"]
     workspace_environment["workspace.environment"]
+    workspace_node__inventory["workspace.node-inventory"]
+    workspace_node__queues["workspace.node-queues"]
+    workspace_node__terminal["workspace.node-terminal"]
     workspace_nodes["workspace.nodes"]
     workspace_projects["workspace.projects"]
     workspace_queue["workspace.queue"]
@@ -22,11 +25,14 @@ flowchart LR
     access_worker["access.worker"]
   end
   subgraph area3["worker"]
+    worker_panel["worker.panel"]
     worker_settings["worker.settings"]
   end
   access_compose --> workspace_conversations
   access_connect --> workspace_conversations
   access_worker --> workspace_nodes
+  worker_panel --> worker_settings
+  worker_panel --> workspace_node__inventory
   workspace_add__project --> workspace_projects
   workspace_agents --> workspace_agents
   workspace_agents --> workspace_attention
@@ -50,10 +56,38 @@ flowchart LR
   workspace_conversations --> workspace_projects
   workspace_conversations --> workspace_queue
   workspace_environment --> workspace_projects
+  workspace_node__inventory --> workspace_agents
+  workspace_node__inventory --> workspace_attention
+  workspace_node__inventory --> workspace_conversations
+  workspace_node__inventory --> workspace_node__inventory
+  workspace_node__inventory --> workspace_node__queues
+  workspace_node__inventory --> workspace_node__terminal
+  workspace_node__inventory --> workspace_nodes
+  workspace_node__inventory --> workspace_projects
+  workspace_node__inventory --> workspace_queue
+  workspace_node__queues --> workspace_agents
+  workspace_node__queues --> workspace_attention
+  workspace_node__queues --> workspace_conversations
+  workspace_node__queues --> workspace_node__inventory
+  workspace_node__queues --> workspace_node__queues
+  workspace_node__queues --> workspace_node__terminal
+  workspace_node__queues --> workspace_nodes
+  workspace_node__queues --> workspace_projects
+  workspace_node__queues --> workspace_queue
+  workspace_node__terminal --> workspace_agents
+  workspace_node__terminal --> workspace_attention
+  workspace_node__terminal --> workspace_conversations
+  workspace_node__terminal --> workspace_node__inventory
+  workspace_node__terminal --> workspace_node__queues
+  workspace_node__terminal --> workspace_node__terminal
+  workspace_node__terminal --> workspace_nodes
+  workspace_node__terminal --> workspace_projects
+  workspace_node__terminal --> workspace_queue
   workspace_nodes --> access_worker
   workspace_nodes --> workspace_agents
   workspace_nodes --> workspace_attention
   workspace_nodes --> workspace_conversations
+  workspace_nodes --> workspace_node__inventory
   workspace_nodes --> workspace_nodes
   workspace_nodes --> workspace_projects
   workspace_nodes --> workspace_queue
