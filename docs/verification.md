@@ -22,6 +22,7 @@ python3 tests/history_api.py
 python3 tests/node_metrics_api.py
 python3 tests/github_runners_api.py
 python3 tests/monti_link_api.py
+python3 tests/run_controller.py
 python3 tests/worker_agents_api.py
 python3 tests/pairing_api.py
 python3 tests/cors_api.py

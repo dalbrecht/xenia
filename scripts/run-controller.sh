@@ -11,6 +11,13 @@ if [ ! -e "$TOKEN_FILE" ]; then
   echo "Created a private controller token at $TOKEN_FILE" >&2
 fi
 XENIA_TOKEN=$(cat "$TOKEN_FILE")
+# Launch agents never carry tokens, so Monti's worker token comes from a private file;
+# an explicit XENIA_MONTI_TOKEN still wins.
+MONTI_TOKEN_FILE="$DATA_DIR/monti-token"
+if [ -z "${XENIA_MONTI_TOKEN:-}" ] && [ -f "$MONTI_TOKEN_FILE" ]; then
+  XENIA_MONTI_TOKEN=$(tr -d '\r\n' < "$MONTI_TOKEN_FILE")
+  export XENIA_MONTI_TOKEN
+fi
 XENIA_DB=${XENIA_DB:-"$DATA_DIR/controller.db"}
 XENIA_LISTEN=${XENIA_LISTEN:-127.0.0.1:8080}
 XENIA_ENGINE=${XENIA_ENGINE:-"$ROOT/target/release/xenia"}

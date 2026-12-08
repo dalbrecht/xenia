@@ -309,7 +309,9 @@ reported `runners` and its ten most recent `commands` (`state` is `pending`,
 Xenia can run Monti tickets as a Monti worker. In Monti, register a worker for
 Xenia (`POST /api/v1/workers`) and issue a token for its actor, then start the
 controller with `XENIA_MONTI_URL` (Monti's origin: HTTPS, or HTTP on loopback)
-and `XENIA_MONTI_TOKEN` (that token).
+and `XENIA_MONTI_TOKEN` (that token). `run-controller.sh` reads the token from
+`monti-token` in the data directory when the variable is not set, so a
+controller run as a launch agent gets it without putting it in the agent.
 
 `POST /api/jobs` with `monti_ticket_id` then claims the ticket in Monti and
 records the new job as its run (`PUT /api/v1/tickets/{id}/run`) before the job
