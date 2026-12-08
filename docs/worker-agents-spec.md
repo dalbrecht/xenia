@@ -80,7 +80,8 @@ paused and whose next poll is due. An agent is skipped when its node is offline
    the database lock, as in #19.
 2. Take the first ticket whose Monti project matches a Xenia project and that
    is not in cooldown. A match is an exact project name, which is the rule the
-   phone app already uses. Tickets that don't match are counted and shown as
+   phone app already uses, or the Xenia project's `name/repository`, since
+   Monti names imported projects `owner/repo` and a Xenia name can't hold `/`. Tickets that don't match are counted and shown as
    **skipped: no Xenia project** without being claimed.
 3. Create the job through the same path as `POST /api/jobs` with
    `monti_ticket_id`, using the agent's token. Claim, run link, heartbeats and
