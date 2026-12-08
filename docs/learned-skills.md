@@ -1,6 +1,6 @@
 # Learned skills
 
-- **Status:** Accepted (controller and worker); review screen in progress
+- **Status:** Accepted
 - **Date:** 2026-12-08
 - **Related:** #22, [worker agents](worker-agents-spec.md), [always-on agents](always-on-agents.md)
 
@@ -73,6 +73,14 @@ network access or credentials to do it.
    `.agents/skills/<name>/` and commits it. The PWA starts it as New work; the
    run's draft pull request is reviewed like any other.
 
+## Screens
+
+Proposals lead **Attention** (Approve, Reject, or Review and edit, which can
+also widen a new skill to all projects). Approved skills are listed under
+**Learned skills** on **Agents** with Copy to repo, which opens New work with the
+export prompt, and Retire skill. Records: ruling `learned-skills`, flow
+`learned-skill`.
+
 ## Limits and checks
 
 | Limit | Value |
@@ -97,8 +105,6 @@ and skips the whole feature.
 
 ## Not yet
 
-- The PWA review screen (Attention entry and a Skills section) lands in its own
-  PR with UI-Jig records.
 - Per-agent scope. Skills are per project or for all projects; the proposing
   run is recorded, so per-agent scope can be added without migrating data.
 - Supporting files (`references/`, `scripts/`). A learned skill is one

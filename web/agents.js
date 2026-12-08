@@ -1,6 +1,6 @@
 // Durable agent controls, using the existing authenticated API and page chrome.
 const AgentUI = (() => {
-  let data = {agents:[], tasks:[], messages:[], workers:[]}, activeAgent = null, activeTask = null;
+  let data = {agents:[], tasks:[], messages:[], workers:[], skills:{skills:[],proposals:[]}}, activeAgent = null, activeTask = null;
   let details = null, before = null, pages = [], taskBefore = null, taskPages = [], detailBefore = null, detailPages = [], attentionBefore = null, attentionPages = [];
   let sourceSecret = null, mutations = 0, holdUntil = 0;
   let sources = [], generation = 0, request = 0, shownMachines = [];
@@ -8,7 +8,7 @@ const AgentUI = (() => {
   const e = value => escapeHtml(value);
   const parse = value => typeof value === 'string' ? JSON.parse(value) : value;
   const date = value => new Date(value * 1000).toLocaleString();
-  function reset() { generation++; request++; data={agents:[],tasks:[],messages:[],workers:[]};activeAgent=null;activeTask=null;details=null;before=null;pages=[];taskBefore=null;taskPages=[];detailBefore=null;detailPages=[];attentionBefore=null;attentionPages=[];sources=[];sourceSecret=null; }
+  function reset() { generation++; request++; data={agents:[],tasks:[],messages:[],workers:[],skills:{skills:[],proposals:[]}};activeAgent=null;activeTask=null;details=null;before=null;pages=[];taskBefore=null;taskPages=[];detailBefore=null;detailPages=[];attentionBefore=null;attentionPages=[];sources=[];sourceSecret=null; }
   async function refresh(mode) {
     const current=++request, gen=generation;
     const listed=await api('agents/list',{before,selected:activeAgent});
@@ -16,15 +16,16 @@ const AgentUI = (() => {
     if(listed.pinned)listed.agents.push(listed.pinned);
     if(activeAgent&&!listed.agents.some(a=>a.id===activeAgent)){activeAgent=null;activeTask=null;details=null;}
     activeAgent ||= listed.agents[0]?.id || null;
-    const [tasks,messages,newSources,workers] = await Promise.all([
+    const [tasks,messages,newSources,workers,skills] = await Promise.all([
       activeAgent ? api('agents/tasks',{agent_id:activeAgent,before:taskBefore}) : [],
       api('agents/outbox',{before:attentionBefore}),
       activeAgent ? api('agents/sources',{agent_id:activeAgent}) : [],
-      mode==='agents' ? api('worker-agents').then(r=>r.agents) : data.workers
+      mode==='agents' ? api('worker-agents').then(r=>r.agents) : data.workers,
+      api('skills')
     ]);
     const detail=activeTask ? await api('agents/detail',{id:activeTask,before:detailBefore}) : null;
     if(gen!==generation||current!==request||!handles(view))return;
-    const next={...listed,tasks,messages,workers}; const machines=(state.nodes||[]).map(n=>[n.id,n.name]);const changed=JSON.stringify([data,details,sources,shownMachines])!==JSON.stringify([next,detail,newSources,machines]);shownMachines=machines;
+    const next={...listed,tasks,messages,workers,skills}; const machines=(state.nodes||[]).map(n=>[n.id,n.name]);const changed=JSON.stringify([data,details,sources,shownMachines])!==JSON.stringify([next,detail,newSources,machines]);shownMachines=machines;
     data=next;details=detail;sources=newSources;
     if(changed||!$('#content [data-agent-surface]'))renderWhenNotEditing();
   }
@@ -60,11 +61,29 @@ const AgentUI = (() => {
       ${rows||'<div class="empty"><h3>No Monti workers yet</h3><p>Register a worker in Monti, issue it a token, then add it here.</p></div>'}
       <details><summary>Add a Monti worker</summary><form data-aon-worker-create><label>Worker name<input name="name" required maxlength="80"></label><label>Machine<select name="node_id" required>${nodes.map(n=>`<option value="${e(n.id)}">${e(n.name)}</option>`).join('')}</select></label><label>Runner<select name="runner"><option value="claude">Claude Code</option><option value="codex">Codex</option></select></label><label>Monti worker token<input name="monti_token" type="password" autocomplete="off" required></label><label>Worker instructions<textarea name="instructions" maxlength="20000" placeholder="Optional guidance placed before every ticket"></textarea></label>${limits(null)}<p class="form-help">In Monti, register a worker for this machine with the resource tags it should take, then issue its actor a write token. Monti decides which tickets this worker is offered.</p><button class="primary">Add worker</button></form></details>`;
   }
+  // Learned skills: proposals wait in Attention; approved skills are listed on Agents.
+  const runnerName=r=>r==='claude'?'Claude Code':r==='codex'?'Codex':'An agent';
+  function skillsReview() {
+    const rows=data.skills.proposals.map(p=>{
+      const change=p.base_version?`Changes version ${e(p.base_version)}`:'New skill';
+      const stale=p.stale?`<p class="error">${p.current?`This skill is now at version ${e(p.current.version)}, so this edit is out of date. Reject it; a later run can refine the current version.`:'This skill was retired or replaced after the run proposed it. Reject it.'}</p>`:'';
+      return `<article class="project-card" data-skill-proposal="${e(p.id)}"><h3>${e(p.name)}</h3><p>${change} · ${e(p.project||'Unknown project')}</p><p>${e(p.description)}</p>${p.reason?`<p class="form-help">Why: ${e(p.reason)}</p>`:''}<p class="form-help">From a ${e(runnerName(p.runner))} run on ${e(p.node_id)}: ${e((p.job_prompt||'').slice(0,120))}</p>${stale}
+      ${p.current?`<details><summary>Current version ${e(p.current.version)}</summary><pre>${e(p.current.body)}</pre></details>`:''}
+      <details><summary>Review and edit</summary><form data-aon-skill-decide="${e(p.id)}"><label>Description<input name="description" required maxlength="400" value="${e(p.description)}"></label><label>Skill text<textarea name="body" required maxlength="16384" rows="12">${e(p.body)}</textarea></label>${p.base_version?'':'<label><input type="checkbox" name="all_projects"> Use in all projects</label>'}<button class="primary" ${p.stale?'disabled':''}>Approve edited skill</button></form></details>
+      <div class="actions"><button class="primary" data-skill-approve="${e(p.id)}" ${p.stale?'disabled':''}>Approve</button><button class="secondary" data-skill-reject="${e(p.id)}">Reject</button></div></article>`;}).join('');
+    return rows?`<div class="section-heading"><div><h2>Skills to review</h2><p>Agents proposed these from their runs. Nothing changes until you approve.</p></div></div>${rows}`:'';
+  }
+  function skillsLibrary() {
+    const rows=data.skills.skills.map(s=>`<article class="project-card" data-skill-row="${e(s.id)}"><h3>${e(s.name)}</h3><p>Version ${e(s.version)} · ${e(s.project||'All projects')} · used in ${e(s.uses)} ${s.uses===1?'run':'runs'}</p><p>${e(s.description)}</p>
+      <details><summary>Skill text</summary><pre>${e(s.body)}</pre></details>
+      <div class="actions"><button class="secondary" data-skill-export="${e(s.id)}">Copy to repo</button><button class="secondary" data-skill-retire="${e(s.id)}">Retire skill</button></div></article>`).join('');
+    return `<div class="section-heading"><div><h2>Learned skills</h2><p>Approved procedures that every later run on the project gets, for Claude Code and Codex.</p></div></div>${rows||'<div class="empty"><h3>No learned skills yet</h3><p>Agents propose skills after successful runs. Review them in Attention.</p></div>'}`;
+  }
   function render() {
     const surface=$('[data-agent-surface]');
     const drafts=surface?.dataset.agentContext===(activeAgent||'') && surface?.dataset.taskContext===(activeTask||'') ? [...surface.querySelectorAll('form[data-dirty="true"]')].filter(f=>!f.dataset.busy).map(f=>({attribute:[...f.attributes].find(a=>a.name.startsWith('data-aon-')),fields:[...f.elements].filter(x=>x.name).map(x=>({name:x.name,value:x.value,checked:x.checked}))})) : [];
     if(view==='attention') {
-      $('#content').innerHTML=`<div data-agent-surface data-agent-context="${e(activeAgent||'')}" data-task-context="${e(activeTask||'')}"><div class="section-heading"><div><h2>Needs attention</h2><p>Outcomes and requests from your background agents.</p></div></div>${data.messages.slice(0,25).map(m=>`<article class="project-card"><strong>${e(m.kind)} · ${e(date(m.created))}</strong><pre>${e(m.body)}</pre><div class="actions"><button class="primary" data-open-task="${e(m.task_id)}">Open task</button><button class="secondary" data-ack="${e(m.id)}">Mark read</button></div></article>`).join('')||'<div class="empty"><h3>Nothing needs your attention</h3><p>Routine agent checks can finish quietly.</p></div>'}${pager('attention',data.messages.length>25,attentionPages)}</div>`;
+      $('#content').innerHTML=`<div data-agent-surface data-agent-context="${e(activeAgent||'')}" data-task-context="${e(activeTask||'')}">${skillsReview()}<div class="section-heading"><div><h2>Needs attention</h2><p>Outcomes and requests from your background agents.</p></div></div>${data.messages.slice(0,25).map(m=>`<article class="project-card"><strong>${e(m.kind)} · ${e(date(m.created))}</strong><pre>${e(m.body)}</pre><div class="actions"><button class="primary" data-open-task="${e(m.task_id)}">Open task</button><button class="secondary" data-ack="${e(m.id)}">Mark read</button></div></article>`).join('')||'<div class="empty"><h3>Nothing needs your attention</h3><p>Routine agent checks can finish quietly.</p></div>'}${pager('attention',data.messages.length>25,attentionPages)}</div>`;
     } else {
       const agent=data.agents.find(a=>a.id===activeAgent), policy=agent?parse(agent.policy):{};
       $('#content').innerHTML=`<div data-agent-surface data-agent-context="${e(activeAgent||'')}" data-task-context="${e(activeTask||'')}"><div class="section-heading"><div><h2>Standing agents</h2><p>Agents wake for events, do bounded work, then sleep.</p></div></div>
@@ -73,7 +92,7 @@ const AgentUI = (() => {
         <details><summary>Instructions and coordination policy</summary><p>Node and runner permissions remain the execution boundary. Exact pending tool-call suspension and provider cost caps are unavailable.</p><form data-aon-policy><label>Standing instructions<textarea name="instructions" required maxlength="16000">${e(agent.instructions)}</textarea></label>${['max_runs_per_day','max_concurrent','min_wake_seconds','run_timeout_seconds','quiet_start_utc','quiet_end_utc','digest_seconds'].map(k=>`<label>${e(k.replaceAll('_',' '))}<input name="${k}" type="number" value="${policy[k]}" required></label>`).join('')}${['allow_memory','allow_timers','allow_messages'].map(k=>`<label><input type="checkbox" name="${k}" ${policy[k]?'checked':''}> ${e(k.replaceAll('_',' '))}</label>`).join('')}<button class="secondary">Save instructions and policy</button></form></details>
         <details ${sourceSecret?'open':''}><summary>Event sources</summary><p>Source credentials can append events to this agent's tasks. Copy a newly created credential once and keep it private.</p>${sources.map(s=>`<div class="actions"><span>${e(s.name)} · ${s.revoked?'Revoked':'Active'}</span>${s.revoked?'':`<button class="secondary" data-source-revoke="${e(s.id)}">Revoke source</button>`}</div>`).join('')}<form data-aon-source><label>Source name<input name="name" required maxlength="128"></label><button class="secondary">Create source credential</button></form><div data-source-secret>${sourceSecret?`<label>Copy credential now<textarea readonly autocomplete="off" aria-label="Copy credential now">${e(sourceSecret)}</textarea></label>`:''}</div></details>
         <form data-aon-task><label>Task objective<textarea name="objective" required maxlength="16000" placeholder="Watch CI for this change and report when it needs attention"></textarea></label><button class="primary">Start task</button></form></section>
-        <div class="agent-list">${data.tasks.slice(0,25).map(t=>`<button class="secondary" data-task="${e(t.id)}">${e(t.objective.slice(0,90))} · ${e(t.state)}</button>`).join('')}</div>${pager('tasks',data.tasks.length>25,taskPages)}${taskDetail()}`:''}${workersSection()}</div>`;
+        <div class="agent-list">${data.tasks.slice(0,25).map(t=>`<button class="secondary" data-task="${e(t.id)}">${e(t.objective.slice(0,90))} · ${e(t.state)}</button>`).join('')}</div>${pager('tasks',data.tasks.length>25,taskPages)}${taskDetail()}`:''}${workersSection()}${skillsLibrary()}</div>`;
     }
     bind();
     for(const draft of drafts){
@@ -102,6 +121,15 @@ const AgentUI = (() => {
     const worker=async(id,action,body={})=>{await api(`worker-agents/${encodeURIComponent(id)}${action?'/'+action:''}`,body);await refresh(view);};
     bindAll('[data-worker-pause]',el=>worker(el.dataset.workerPause,el.dataset.paused==='true'?'resume':'pause'));
     bindAll('[data-worker-delete]',el=>{if(window.confirm('Delete this Monti worker? Its Monti worker and token are not changed.'))return worker(el.dataset.workerDelete,'delete');});
+    const skill=async(route,body)=>{await api('skills/'+route,body);await refresh(view);};
+    bindAll('[data-skill-approve]',el=>skill('decide',{id:el.dataset.skillApprove,decision:'approve'}));
+    bindAll('[data-skill-reject]',el=>skill('decide',{id:el.dataset.skillReject,decision:'reject'}));
+    bindAll('[data-skill-retire]',el=>{if(window.confirm('Retire this skill? Later runs stop getting it; its history is kept.'))return skill('retire',{id:el.dataset.skillRetire});});
+    bindAll('[data-skill-export]',async el=>{
+      // Why: copying into the repository is ordinary work, so it goes through New work and its pull request.
+      const exported=await api('skills/export',{id:el.dataset.skillExport});const form=$('#jobform');
+      form.reset();form.elements.project_id.innerHTML=state.projects.map(p=>`<option value="${e(p.id)}">${e(p.name)} / ${e(p.repository)}</option>`).join('');if(exported.project_id)form.elements.project_id.value=exported.project_id;form.elements.prompt.value=exported.prompt;form.elements.project_id.dispatchEvent(new Event('change'));$('#compose').showModal();
+    });
     bindAll('[data-timer]',el=>update('timer-state',{id:el.dataset.timer,state:el.dataset.state}));
     bindAll('[data-source-revoke]',el=>update('revoke-source',{id:el.dataset.sourceRevoke}));
     bindAll('[data-open-task]',async el=>{
@@ -125,6 +153,7 @@ const AgentUI = (() => {
     const numbers=v=>({...v,max_concurrent:Number(v.max_concurrent),poll_seconds:Number(v.poll_seconds)});
     form('[data-aon-worker-create]',async(v,el)=>{await api('worker-agents',numbers(v));el.reset();});
     document.querySelectorAll('[data-aon-worker-edit]').forEach(el=>form(`[data-aon-worker-edit="${CSS.escape(el.dataset.aonWorkerEdit)}"]`,v=>{const body=numbers(v);if(!body.monti_token)delete body.monti_token;return api(`worker-agents/${encodeURIComponent(el.dataset.aonWorkerEdit)}`,body);}));
+    document.querySelectorAll('[data-aon-skill-decide]').forEach(el=>form(`[data-aon-skill-decide="${CSS.escape(el.dataset.aonSkillDecide)}"]`,v=>api('skills/decide',{id:el.dataset.aonSkillDecide,decision:'approve',description:v.description,body:v.body,all_projects:v.all_projects==='on'})));
     form('[data-aon-task]',async(v,el)=>{const created=await api('agents/task',{agent_id:displayedAgent,objective:v.objective,request_id:el.dataset.requestId||=(crypto.randomUUID())});if(activeAgent===displayedAgent)activeTask=created.id;el.reset();delete el.dataset.requestId;});
     form('[data-aon-event]',async(v,el)=>{await api('agents/event',{task_id:displayedTask,source_id:el.dataset.requestId||=(crypto.randomUUID()),payload:{message:v.message}});el.reset();delete el.dataset.requestId;});
     form('[data-aon-memory]',v=>api('agents/memory',{...v,task_id:displayedTask,version:Number(v.version)}));

@@ -70,6 +70,7 @@ Reached from:
 
 Used in flows:
 
+- [Review a learned skill](../flows/learned-skill.md)
 - [Add a Monti worker](../flows/monti-worker.md)
 - [Operate a standing agent](../flows/standing-agent.md)
 
@@ -104,7 +105,7 @@ Used in flows:
 
 ### Attention (`workspace.attention`)
 
-- Purpose: Review operator outcomes and acknowledge notifications.
+- Purpose: Review proposed skills and operator outcomes, and acknowledge notifications.
 - Presentation: root
 - Status: shipped
 - Platforms: web
@@ -139,6 +140,7 @@ Reached from:
 
 Used in flows:
 
+- [Review a learned skill](../flows/learned-skill.md)
 - [Operate a standing agent](../flows/standing-agent.md)
 
 ### Conversations (`workspace.conversations`)
@@ -369,6 +371,7 @@ Reached from:
 
 Used in flows:
 
+- [Review a learned skill](../flows/learned-skill.md)
 - [Run and supervise work](../flows/run-work.md)
 
 ### Connect (`access.connect`)

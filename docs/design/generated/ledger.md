@@ -12,6 +12,7 @@ One row per pattern. Read its row before changing the UI it names.
 | [Controller sign-in](../rulings/controller-sign-in.md) | system | ✓ | n/a | n/a | 5 | - |
 | [Design tokens](../rulings/tokens.md) | split | ✓ | ✓ | ✓ | 3 | - |
 | [Execution history](../rulings/execution-history.md) | system | ✓ | n/a | n/a | 4 | - |
+| [Learned skills](../rulings/learned-skills.md) | split | ✓ | n/a | n/a | 2 | - |
 | [Monti workers](../rulings/monti-workers.md) | split | ✓ | n/a | n/a | 2 | - |
 | [New work](../rulings/new-work.md) | system | ✓ | n/a | n/a | 1 | - |
 | [Offline controller](../rulings/offline-controller.md) | system | ✓ | n/a | n/a | 1 | - |
@@ -46,6 +47,12 @@ One row per pattern. Read its row before changing the UI it names.
 - Web controller: Conversations list executions and their turns in bounded pages, oldest turns on request. A follow-up goes only to the latest turn. Each job shows its outcome and its worktree state as separate badges.
 - macOS worker: n/a: the controller runs in the browser; the macOS app only configures a worker
 - Windows worker: n/a: the controller runs in the browser; the Windows app only configures a worker
+
+### Learned skills
+
+- Web controller: Proposed skills lead the Attention screen as cards with the skill name, whether it is new or changes a version, the project, the reason, and the run it came from, with Approve and Reject. Review and edit opens the description and skill text for editing before approval. Approved skills are listed on the Agents screen with version, project and use count, with Copy to repo and Retire skill.
+- macOS worker: n/a: the desktop worker apps do not show controller agents
+- Windows worker: n/a: the desktop worker apps do not show controller agents
 
 ### Monti workers
 

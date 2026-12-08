@@ -20,6 +20,10 @@ Use Airframe semantic colors; retain the existing light appearance.
 
 Conversations list executions and their turns in bounded pages, oldest turns on request. A follow-up goes only to the latest turn. Each job shows its outcome and its worktree state as separate badges.
 
+### [Learned skills](../../rulings/learned-skills.md)
+
+Proposed skills lead the Attention screen as cards with the skill name, whether it is new or changes a version, the project, the reason, and the run it came from, with Approve and Reject. Review and edit opens the description and skill text for editing before approval. Approved skills are listed on the Agents screen with version, project and use count, with Copy to repo and Retire skill.
+
 ### [Monti workers](../../rulings/monti-workers.md)
 
 List Monti workers on the Agents screen with a status chip, the last poll note and any pause reason; add and edit them in inline forms. The Monti token is entered as a password and shown only as its last four characters.

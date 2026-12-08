@@ -20,6 +20,10 @@ Use generated worker spacing and native semantic colors.
 
 n/a: the controller runs in the browser; the macOS app only configures a worker
 
+### [Learned skills](../../rulings/learned-skills.md)
+
+n/a: the desktop worker apps do not show controller agents
+
 ### [Monti workers](../../rulings/monti-workers.md)
 
 n/a: the desktop worker apps do not show controller agents
