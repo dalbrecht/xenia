@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.0](https://github.com/dalbrecht/xenia/compare/v0.2.0...v0.3.0) (2026-12-08)
+
+
+### Features
+
+* **auth:** sign browsers in from their Tailscale login ([#41](https://github.com/dalbrecht/xenia/issues/41)) ([481b3f7](https://github.com/dalbrecht/xenia/commit/481b3f7eb440b9eee94a1459c0d0365f60664dc9))
+* **nodes:** approve a waiting worker with one click ([#39](https://github.com/dalbrecht/xenia/issues/39)) ([0e81622](https://github.com/dalbrecht/xenia/commit/0e816222a4951a5069813d1d1f1827060c9254a7))
+
 ## [0.2.0](https://github.com/dalbrecht/xenia/compare/v0.1.0...v0.2.0) (2026-12-08)
 
 
