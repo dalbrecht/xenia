@@ -15,6 +15,7 @@ One row per pattern. Read its row before changing the UI it names.
 | [Learned skills](../rulings/learned-skills.md) | split | ✓ | n/a | n/a | 2 | - |
 | [Monti workers](../rulings/monti-workers.md) | split | ✓ | n/a | n/a | 2 | - |
 | [New work](../rulings/new-work.md) | system | ✓ | n/a | n/a | 1 | - |
+| [Node queues](../rulings/node-queues.md) | split | ✓ | n/a | n/a | 2 | - |
 | [Offline controller](../rulings/offline-controller.md) | system | ✓ | n/a | n/a | 1 | - |
 | [Operator approvals](../rulings/operator-approvals.md) | system | ✓ | n/a | n/a | 2 | - |
 | [Phone pairing](../rulings/phone-pairing.md) | system | ✓ | n/a | n/a | 1 | - |
@@ -68,6 +69,14 @@ Latest amendment 2026-12-08: Automatic pickup is opt-in per project (a checkbox 
 - Web controller: New work opens from the toolbar on every view and width as a dialog that picks a project and its execution environment, then takes a task prompt and starts the work.
 - macOS worker: n/a: the controller runs in the browser; the macOS app only configures a worker
 - Windows worker: n/a: the controller runs in the browser; the Windows app only configures a worker
+
+### Node queues
+
+- Web controller: The node page's Queues tab explains Allowed on this machine (the ceiling, set on the machine) and the Off/On/Auto queue in two cards above Queues on this node: each project with Allowed here, one queue select, automatic runs today and the last change (who and how long ago, or the project default). A project the machine blocks says to allow it there and one it has not checked out says to assign and prepare it, with no control. Runs at a time is a stepper within the machine maximum. Every queue on every machine is a projects-by-machines grid with the same select in each cell, an Apply per project for every machine, and Set every queue to with Apply to all; skipped cells are counted in the status line. Off stops new shared work only; a project-wide Automatic pickup change resets per-machine On and Auto but keeps Off.
+- macOS worker: n/a: the panel's Queues control ships with the menu bar app, under @ruling:worker-panel
+- Windows worker: n/a: the flyout's Queues control ships with the tray app, under @ruling:worker-panel
+
+Latest amendment 2026-12-08: Built for web: the Queues tab and the every-machine grid. Off stops new shared work only, so follow-ups still reach their worktree; changing project-wide Automatic pickup resets per-machine On and Auto but keeps Off. The panel's control moves to the worker-panel ruling (Don approved the phased plan 2026-12-08).
 
 ### Offline controller
 
@@ -133,17 +142,8 @@ Latest amendment 2026-12-08: Waiting workers show their code and are approved wi
 
 | Pattern | Owner | Web controller | macOS worker | Windows worker | Assertions | Open defects |
 | --- | --- | --- | --- | --- | --- | --- |
-| [Node queues](../rulings/node-queues.md) | split | · | · | · | 0 | - |
 | [Remote terminal](../rulings/remote-terminal.md) | split | · | · | · | 0 | - |
 | [Worker panel](../rulings/worker-panel.md) | split | n/a | · | · | 0 | - |
-
-### Node queues
-
-- Web controller: The node page's Queues tab explains Allowed here (read-only, set on the machine) and the queue setting above a table. Each project has one queue control with three values, Off, On and Auto, plus today's automatic runs, agents and the last change with who and where. A project blocked on the machine says to allow it there. Runs at a time is a stepper within the machine maximum. Every queue on every machine is a projects-by-machines grid with the same control in each cell, an Apply per project for every machine, and Set every queue to with Apply to all; cells a machine has not checked out or blocks are skipped and say so.
-- macOS worker: The panel's Queues list has one segmented control per project (Off, On, Auto) under a one-line legend, a Check out link for a project that is not checked out, and a note when the controller made the last change.
-- Windows worker: Same as macOS, in the tray flyout.
-
-Latest amendment 2026-12-08: Don asked that the controller can set every queue on every machine: the Queues tab gains a projects-by-machines grid with a per-project Apply and Apply to all. Off/On/Auto stays one control; he may later want only Auto.
 
 ### Remote terminal
 

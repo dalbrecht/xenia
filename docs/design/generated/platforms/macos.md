@@ -34,9 +34,7 @@ n/a: the controller runs in the browser; the macOS app only configures a worker
 
 ### [Node queues](../../rulings/node-queues.md)
 
-Status: proposed.
-
-The panel's Queues list has one segmented control per project (Off, On, Auto) under a one-line legend, a Check out link for a project that is not checked out, and a note when the controller made the last change.
+n/a: the panel's Queues control ships with the menu bar app, under @ruling:worker-panel
 
 ### [Offline controller](../../rulings/offline-controller.md)
 

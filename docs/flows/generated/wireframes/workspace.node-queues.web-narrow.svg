@@ -21,7 +21,7 @@
 <rect class="region" x="32" y="316" width="374" height="40" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
 <text class="label" x="40" y="340" font-size="12" font-family="system-ui, -apple-system, Segoe UI, sans-serif" fill="#2E3135">Node name and status</text>
 <text class="name" x="400" y="326" text-anchor="end" font-size="9" font-family="ui-monospace, Menlo, Consolas, monospace" fill="#5B5F66">header</text>
-<rect class="region" x="32" y="364" width="374" height="48" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
+<rect class="region" x="32" y="364" width="374" height="48" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1" stroke-dasharray="6 4"/>
 <text class="label" x="40" y="377" font-size="12" font-family="system-ui, -apple-system, Segoe UI, sans-serif" fill="#2E3135">node-actions</text>
 <text class="name" x="400" y="374" text-anchor="end" font-size="9" font-family="ui-monospace, Menlo, Consolas, monospace" fill="#5B5F66">node-actions</text>
 <rect class="region" x="36" y="380" width="179" height="28" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
@@ -37,9 +37,9 @@
 <text class="label" x="44" y="458" font-size="12" font-family="system-ui, -apple-system, Segoe UI, sans-serif" fill="#2E3135">Inventory</text>
 <rect class="item" x="129.5" y="436" width="85.5" height="36" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
 <text class="label" x="137.5" y="458" font-size="12" font-family="system-ui, -apple-system, Segoe UI, sans-serif" fill="#2E3135">Queues</text>
-<rect class="item" x="223" y="436" width="85.5" height="36" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
+<rect class="item" x="223" y="436" width="85.5" height="36" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1" stroke-dasharray="6 4"/>
 <text class="label" x="231" y="458" font-size="12" font-family="system-ui, -apple-system, Segoe UI, sans-serif" fill="#2E3135">Terminal</text>
-<rect class="item" x="316.5" y="436" width="85.5" height="36" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
+<rect class="item" x="316.5" y="436" width="85.5" height="36" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1" stroke-dasharray="6 4"/>
 <text class="label" x="324.5" y="458" font-size="12" font-family="system-ui, -apple-system, Segoe UI, sans-serif" fill="#2E3135">Activity</text>
 <rect class="region" x="32" y="484" width="374" height="102.5" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
 <text class="label" x="40" y="497" font-size="12" font-family="system-ui, -apple-system, Segoe UI, sans-serif" fill="#2E3135">What Allowed here and the queue mean</text>

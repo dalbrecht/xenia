@@ -34,9 +34,7 @@ New work opens from the toolbar on every view and width as a dialog that picks a
 
 ### [Node queues](../../rulings/node-queues.md)
 
-Status: proposed.
-
-The node page's Queues tab explains Allowed here (read-only, set on the machine) and the queue setting above a table. Each project has one queue control with three values, Off, On and Auto, plus today's automatic runs, agents and the last change with who and where. A project blocked on the machine says to allow it there. Runs at a time is a stepper within the machine maximum. Every queue on every machine is a projects-by-machines grid with the same control in each cell, an Apply per project for every machine, and Set every queue to with Apply to all; cells a machine has not checked out or blocks are skipped and say so.
+The node page's Queues tab explains Allowed on this machine (the ceiling, set on the machine) and the Off/On/Auto queue in two cards above Queues on this node: each project with Allowed here, one queue select, automatic runs today and the last change (who and how long ago, or the project default). A project the machine blocks says to allow it there and one it has not checked out says to assign and prepare it, with no control. Runs at a time is a stepper within the machine maximum. Every queue on every machine is a projects-by-machines grid with the same select in each cell, an Apply per project for every machine, and Set every queue to with Apply to all; skipped cells are counted in the status line. Off stops new shared work only; a project-wide Automatic pickup change resets per-machine On and Auto but keeps Off.
 
 ### [Offline controller](../../rulings/offline-controller.md)
 

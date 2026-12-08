@@ -41,6 +41,7 @@ mod learned_skills;
 mod live_feed;
 mod machine_inventory;
 mod monti_link;
+mod node_queues;
 mod notify;
 mod pairing;
 mod policy;
@@ -216,6 +217,7 @@ fn setup(path: &str) -> Result<Connection, String> {
     always_on::setup(&db)?;
     host_metrics::setup(&db)?;
     machine_inventory::setup(&db)?;
+    node_queues::setup(&db)?;
     job_messages::setup(&db)?;
     job_diffs::setup(&db)?;
     github_runners::setup(&db)?;
@@ -391,6 +393,9 @@ fn api_locked(db: &Db, method: &Method, path: &str, v: Value) -> Result<Value, S
         return Ok(result);
     }
     if let Some(result) = host_metrics::handle(&db, method, path, now())? {
+        return Ok(result);
+    }
+    if let Some(result) = node_queues::handle(&db, method, path, &v, now())? {
         return Ok(result);
     }
     if let Some(result) = machine_inventory::handle(&db, method, path, &v, now())? {
@@ -591,6 +596,9 @@ fn api_locked(db: &Db, method: &Method, path: &str, v: Value) -> Result<Value, S
                         "Selected node does not report a usable checkout for this repository"
                             .into(),
                     );
+                }
+                if node_queues::mode(&db, n, project)? == node_queues::Mode::Off {
+                    return Err("This project's queue is Off on the selected node; set it to On in the node's Queues tab".into());
                 }
             }
             // `_job_id` is set only by `monti_link::prepare`, which strips any a client sends.
@@ -862,7 +870,7 @@ fn api_locked(db: &Db, method: &Method, path: &str, v: Value) -> Result<Value, S
                 return Ok(Value::Null);
             }
             let rs: Vec<String> = serde_json::from_str(&runners).unwrap_or_default();
-            let mut stmt=db.prepare("SELECT j.id,p.name,p.repository,j.prompt,j.runner,j.worktree,j.branch,j.session_id,j.project_id FROM jobs j JOIN projects p ON p.id=j.project_id WHERE j.state='queued' AND (j.node_id IS NULL OR j.node_id=?1) ORDER BY j.created,j.rowid").map_err(|e|e.to_string())?;
+            let mut stmt=db.prepare("SELECT j.id,p.name,p.repository,j.prompt,j.runner,j.worktree,j.branch,j.session_id,j.project_id,j.node_id IS NOT NULL FROM jobs j JOIN projects p ON p.id=j.project_id WHERE j.state='queued' AND (j.node_id IS NULL OR j.node_id=?1) ORDER BY j.created,j.rowid").map_err(|e|e.to_string())?;
             let candidates = stmt
                 .query_map([node], |r| {
                     Ok((
@@ -875,6 +883,7 @@ fn api_locked(db: &Db, method: &Method, path: &str, v: Value) -> Result<Value, S
                         r.get::<_, Option<String>>(6)?,
                         r.get::<_, Option<String>>(7)?,
                         r.get::<_, String>(8)?,
+                        r.get::<_, bool>(9)?,
                     ))
                 })
                 .map_err(|e| e.to_string())?
@@ -888,6 +897,8 @@ fn api_locked(db: &Db, method: &Method, path: &str, v: Value) -> Result<Value, S
                         && always_on::worker_supports(&db, node, &x.0)
                         && provisioning::runner_ready(&db, node, &x.8, &x.4)
                         && eligible.iter().any(|p| p.as_str() == Some(&x.8))
+                        // Off still runs work sent to this node by name (follow-ups need their worktree).
+                        && (x.9 || node_queues::mode(&db, node, &x.8).ok() != Some(node_queues::Mode::Off))
                 })
                 .collect();
             let projects: Vec<&str> = runnable.iter().map(|x| x.8.as_str()).collect();
@@ -895,7 +906,7 @@ fn api_locked(db: &Db, method: &Method, path: &str, v: Value) -> Result<Value, S
             let Some(chosen) = compute_share::pick(&db, now(), &projects)? else {
                 return Ok(Value::Null);
             };
-            let (job, project, repo, prompt, runner, worktree, branch, session, project_id) =
+            let (job, project, repo, prompt, runner, worktree, branch, session, project_id, _) =
                 runnable.swap_remove(chosen);
             let environment = provisioning::job_environment(&db, &job, &project_id, node)?;
             let fork_base: Option<String> = db
@@ -3347,6 +3358,75 @@ mod tests {
             "tool",
             &json!({"request":{"tool_name":"Bash","input":{"command":" "}}})
         ));
+    }
+
+    #[test]
+    fn an_off_queue_takes_no_new_work_until_it_is_turned_back_on() {
+        let db = Arc::new(Mutex::new(setup(":memory:").unwrap()));
+        api(
+            &db,
+            &Method::POST,
+            "/api/heartbeat",
+            json!({"id":"node","name":"node","capacity":2,"runners":["codex"],"instance_id":"one"}),
+        )
+        .unwrap();
+        let project = api(
+            &db,
+            &Method::POST,
+            "/api/projects",
+            json!({"name":"project","repository":"repo"}),
+        )
+        .unwrap()["id"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        api(
+            &db,
+            &Method::POST,
+            "/api/eligibility",
+            json!({"id":"node","instance_id":"one","eligible":[project]}),
+        )
+        .unwrap();
+        api(
+            &db,
+            &Method::POST,
+            "/api/nodes/queue",
+            json!({"node_id":"node","project_id":project,"mode":"off"}),
+        )
+        .unwrap();
+        let shared = api(
+            &db,
+            &Method::POST,
+            "/api/jobs",
+            json!({"project_id":project,"runner":"codex","prompt":"work"}),
+        )
+        .unwrap();
+        let claim = || {
+            api(
+                &db,
+                &Method::POST,
+                "/api/claim",
+                json!({"id":"node","instance_id":"one","claim_id":id(),"eligible":[project]}),
+            )
+            .unwrap()
+        };
+        assert!(claim().is_null());
+        let error = api(
+            &db,
+            &Method::POST,
+            "/api/jobs",
+            json!({"project_id":project,"runner":"codex","prompt":"work","node_id":"node"}),
+        )
+        .unwrap_err();
+        assert!(error.contains("Queues tab"), "{error}");
+        api(
+            &db,
+            &Method::POST,
+            "/api/nodes/queue",
+            json!({"node_id":"node","project_id":project,"mode":"on"}),
+        )
+        .unwrap();
+        assert_eq!(claim()["id"], shared["id"]);
     }
 
     #[test]

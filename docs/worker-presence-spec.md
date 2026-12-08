@@ -30,11 +30,18 @@ controller can open a terminal on any worker.
   `apps/windows-worker` a tray companion over the control channel. They install
   and update the service and never host the engine, so quitting them stops no
   run.
-- **Queues.** Allowed here (machine only, the ceiling) and one queue control
+- **Queues (controller side built).** Allowed here (machine only, the ceiling) and one queue control
   per project with three values, set from either side: Off, On (takes work sent
   to it) and Auto (its Monti worker also picks up ready tickets, the existing
   opt-in). The controller can set every queue on every machine, one cell, one
   project across machines, or all at once. The controller never grants past the machine, as in `src/policy.rs`.
+  `POST /api/nodes/queues` reads the grid (projects, nodes and one cell per pair with
+  `mode`, `state` ready/blocked/not_checked_out and the last change); `POST
+  /api/nodes/queue {node_id?, project_id?, mode}` sets one cell, a project on every
+  machine (`node_id` null), a machine (`project_id` null) or everything, skipping
+  cells the machine blocks or has not checked out. A node with no setting follows the
+  project-wide Automatic pickup switch; Off stops new shared work but not follow-ups
+  sent to the node.
 - **Terminal.** Browser and worker both open WebSockets to the controller, which
   relays a PTY session. Off until allowed on the machine; Tailscale only; a
   sign-in no older than the terminal sign-in limit (a controller setting, 1 hour

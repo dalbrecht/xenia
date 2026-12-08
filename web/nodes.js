@@ -1,6 +1,7 @@
-// Node detail: what a worker machine reported about itself (Inventory tab).
+// Node detail: what a worker machine reported about itself (Inventory) and its queues (Queues).
 const NodeUI = (() => {
   let openId = null, data = null, shown = '', failure = '', request = 0, rescanning = false;
+  let tab = 'inventory', queues = null, queueNote = '', queueFailure = '';
   const e = value => escapeHtml(value);
   const gb = bytes => bytes == null ? null : `${Math.round(bytes / 1e9)} GB`;
   const ago = (then, now) => {
@@ -10,16 +11,16 @@ const NodeUI = (() => {
     if (seconds < 86400) return `${Math.round(seconds / 3600)} h ago`;
     return `${Math.round(seconds / 86400)} d ago`;
   };
-  function open(id) { openId = id; data = null; shown = ''; failure = ''; rescanning = false; load(); }
+  function open(id) { openId = id; data = null; shown = ''; failure = ''; rescanning = false; tab = 'inventory'; queues = null; queueNote = ''; queueFailure = ''; load(); }
   function close() { openId = null; data = null; shown = ''; failure = ''; request++; }
   async function load() {
     const id = openId, current = ++request;
     if (!id) return;
     try {
-      const next = await api('nodes/inventory', {node_id:id});
+      const [next, grid] = await Promise.all([api('nodes/inventory', {node_id:id}), api('nodes/queues', {})]);
       if (current !== request || id !== openId) return;
-      const key = JSON.stringify(next.inventory) + next.reported_at + next.rescan_requested_at;
-      data = next; failure = '';
+      const key = JSON.stringify(next.inventory) + next.reported_at + next.rescan_requested_at + JSON.stringify(grid.cells) + JSON.stringify(grid.nodes);
+      data = next; queues = grid; failure = '';
       if (next.rescan_requested_at == null) rescanning = false;
       if (key !== shown) { shown = key; renderWhenNotEditing(); }
     } catch (error) {
@@ -58,13 +59,62 @@ const NodeUI = (() => {
       + `<section class="inventory-table"><h3>Toolchains</h3>${tools.length ? `<div class="table-scroll"><table><thead><tr><th scope="col">Tool</th><th scope="col">Version</th><th scope="col">Location</th></tr></thead><tbody>${tools.map(t => `<tr><td>${e(t.name)}</td><td>${e(t.version || 'unknown')}</td><td class="path">${e(t.path)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="form-help">No known tools were found on the worker\'s PATH.</p>'}</section>`
       + `<section class="inventory-table"><h3>Checked-out repositories</h3><p class="form-help">Under ${e(inv.projects_root)}</p>${repos.length ? `<div class="table-scroll"><table><thead><tr><th scope="col">Project</th><th scope="col">Repository</th><th scope="col">Branch</th><th scope="col">State</th><th scope="col">Controller project</th></tr></thead><tbody>${repos.map(r => `<tr><td><strong>${e(r.project)}</strong></td><td>${e(r.repository)}<small class="path">${e(r.remote || 'no remote')}</small></td><td>${e(r.branch || 'unknown')}</td><td>${repositoryState(r)}</td><td>${linkedProject(r) ? 'Linked' : r.usable === false ? `<span class="form-help">Move it to ${e(r.project)}/${e(r.repository)} under the projects root to add it</span>` : `<button class="secondary" data-inventory-add="${e(r.project)}" data-repository="${e(r.repository)}">Add as project</button>`}</td></tr>`).join('')}</tbody></table></div>` : '<p class="form-help">No git checkouts were found.</p>'}</section>`;
   }
+
+  const MODES = [['off', 'Off'], ['on', 'On'], ['auto', 'Auto']];
+  const STATE_TEXT = {blocked: 'Blocked on the machine', not_checked_out: 'Not checked out'};
+  function modeSelect(value, label, attrs) {
+    return `<select class="queue-select" aria-label="${e(label)}" ${attrs}>${MODES.map(([v, t]) => `<option value="${v}"${v === value ? ' selected' : ''}>${t}</option>`).join('')}</select>`;
+  }
+  function cellFor(nodeId, projectId) { return (queues?.cells || []).find(c => c.node_id === nodeId && c.project_id === projectId); }
+  function lastChange(c) {
+    if (!c.updated) return '<span class="form-help">Default for the project</span>';
+    return `${e(c.updated_by === 'controller' ? 'Controller' : c.updated_by)} · ${e(ago(c.updated, queues.now))}`;
+  }
+  function queuesHtml(node) {
+    if (queueFailure && !queues) return `<p class="error" role="alert">${e(queueFailure)}</p>`;
+    if (!queues) return '<p class="form-help" role="status">Loading queues…</p>';
+    const policy = nodePolicy(node), max = policy.max_workers || 64;
+    const projects = queues.projects || [], nodes = queues.nodes || [];
+    const explain = `<div class="inventory-grid"><section class="inventory-card"><h3>Allowed on this machine</h3><p>The ceiling, set on the machine itself. The controller can turn a queue off or back on inside it, never past it.</p></section>`
+      + `<section class="inventory-card"><h3>Queue: Off, On, Auto</h3><p>Off takes no new work. On takes work you send. Auto also lets this node's Monti workers pick up ready tickets.</p></section></div>`;
+    const status = (queueFailure ? `<p class="error" role="alert">${e(queueFailure)}</p>` : '') + (queueNote ? `<p class="form-help" role="status">${e(queueNote)}</p>` : '');
+    const stepper = `<span class="queue-stepper">Runs at a time <button class="secondary" data-queue-capacity="-1" aria-label="Fewer runs at a time" ${node.capacity <= 1 ? 'disabled' : ''}>−</button><strong>${e(node.capacity)}</strong><button class="secondary" data-queue-capacity="1" aria-label="More runs at a time" ${node.capacity >= max ? 'disabled' : ''}>+</button><span class="form-help">machine max ${e(max)}</span></span>`;
+    const rows = projects.map(p => {
+      const c = cellFor(node.id, p.id) || {state: 'not_checked_out'};
+      const allowed = c.state === 'blocked' ? `<span class="inventory-warning">${STATE_TEXT.blocked}</span>` : c.state === 'not_checked_out' ? 'Not checked out' : 'Yes';
+      const control = c.state === 'ready' ? modeSelect(c.mode, `${p.name} queue`, `data-queue-node="${e(node.id)}" data-queue-project="${e(p.id)}"`)
+        : `<span class="form-help">${c.state === 'blocked' ? 'Allow it on the machine first' : 'Assign and prepare it in Projects first'}</span>`;
+      return `<tr><td><strong>${e(p.name)}</strong></td><td>${allowed}</td><td>${control}</td><td>${e(c.automatic_runs_today ?? 0)}</td><td>${c.state === 'ready' ? lastChange(c) : '—'}</td></tr>`;
+    }).join('');
+    const local = `<section class="inventory-table queue-table"><div class="queue-heading"><h3>Queues on this node</h3>${stepper}</div>${projects.length ? `<div class="table-scroll"><table><thead><tr><th scope="col">Project</th><th scope="col">Allowed here</th><th scope="col">Queue</th><th scope="col">Automatic runs today</th><th scope="col">Last change</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="form-help">No projects yet. Add one in Projects.</p>'}</section>`;
+    const gridRows = projects.map(p => `<tr><th scope="row">${e(p.name)}</th>${nodes.map(n => {
+      const c = cellFor(n.id, p.id);
+      return `<td>${c && c.state === 'ready' ? modeSelect(c.mode, `${p.name} on ${n.name}`, `data-queue-node="${e(n.id)}" data-queue-project="${e(p.id)}"`) : `<span class="form-help">${e(STATE_TEXT[c?.state] || 'Not checked out')}</span>`}</td>`;
+    }).join('')}<td><span class="queue-apply">${modeSelect('auto', `${p.name} on every machine`, `data-queue-row="${e(p.id)}"`)}<button class="secondary" data-queue-apply-row="${e(p.id)}">Apply</button></span></td></tr>`).join('');
+    const everything = `<section class="inventory-table queue-table"><div class="queue-heading"><div><h3>Every queue on every machine</h3><p class="form-help">Change one cell, a whole project, or everything at once. Machines that block a project or have not checked it out are skipped.</p></div><span class="queue-apply">Set every queue to ${modeSelect('auto', 'Every queue on every machine', 'data-queue-all')}<button class="secondary" data-queue-apply-all>Apply to all</button></span></div>`
+      + (projects.length && nodes.length ? `<div class="table-scroll"><table><thead><tr><th scope="col">Project</th>${nodes.map(n => `<th scope="col">${e(n.name)}</th>`).join('')}<th scope="col">Every machine</th></tr></thead><tbody>${gridRows}</tbody></table></div>` : '<p class="form-help">Add a project and connect a worker to see the grid.</p>') + '</section>';
+    return explain + status + local + everything;
+  }
+  async function setQueue(body) {
+    queueFailure = '';
+    try {
+      const reply = await api('nodes/queue', body);
+      const skipped = (reply.skipped || []).length;
+      queueNote = `Set ${reply.changed} ${reply.changed === 1 ? 'queue' : 'queues'}.${skipped ? ` Skipped ${skipped} that the machine blocks or has not checked out.` : ''}`;
+    } catch (error) {
+      queueNote = '';
+      queueFailure = `The queue was not changed: ${error.message}`;
+    }
+    shown = ''; await load(); render();
+  }
   function html(node, now) {
     if (!node) return `<div class="empty"><h3>This node is no longer enrolled</h3><p>Go back to Nodes to see the current workers.</p><button class="secondary" data-node-back>Back to Nodes</button></div>`;
     const online = now - node.last_seen < 15;
     const policy = nodePolicy(node);
     const header = `<p class="breadcrumb"><button class="link-button" data-node-back>Nodes</button> <span aria-hidden="true">/</span></p>`
       + `<div class="section-heading node-heading"><div><h2>${e(node.name)}</h2><p>${status(node.enrolled === 0 ? 'revoked' : node.connected_before === 0 ? 'never_connected' : online ? 'online' : 'offline')} ${e(node.occupied ?? 0)} of ${e(node.capacity)} running${policy.platform ? ` · ${e(policy.platform)}` : ''}</p></div></div>`
-      + `<div class="node-tabs" role="tablist" aria-label="Node sections"><button role="tab" aria-selected="true" class="selected">Inventory</button></div>`;
+      + `<div class="node-tabs" role="tablist" aria-label="Node sections">${[['inventory', 'Inventory'], ['queues', 'Queues']].map(([id, label]) => `<button role="tab" data-node-tab="${id}" aria-selected="${tab === id}"${tab === id ? ' class="selected"' : ''}>${label}</button>`).join('')}</div>`;
+    if (tab === 'queues') return `<div data-node-detail="${e(node.id)}">${header}${queuesHtml(node)}</div>`;
     let body;
     if (failure) body = `<p class="error" role="alert">${e(failure)}</p>`;
     else if (!data) body = '<p class="form-help" role="status">Loading inventory…</p>';
@@ -83,6 +133,18 @@ const NodeUI = (() => {
       try { await api('nodes/rescan', {node_id:openId}); await load(); }
       catch (error) { rescanning = false; failure = `Rescan was not requested: ${error.message} Check the connection and try again.`; render(); }
     };
+    document.querySelectorAll('[data-node-tab]').forEach(b => b.onclick = () => { tab = b.dataset.nodeTab; render(); });
+    document.querySelectorAll('select[data-queue-node]').forEach(sel => sel.onchange = () => setQueue({node_id: sel.dataset.queueNode, project_id: sel.dataset.queueProject, mode: sel.value}));
+    document.querySelectorAll('[data-queue-apply-row]').forEach(b => b.onclick = () => {
+      const sel = document.querySelector(`select[data-queue-row="${CSS.escape(b.dataset.queueApplyRow)}"]`);
+      setQueue({node_id: null, project_id: b.dataset.queueApplyRow, mode: sel.value});
+    });
+    const all = $('[data-queue-apply-all]');
+    if (all) all.onclick = () => setQueue({node_id: null, project_id: null, mode: $('select[data-queue-all]').value});
+    document.querySelectorAll('[data-queue-capacity]').forEach(b => b.onclick = () => {
+      const node = state.nodes.find(n => n.id === openId);
+      if (node) act('nodes/capacity', {id: openId, capacity: node.capacity + Number(b.dataset.queueCapacity)});
+    });
     document.querySelectorAll('[data-inventory-add]').forEach(b => b.onclick = () => {
       const form = $('#projectform');
       form.elements.name.value = b.dataset.inventoryAdd; form.elements.repository.value = b.dataset.repository;
