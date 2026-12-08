@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.4.0](https://github.com/dalbrecht/xenia/compare/v0.3.1...v0.4.0) (2026-12-08)
+
+
+### Features
+
+* **skills:** let agents learn skills that a person approves ([#51](https://github.com/dalbrecht/xenia/issues/51)) ([78ff42b](https://github.com/dalbrecht/xenia/commit/78ff42b937a7ec8a7fb36bfbcb6a2ee8f60991ad))
+* **worker-agents:** opt-in projects, person-approved plans, daily limit ([#48](https://github.com/dalbrecht/xenia/issues/48)) ([a5dcc13](https://github.com/dalbrecht/xenia/commit/a5dcc13f4d9cb674f7ee6ba39a36da27bb2c80b9))
+
+
+### Bug Fixes
+
+* **worker-agents:** recheck a project's opt-in before claiming ([#50](https://github.com/dalbrecht/xenia/issues/50)) ([5983d47](https://github.com/dalbrecht/xenia/commit/5983d476aa06f7b580d1d4598acb424178e7fddf))
+
 ## [0.3.1](https://github.com/dalbrecht/xenia/compare/v0.3.0...v0.3.1) (2026-12-08)
 
 
