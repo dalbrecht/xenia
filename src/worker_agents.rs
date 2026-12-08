@@ -745,6 +745,21 @@ fn work(db: &crate::Db, monti: &dyn Monti, agent: &Due, at: i64) -> Result<Outco
             unapproved += 1;
             continue;
         }
+        // Why: `due` read the opt-ins before Monti answered; turning a project off since then
+        // must stop a claim that has not been sent yet.
+        let still_on: bool = db
+            .lock()
+            .map_err(|e| e.to_string())?
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM worker_agent_projects WHERE project_id=?1)",
+                [project],
+                |r| r.get(0),
+            )
+            .map_err(sql)?;
+        if !still_on {
+            no_project += 1;
+            continue;
+        }
         let mut v = json!({
             "project_id": project,
             "prompt": prompt(&agent.instructions, ticket),
@@ -862,6 +877,8 @@ mod tests {
         ready: RefCell<Value>,
         refuse: RefCell<Vec<(String, Refusal)>>,
         calls: RefCell<Vec<(String, String)>>,
+        /// Runs while Monti answers ready-work, as an operator acting mid-pass would.
+        meanwhile: RefCell<Option<Box<dyn Fn()>>>,
     }
 
     struct As<'a>(&'a FakeMonti, String);
@@ -885,6 +902,9 @@ mod tests {
                 return Err(refuse.remove(i).1);
             }
             if path == "/api/v1/ready-work" {
+                if let Some(meanwhile) = self.0.meanwhile.borrow_mut().take() {
+                    meanwhile();
+                }
                 return Ok(self.0.ready.borrow().clone());
             }
             if path == "/api/v1/actors" {
@@ -1132,6 +1152,35 @@ mod tests {
         )
         .unwrap_err()
         .contains("auto_pull"));
+    }
+
+    #[test]
+    fn should_not_claim_for_a_project_turned_off_during_the_pass() {
+        let db = db();
+        let id = agent(&db);
+        let monti = FakeMonti::default();
+        monti.offer(json!([item(TICKET, "xenia")]));
+        let operator = db.clone();
+        *monti.meanwhile.borrow_mut() = Some(Box::new(move || {
+            call(
+                &operator,
+                "/api/worker-agents/projects",
+                json!({"project_id":"p","auto_pull":false}),
+                1_000,
+            )
+            .unwrap();
+        }));
+        monti.pass(&db, 1_000);
+        assert!(jobs(&db).is_empty());
+        assert!(!monti
+            .calls
+            .borrow()
+            .iter()
+            .any(|(_, c)| c.ends_with("/claim")));
+        assert!(row(&db, &id)["last_note"]
+            .as_str()
+            .unwrap()
+            .contains("1 with no Xenia project"));
     }
 
     #[test]
