@@ -465,10 +465,12 @@ async function signInWithTailscale() {
   $('#tailscale-status').textContent = 'Signing in with Tailscale…';
   let result = null, reason = 'Xenia could not sign you in with Tailscale just now. Try again, or use the controller token.';
   try {
+    const status = await (await fetch('/api/pairing/tailscale')).json();
+    if (!status.available) throw Error(status.error || reason);
     const response = await fetch('/api/pairing/tailscale', {method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'});
     const body = await response.json().catch(() => ({}));
     if (response.ok && body.token) result = body; else if (body.error) reason = body.error;
-  } catch {}
+  } catch (error) { if (error?.message) reason = error.message; }
   if (generation !== authGeneration) return;
   if (result) {
     token = result.token; localStorage.setItem('xenia-device-token', token); sessionStorage.removeItem('xenia-token');

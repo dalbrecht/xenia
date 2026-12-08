@@ -76,6 +76,26 @@ pub fn tailscale_refusal(
     None
 }
 
+/// Whether this browser could sign in with Tailscale right now, and if not why, without
+/// issuing anything: `200 {available, reason, error}`.
+pub fn tailscale_status(
+    peer_is_loopback: bool,
+    login: Option<&str>,
+    allowed: &[String],
+) -> HttpResponse {
+    let refusal = tailscale_refusal(peer_is_loopback, login, allowed);
+    response(
+        200,
+        json!({
+            "available": refusal.is_none(),
+            "reason": refusal,
+            "error": refusal.map(tailscale_message),
+        })
+        .to_string(),
+        "application/json",
+    )
+}
+
 /// Signs a browser in from its Tailscale login with a 30-day device credential, the same kind a
 /// scanned pairing code gives. `403 {error, reason}` says why not.
 pub fn tailscale_sign_in(
@@ -282,5 +302,26 @@ mod tests {
         assert!(tailscale_message("tailscale_sign_in_off").contains("XENIA_TAILSCALE_LOGINS"));
         assert!(tailscale_message("tailscale_login_not_allowed").contains("not in"));
         assert!(tailscale_message("other").contains(".ts.net"));
+    }
+
+    #[test]
+    fn tailscale_status_reports_without_issuing() {
+        use http_body_util::BodyExt;
+        let allowed = vec!["don@x".to_owned()];
+        for (login, available) in [(Some("don@x"), true), (Some("eve@x"), false)] {
+            let answer = tailscale_status(true, login, &allowed);
+            assert_eq!(answer.status(), 200);
+            let collected = futures_body(answer.into_body().collect()).unwrap();
+            let value: Value = serde_json::from_slice(&collected.to_bytes()).unwrap();
+            assert_eq!(value["available"], available);
+            assert_eq!(value["reason"].is_null(), available);
+        }
+    }
+
+    fn futures_body<F: std::future::Future>(future: F) -> F::Output {
+        tokio::runtime::Builder::new_current_thread()
+            .build()
+            .unwrap()
+            .block_on(future)
     }
 }

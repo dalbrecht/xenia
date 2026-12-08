@@ -1584,16 +1584,24 @@ async fn handle_request(
             .get(hyper::header::CONTENT_TYPE)
             .and_then(|value| value.to_str().ok())
             .is_some_and(|value| value.starts_with("application/json"));
-        let result = if method != Method::POST {
-            response(405, "POST required", "text/plain")
+        let login = req
+            .headers()
+            .get("tailscale-user-login")
+            .and_then(|value| value.to_str().ok())
+            .map(str::to_owned);
+        let result = if method == Method::GET {
+            // Why: the page asks first, so a browser off the tailnet sees no failed request in
+            // its console on every visit.
+            pairing::tailscale_status(
+                peer.ip().is_loopback(),
+                login.as_deref(),
+                tailscale_logins(),
+            )
+        } else if method != Method::POST {
+            response(405, "GET or POST required", "text/plain")
         } else if !is_json {
             response(415, "JSON required", "text/plain")
         } else {
-            let login = req
-                .headers()
-                .get("tailscale-user-login")
-                .and_then(|value| value.to_str().ok())
-                .map(str::to_owned);
             let db = db.clone();
             let token = token.clone();
             let outcome = tokio::task::spawn_blocking(move || {

@@ -59,8 +59,16 @@ with tempfile.TemporaryDirectory(prefix='xenia-tailscale-') as tmp:
         assert (status, body['reason']) == (403, 'tailscale_sign_in_needs_tailscale_serve'), body
         status, _, _ = call('pairing/tailscale', {**don, 'Content-Type': 'text/plain'})
         assert status == 415
-        status, _, _ = call('pairing/tailscale', don, body=None)
-        assert status == 405
+        status, body, _ = call('pairing/tailscale', don, body=None)
+        assert (status, body['available'], body['reason']) == (200, True, None), body
+        status, body, _ = call('pairing/tailscale', body=None)
+        assert (status, body['available'], body['reason']) == (200, False, 'tailscale_sign_in_needs_tailscale_serve'), body
+        req = urllib.request.Request(f'http://127.0.0.1:{port}/api/pairing/tailscale', method='DELETE')
+        try:
+            urllib.request.urlopen(req, timeout=3); raise AssertionError('DELETE accepted')
+        except urllib.error.HTTPError as e:
+            assert e.code == 405
+        assert len(call('pairing/devices', token=root)[1]) == 1
         devices = call('pairing/devices', token=root)[1]
         assert len(devices) == 1, devices
     finally:
