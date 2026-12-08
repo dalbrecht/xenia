@@ -108,3 +108,11 @@ After editing tokens, screen references or rulings, run `npm run ui:generate`
 and review generated changes before checking. CI checks formatting, strict lint,
 generated drift, contrast and the Gantry gate independently of browser behavior.
 See [UI-Jig workflow and platform boundaries](ui-jig.md).
+
+`npm run ui:fidelity` (after `cargo build`) captures the node pages from a demo
+controller and fails one that drifts from its comp past its accepted baseline.
+Verified 2026-12-08 in a Linux container on Airframe 0.17.0, Starboard 0.5.0 and
+Gantry 0.11.0: Node inventory measured 0.474 and Node queues 0.535 (baselines 0.51
+and 0.57); `ui:check` reported 0 errors. Not verified: CI's own scores (font rendering
+may differ), WebKit (the check runs on Chromium only), and native screens, which have
+no capture harness and are excused under `evidence.uncaptured`.

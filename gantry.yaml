@@ -49,6 +49,12 @@ gates:
   ui-contract:
     run: python3 scripts/check-ui-contract.py
     checks: [palette, worker-padding, worker-code]
+  fidelity:
+    run: gantry fidelity
+    checks: [perceptual, structural]
 evidence:
   store:
     backend: lfs
+  uncaptured:
+    macos: "No capture harness for the menu bar app yet; the worker panel PR attaches its captures by hand."
+    windows: "No capture harness for the Windows tray app yet; captures are attached by hand."

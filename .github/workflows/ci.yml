@@ -179,6 +179,15 @@ jobs:
         run: cargo build --locked
       - name: Test mobile and desktop PWA journeys
         run: npm run test:browser
+      # The fidelity gate captures the node pages and compares them with their comps.
+      - uses: actions/setup-go@v5
+        if: matrix.browser == 'chromium'
+        with:
+          go-version: '1.27.x'
+          cache: false
+      - name: Compare the node pages with their comps
+        if: matrix.browser == 'chromium'
+        run: npm run ui:install && npm run ui:fidelity
 
   # Why: main requires checks named `engine` and `browser`, but a matrix job reports one check
   # per entry (`engine (ubuntu-latest)`), so nothing ever reported the required names and every

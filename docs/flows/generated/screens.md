@@ -243,6 +243,12 @@ Files:
 
 Screenshots: none.
 
+Comp:
+
+- web-wide: [workspace.node-inventory comp on web-wide](../../design/comps/worker-presence/NodeInventory.dc.html)
+
+Fidelity: not judged
+
 Navigates to:
 
 - `workspace.agents`
@@ -286,6 +292,12 @@ Files:
 
 Screenshots: none.
 
+Comp:
+
+- web-wide: [workspace.node-queues comp on web-wide](../../design/comps/worker-presence/NodeQueues.dc.html)
+
+Fidelity: not judged
+
 Navigates to:
 
 - `workspace.agents`
@@ -321,6 +333,12 @@ Used in flows:
 Files: none.
 
 Screenshots: none.
+
+Comp:
+
+- web-wide: [workspace.node-terminal comp on web-wide](../../design/comps/worker-presence/NodeTerminal.dc.html)
+
+Fidelity: not judged
 
 Navigates to:
 

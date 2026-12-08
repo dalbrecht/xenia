@@ -76,7 +76,7 @@ Latest amendment 2026-12-08: Automatic pickup is opt-in per project (a checkbox 
 - macOS worker: n/a: the panel's Queues control ships with the menu bar app, under @ruling:worker-panel
 - Windows worker: n/a: the flyout's Queues control ships with the tray app, under @ruling:worker-panel
 
-Latest amendment 2026-12-08: Built for web: the Queues tab and the every-machine grid. Off stops new shared work only, so follow-ups still reach their worktree; changing project-wide Automatic pickup resets per-machine On and Auto but keeps Off. The panel's control moves to the worker-panel ruling (Don approved the phased plan 2026-12-08).
+Latest amendment 2026-12-08: Fidelity baseline for workspace.node-queues, set when the fidelity gate was adopted (measured 0.535). Most of the drift is demo data that differs from the comp's machine, tools and checkouts, and the page header and breadcrumb differ from the board's. Lower this score as the screen moves to its comp; the gate fails if it drifts further.
 
 ### Offline controller
 
@@ -114,7 +114,7 @@ Latest amendment 2026-12-08: Built for web: the Queues tab and the every-machine
 - macOS worker: n/a: the panel's machine summary ships with the menu bar app, under @ruling:worker-panel
 - Windows worker: n/a: the panel's machine summary ships with the tray app, under @ruling:worker-panel
 
-Latest amendment 2026-12-08: Built for web: Toolchains show version and location (no per-project needs yet), Agent CLIs show versions (sign-in state later), and the panel's machine summary moves to the worker-panel ruling (Don approved the phased plan 2026-12-08).
+Latest amendment 2026-12-08: Fidelity baseline for workspace.node-inventory, set when the fidelity gate was adopted (measured 0.474). Most of the drift is demo data that differs from the comp's machine, tools and checkouts, and the page header and breadcrumb differ from the board's. Lower this score as the screen moves to its comp; the gate fails if it drifts further.
 
 ### Worker nodes
 

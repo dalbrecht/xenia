@@ -13,3 +13,10 @@
     "roots": ["apps/windows-worker"]
     "screenFiles": ["MainWindow.xaml"]
 "areas": ["workspace", "access", "worker"]
+"capture":
+  "command": "node scripts/capture.cjs"
+# Why comp-missing is off: only the node pages have comps (docs/design/comps/worker-presence);
+# the rest of the controller was never drawn. Turn it on once each workspace screen has a board.
+"lint":
+  "rules":
+    "comp-missing": "off"

@@ -7,9 +7,9 @@ reference for subsequent changes.
 
 | Tool | Pinned release | Source of truth | Generated output |
 | --- | --- | --- | --- |
-| [Airframe](https://airframe.uijig.com/) | 0.15.1 | `airframe.yaml`, `design-system/tokens`, components and invariants | Embedded web CSS, resolved JSON, Swift spacing |
-| [Starboard](https://starboard.uijig.com/) | 0.3.2 | `starboard.yaml`, `docs/flows/screens.yaml`, `docs/flows/flows` | Screen catalog, app map and wireframes |
-| [Gantry](https://gantry.uijig.com/) | 0.10.1 | `gantry.yaml`, `docs/design/rulings`, defects, primers and passes | Decision ledger, defect index and platform pages |
+| [Airframe](https://airframe.uijig.com/) | 0.17.0 | `airframe.yaml`, `design-system/tokens`, components and invariants | Embedded web CSS, resolved JSON, Swift spacing |
+| [Starboard](https://starboard.uijig.com/) | 0.5.0 | `starboard.yaml`, `docs/flows/screens.yaml`, `docs/flows/flows` | Screen catalog, app map and wireframes |
+| [Gantry](https://gantry.uijig.com/) | 0.11.0 | `gantry.yaml`, `docs/design/rulings`, defects, primers and passes | Decision ledger, defect index and platform pages |
 
 ## Setup and commands
 
@@ -19,6 +19,7 @@ With Go 1.27+, Python 3, Node and Bash installed, run from the repository root:
 npm run ui:install
 npm run ui:generate
 npm run ui:check
+npm run ui:fidelity   # needs target/debug/xenia (cargo build) and Playwright's Chromium
 ```
 
 Installation puts the exact pinned versions in the ignored `.tools/ui-jig/bin`
@@ -32,6 +33,20 @@ and regenerates Starboard and Gantry documentation. `ui:check` writes nothing:
 it checks formatting, strict lint, generated output drift and Gantry gates.
 The `ui-jig` CI job runs the same check. Existing engine, native-worker and
 Chromium/WebKit jobs continue to validate implementation behavior.
+
+`ui:fidelity` is the pixel check Starboard 0.5.0 and Gantry 0.11.0 added. Screens
+that have a design board name it as `comp` in `screens.yaml` (today the node pages,
+from `docs/design/comps/worker-presence`); `npm run ui:comps` renders each board to
+the PNG beside it, which Gantry compares with. The check opens a scratch pass,
+runs `starboard capture` (`scripts/capture.cjs` starts a throwaway controller with a
+demo machine and screenshots each screen), runs `gantry fidelity`, then removes the
+pass and its frames. A screen fails when its drift is over the score its ruling's
+amendment `accepts`; those baselines were measured when the gate was adopted, since
+demo data never matches a board's text. Lower a baseline with `gantry amend --accepts
+<screen> --score <s>` as a screen moves to its comp. The Chromium `browser` CI job
+runs it. Comps for the rest of the controller do not exist yet, so Starboard's
+`comp-missing` is off; native screens are excused from `shipped-unseen` under
+`evidence.uncaptured` until they have a capture harness.
 
 For an individual tool, use `.tools/ui-jig/bin/airframe`, `starboard` or `gantry`.
 Each supports `--help`, `schema`, `explain`/`rules` and a local stdio `mcp` server.
@@ -82,7 +97,7 @@ detector ignores an ID selector. These structural checks complement browser
 interaction tests; they do not prove native visual accessibility or all WCAG
 requirements.
 
-Gantry 0.10.1 reads Starboard's `region` field (0.9.2 read only the older
+Gantry 0.10.1 and later read Starboard's `region` field (0.9.2 read only the older
 `name`), so Gantry records cite regions such as `@screen:access.pair#code`, and
 lint checks that each region exists.
 
