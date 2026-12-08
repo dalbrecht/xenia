@@ -2,6 +2,8 @@ name: CI
 on:
   push:
   pull_request:
+  # Started by release-please for its release PR (see release-please.yml).
+  workflow_dispatch:
 
 jobs:
   ui-jig:
