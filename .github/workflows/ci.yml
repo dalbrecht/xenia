@@ -78,6 +78,8 @@ jobs:
         run: python tests/node_pairing.py
       - name: QR device pairing and revocation
         run: python tests/pairing_api.py
+      - name: Tailscale browser sign-in
+        run: python tests/tailscale_sign_in_api.py
       - name: CORS API
         run: python tests/cors_api.py
       - name: Experimental Codex approval transport

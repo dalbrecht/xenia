@@ -203,14 +203,15 @@ screens:
   access.connect:
     title: Connect
     area: access
-    purpose: Authenticate with a controller token, pairing link or QR scanner.
+    purpose: Sign in with no typing from a trusted Tailscale login, or with a controller token, pairing link or QR scanner.
     presentation: dialog
     platforms: [web]
     platformNote: The controller runs in the browser; desktop apps configure workers.
-    states: [disconnected, scanning, error]
+    states: [signing-in, disconnected, scanning, error]
     files:
       web: [web/index.html, web/app.js]
     layout:
+      - {region: tailscale, kind: action, label: Sign in with Tailscale}
       - {region: credential, kind: field, label: Controller token or pairing link}
       - {region: scanner, kind: section, label: Camera permission and QR preview}
       - {region: connect, kind: primary-action, label: Connect, to: workspace.conversations}

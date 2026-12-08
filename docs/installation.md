@@ -90,6 +90,16 @@ without copying the permanent controller token. This uses Serve within the tailn
 public Funnel is not needed. To remove just this example listener later, use
 `tailscale serve --https=8443 off`; do not reset other Serve services.
 
+To sign in on your tailnet without typing or pasting anything (handy through an IP KVM), put
+your Tailscale login in `~/.local/share/xenia/tailscale-logins` (one per line; find it with
+`tailscale whois $(tailscale ip -4)`) or set `XENIA_TAILSCALE_LOGINS`, then restart the
+controller. A browser that opens the Serve URL as that login is signed in by itself with a
+30-day device credential, listed and revoked under **Pair phone**. Xenia believes the
+`Tailscale-User-Login` header only because the controller binds loopback and Serve strips any
+identity headers a client sends; Funnel and tagged devices carry none, so they never sign in.
+Do not put another local reverse proxy in front of Xenia that passes a client's
+`Tailscale-User-Login` header through.
+
 On iPhone, open the verified HTTPS URL in Safari, use **Share → Add to Home
 Screen**, enable **Open as Web App** when offered, then add it. See
 [Apple's installation instructions](https://support.apple.com/guide/iphone/turn-a-website-into-an-app-iphea86e5236/ios).

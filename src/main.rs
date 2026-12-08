@@ -1327,6 +1327,15 @@ fn parse_allowed_origins(raw: &str) -> Vec<String> {
         .collect()
 }
 
+/// Tailscale logins whose browsers sign in without a token (`XENIA_TAILSCALE_LOGINS`).
+static TAILSCALE_LOGINS: OnceLock<Vec<String>> = OnceLock::new();
+
+fn tailscale_logins() -> &'static [String] {
+    TAILSCALE_LOGINS.get_or_init(|| {
+        pairing::parse_tailscale_logins(&env::var("XENIA_TAILSCALE_LOGINS").unwrap_or_default())
+    })
+}
+
 fn allowed_origins() -> &'static [String] {
     ALLOWED_ORIGINS.get_or_init(|| {
         parse_allowed_origins(&env::var("XENIA_ALLOWED_ORIGINS").unwrap_or_default())
@@ -1467,7 +1476,7 @@ fn controller() -> Result<(), String> {
         let token = Arc::new(token);
         eprintln!("Xenia listening on {listen}");
         loop {
-            let (stream, _) = listener.accept().await.map_err(|e| e.to_string())?;
+            let (stream, peer) = listener.accept().await.map_err(|e| e.to_string())?;
             let permit = match connections.clone().try_acquire_owned() {
                 Ok(permit) => permit,
                 Err(_) => continue,
@@ -1476,7 +1485,7 @@ fn controller() -> Result<(), String> {
             tokio::spawn(async move {
                 let _permit = permit;
                 let service = hyper::service::service_fn(move |request| {
-                    handle_request(request, db.clone(), token.clone(), requests.clone())
+                    handle_request(request, db.clone(), token.clone(), requests.clone(), peer)
                 });
                 let mut server = hyper::server::conn::http1::Builder::new();
                 server
@@ -1500,6 +1509,7 @@ async fn handle_request(
     db: Db,
     token: Arc<String>,
     requests: Arc<tokio::sync::Semaphore>,
+    peer: std::net::SocketAddr,
 ) -> Result<HttpResponse, std::convert::Infallible> {
     let path = req.uri().path().to_string();
     if !path.starts_with("/api/") {
@@ -1565,6 +1575,51 @@ async fn handle_request(
             response(status, "", "text/plain"),
             origin.as_deref(),
         ));
+    }
+    if path == "/api/pairing/tailscale" {
+        // Why: JSON only, so another site cannot make a browser mint credentials without a
+        // CORS preflight, which unlisted origins fail.
+        let is_json = req
+            .headers()
+            .get(hyper::header::CONTENT_TYPE)
+            .and_then(|value| value.to_str().ok())
+            .is_some_and(|value| value.starts_with("application/json"));
+        let login = req
+            .headers()
+            .get("tailscale-user-login")
+            .and_then(|value| value.to_str().ok())
+            .map(str::to_owned);
+        let result = if method == Method::GET {
+            // Why: the page asks first, so a browser off the tailnet sees no failed request in
+            // its console on every visit.
+            pairing::tailscale_status(
+                peer.ip().is_loopback(),
+                login.as_deref(),
+                tailscale_logins(),
+            )
+        } else if method != Method::POST {
+            response(405, "GET or POST required", "text/plain")
+        } else if !is_json {
+            response(415, "JSON required", "text/plain")
+        } else {
+            let db = db.clone();
+            let token = token.clone();
+            let outcome = tokio::task::spawn_blocking(move || {
+                pairing::tailscale_sign_in(
+                    &db,
+                    &token,
+                    peer.ip().is_loopback(),
+                    login.as_deref(),
+                    tailscale_logins(),
+                )
+            })
+            .await;
+            match outcome {
+                Ok(Ok(result)) => result,
+                _ => response(500, "Internal error", "text/plain"),
+            }
+        };
+        return Ok(with_cors(result, origin.as_deref()));
     }
     let supplied = req
         .headers()

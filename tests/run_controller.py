@@ -63,6 +63,21 @@ def test_should_leave_github_token_unset_without_file():
         assert run_controller(pathlib.Path(directory), {}, "XENIA_GITHUB_TOKEN") == "<unset>"
 
 
+def test_should_export_tailscale_logins_from_file_when_present():
+    with tempfile.TemporaryDirectory() as directory:
+        data_dir = pathlib.Path(directory)
+        (data_dir / "tailscale-logins").write_text("don@example.com\nother@example.com\n")
+        exported = run_controller(data_dir, {}, "XENIA_TAILSCALE_LOGINS")
+        assert exported.strip(",") == "don@example.com,other@example.com"
+
+
+def test_should_prefer_explicit_tailscale_logins_over_file():
+    with tempfile.TemporaryDirectory() as directory:
+        data_dir = pathlib.Path(directory)
+        (data_dir / "tailscale-logins").write_text("don@example.com\n")
+        assert run_controller(data_dir, {"XENIA_TAILSCALE_LOGINS": "env@x"}, "XENIA_TAILSCALE_LOGINS") == "env@x"
+
+
 if __name__ == "__main__":
     for name, test in sorted(globals().items()):
         if name.startswith("test_"):

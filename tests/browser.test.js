@@ -17,6 +17,8 @@ test('approves a waiting worker with one click and rejects another on a phone',(
 test('approves a waiting worker with one click and rejects another on a desktop',()=>runCase('node_pairing_ui.cjs',{XENIA_TEST_WIDTH:'1440'}));
 test('shows operator approvals as text and records decisions at 390 pixels',()=>runCase('approval_ui.cjs',{XENIA_TEST_WIDTH:'390'}));
 test('shows operator approvals as text and records decisions at 320 pixels',()=>runCase('approval_ui.cjs',{XENIA_TEST_WIDTH:'320'}));
+test('signs in with Tailscale without typing and explains a refusal on a phone',()=>runCase('tailscale_ui.cjs',{XENIA_TEST_WIDTH:'320'}));
+test('signs in with Tailscale without typing and explains a refusal on a desktop',()=>runCase('tailscale_ui.cjs',{XENIA_TEST_WIDTH:'1440'}));
 test('signs out and clears workspace data on a phone',()=>runCase('signout_ui.cjs'));
 test('signs out and clears workspace data on a desktop',()=>runCase('signout_ui.cjs',{XENIA_TEST_VIEWPORT:'desktop'}));
 test('pairs a phone with a single-use QR code and revokes it on sign-out',()=>runCase('pairing_ui.cjs'));

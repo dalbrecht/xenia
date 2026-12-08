@@ -9,7 +9,7 @@ One row per pattern. Read its row before changing the UI it names.
 | Pattern | Owner | Web controller | macOS worker | Windows worker | Assertions | Open defects |
 | --- | --- | --- | --- | --- | --- | --- |
 | [Controller navigation](../rulings/controller-navigation.md) | system | ✓ | n/a | n/a | 1 | - |
-| [Controller sign-in](../rulings/controller-sign-in.md) | system | ✓ | n/a | n/a | 3 | - |
+| [Controller sign-in](../rulings/controller-sign-in.md) | system | ✓ | n/a | n/a | 5 | - |
 | [Design tokens](../rulings/tokens.md) | split | ✓ | ✓ | ✓ | 3 | - |
 | [Execution history](../rulings/execution-history.md) | system | ✓ | n/a | n/a | 4 | - |
 | [Monti workers](../rulings/monti-workers.md) | split | ✓ | n/a | n/a | 2 | - |
@@ -31,7 +31,7 @@ One row per pattern. Read its row before changing the UI it names.
 
 ### Controller sign-in
 
-- Web controller: Connect with a controller token, a pairing link or a scanned QR code. The camera stops as soon as a scan ends or the dialog closes. Sign-out clears the stored token and every piece of workspace data on screen, and a response that arrives late cannot bring them back.
+- Web controller: On the tailnet, a browser signs itself in from its Tailscale login with no typing; when Xenia refuses, the dialog says why and what to do and offers Sign in with Tailscale again. Otherwise connect with a controller token, a pairing link or a scanned QR code. The camera stops as soon as a scan ends or the dialog closes. Sign-out clears the stored token and every piece of workspace data on screen, and a response that arrives late cannot bring them back.
 - macOS worker: n/a: the controller runs in the browser; the macOS app only configures a worker
 - Windows worker: n/a: the controller runs in the browser; the Windows app only configures a worker
 
