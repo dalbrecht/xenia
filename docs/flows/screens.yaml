@@ -118,7 +118,7 @@ screens:
   workspace.nodes:
     title: Nodes
     area: workspace
-    purpose: Review workers, approve a worker by entering its pairing code and inspect local policy.
+    purpose: Review workers, approve a waiting worker with one click and inspect local policy.
     presentation: root
     platforms: [web]
     platformNote: The controller runs in the browser; desktop apps configure workers.

@@ -4,7 +4,8 @@ A headless worker is a computer with no Xenia desktop app: a server, a Mac mini
 in a closet, a Linux box reached over SSH. Pairing works like signing in a TV:
 
 1. On the worker, point it at the controller. It prints a short code.
-2. In Xenia, enter that code under **Nodes → Connect a worker** and confirm.
+2. In Xenia, open **Nodes**; the worker is waiting under **Connect a worker**.
+   Select **Approve**.
 
 The worker then keeps its own credential. You never copy a secret between
 machines and there is nothing to set up beforehand.
@@ -48,7 +49,8 @@ Pairing this computer with https://controller-mac.example.ts.net:8443 as closet-
 
     Code: 7F3A9C21
 
-In Xenia, open Nodes and enter this code under Connect a worker.
+In Xenia, open Nodes and approve this computer under Connect a worker
+(check that the code there matches).
 Waiting for approval (the code expires in 5 minutes)…
 ```
 
@@ -56,16 +58,15 @@ The node ID comes from the host name (`closet-mini` above) and the display name
 is the host name. Override them with `--node-id ID` and `--name NAME`. The node
 ID must be unique on the controller.
 
-## 2. Enter the code in Xenia
+## 2. Approve it in Xenia
 
 In the Xenia web app or the installed phone app, open **Nodes**. Under **Connect
-a worker**, type the code (case, spaces and a dash don't matter) and choose
-**Find worker**. Xenia shows the matching worker's name, node ID and platform.
-Choose **Connect worker**.
+a worker**, the waiting worker appears within a few seconds with its name, node
+ID, platform and code. Choose **Approve**.
 
-Waiting requests are listed without their codes, and none can be connected until
-its code is typed, so a request you did not start cannot be approved by mistake.
-Use **Reject** on anything you don't recognize.
+The code is shown on the request so you can check it against the worker's
+screen if more than one machine is waiting. Names come from the worker, so use
+**Reject** on anything you don't recognize.
 
 From a terminal on the controller instead, with the operator token:
 

@@ -15,13 +15,13 @@ No account password, SSH key or controller admin credential is given to a worker
    SHA-256 credential digest as `proof`. It returns a random request `id`, an
    eight-character `code` (uppercase hexadecimal), `expires` and `poll_seconds: 3`. This
    endpoint needs no operator login. The request lasts five minutes.
-3. The worker shows the code. The operator types it into **Nodes → Connect a
-   worker**, like a TV sign-in code. The web app lists waiting requests without
-   their codes and offers **Connect worker** only for the request whose code was
-   entered. Names and platform strings are unverified labels, not identity proof;
-   typing the code is what shows the operator can see that worker. Authenticated
-   clients can read active requests in `POST /api/workspace` and
-   `POST /api/node-pairing/list`.
+3. The worker shows the code and appears under **Nodes → Connect a worker**
+   within a few seconds, with its name, node ID, platform, request time and code.
+   The operator selects **Approve** (or **Reject**); no typing is needed. The code
+   is shown so the operator can compare it with the worker when several requests
+   are waiting. Names and platform strings are unverified labels, not identity
+   proof, and approval needs a signed-in operator. Authenticated clients can read
+   active requests in `POST /api/workspace` and `POST /api/node-pairing/list`.
 4. `POST /api/node-pairing/decide` requires operator authorization, the `code`
    and `decision` (`approved` or `rejected`). The request `id` is optional: with
    only a code, the controller finds the pending request with that code. Codes are

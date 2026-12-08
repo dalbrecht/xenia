@@ -216,7 +216,7 @@ Used in flows:
 
 ### Nodes (`workspace.nodes`)
 
-- Purpose: Review workers, approve a worker by entering its pairing code and inspect local policy.
+- Purpose: Review workers, approve a waiting worker with one click and inspect local policy.
 - Presentation: root
 - Status: shipped
 - Platforms: web

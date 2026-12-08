@@ -46,7 +46,6 @@
 @media (max-width: 600px) { .enrollment-card { align-items: flex-start; } .enrollment-actions { width: 100%; } .enrollment-actions button { min-height: 44px; } }
 .worker-code-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin: 12px 0; }
 .worker-code-form input { font-family: ui-monospace, monospace; font-size: 1.2rem; letter-spacing: .12em; text-transform: uppercase; width: 12ch; }
-.enrollment-match { border-color: var(--color-676977); }
 .enrollment-card > div { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
 
 .project-list { display: grid; gap: 18px; }

@@ -50,11 +50,11 @@ Agents lists standing agents with their instructions, policy, durable tasks, mem
 
 ### [Worker nodes](../../rulings/worker-nodes.md)
 
-Nodes lists waiting requests (without their codes) and enrolled workers with runners, occupancy and local policy. A waiting request can be rejected; connecting one follows @ruling:worker-pairing-code. Set capacity is offered only after a worker first connects and is bounded by its local maximum; Revoke ends its access.
+Nodes lists waiting requests (with their codes) and enrolled workers with runners, occupancy and local policy. A waiting request can be approved or rejected with one click; approval follows @ruling:worker-pairing-code. Set capacity is offered only after a worker first connects and is bounded by its local maximum; Revoke ends its access.
 
 ### [Worker pairing code](../../rulings/worker-pairing-code.md)
 
-The operator types the worker's eight-character code in Nodes, sees the matching worker, then selects Connect worker. Waiting requests are listed without their codes.
+Each waiting worker in Nodes shows its name, node ID, platform, request time and eight-character code, with Approve and Reject. Approve connects it in one click; the code is shown so the operator can compare it with the worker.
 
 ### [Worker settings](../../rulings/worker-settings.md)
 

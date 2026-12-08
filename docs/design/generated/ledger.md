@@ -91,15 +91,19 @@ One row per pattern. Read its row before changing the UI it names.
 
 ### Worker nodes
 
-- Web controller: Nodes lists waiting requests (without their codes) and enrolled workers with runners, occupancy and local policy. A waiting request can be rejected; connecting one follows @ruling:worker-pairing-code. Set capacity is offered only after a worker first connects and is bounded by its local maximum; Revoke ends its access.
+- Web controller: Nodes lists waiting requests (with their codes) and enrolled workers with runners, occupancy and local policy. A waiting request can be approved or rejected with one click; approval follows @ruling:worker-pairing-code. Set capacity is offered only after a worker first connects and is bounded by its local maximum; Revoke ends its access.
 - macOS worker: n/a: the controller runs in the browser; the macOS app only configures a worker
 - Windows worker: n/a: the controller runs in the browser; the Windows app only configures a worker
 
+Latest amendment 2026-12-08: Waiting requests now show their codes and offer one-click Approve (follows worker-pairing-code, Don 2026-12-08).
+
 ### Worker pairing code
 
-- Web controller: The operator types the worker's eight-character code in Nodes, sees the matching worker, then selects Connect worker. Waiting requests are listed without their codes.
+- Web controller: Each waiting worker in Nodes shows its name, node ID, platform, request time and eight-character code, with Approve and Reject. Approve connects it in one click; the code is shown so the operator can compare it with the worker.
 - macOS worker: n/a: the worker app only shows the code after Request access; approval happens in the web controller
 - Windows worker: n/a: the worker app only shows the code after Request access; approval happens in the web controller
+
+Latest amendment 2026-12-08: Waiting workers show their code and are approved with one click in Nodes; typing the code is no longer required (Don, 2026-12-08).
 
 ### Worker settings
 
