@@ -16,7 +16,16 @@ use std::process::Command;
 
 type Result<T> = std::result::Result<T, String>;
 /// A stored proposal: job, project, name, description, body, base version and state.
-type Proposal = (String, String, String, String, String, Option<i64>, String);
+type Proposal = (
+    String,
+    String,
+    String,
+    String,
+    String,
+    Option<i64>,
+    String,
+    Option<String>,
+);
 
 /// The largest skill body kept, in bytes.
 pub const MAX_BODY_BYTES: usize = 16_384;
@@ -44,7 +53,7 @@ pub fn setup(db: &Connection) -> Result<()> {
         "CREATE TABLE IF NOT EXISTS skills(id TEXT PRIMARY KEY, project_id TEXT, name TEXT NOT NULL, description TEXT NOT NULL, body TEXT NOT NULL, version INTEGER NOT NULL, state TEXT NOT NULL, created INTEGER NOT NULL, updated INTEGER NOT NULL);
          CREATE UNIQUE INDEX IF NOT EXISTS skills_scope_name ON skills(COALESCE(project_id,''),name);
          CREATE TABLE IF NOT EXISTS skill_versions(skill_id TEXT NOT NULL, version INTEGER NOT NULL, description TEXT NOT NULL, body TEXT NOT NULL, proposal_id TEXT, job_id TEXT, note TEXT, created INTEGER NOT NULL, PRIMARY KEY(skill_id,version));
-         CREATE TABLE IF NOT EXISTS skill_proposals(id TEXT PRIMARY KEY, job_id TEXT NOT NULL, node_id TEXT NOT NULL, project_id TEXT NOT NULL, name TEXT NOT NULL, description TEXT NOT NULL, body TEXT NOT NULL, base_version INTEGER, reason TEXT NOT NULL, state TEXT NOT NULL, created INTEGER NOT NULL, decided INTEGER, note TEXT, UNIQUE(job_id,name));
+         CREATE TABLE IF NOT EXISTS skill_proposals(id TEXT PRIMARY KEY, job_id TEXT NOT NULL, node_id TEXT NOT NULL, project_id TEXT NOT NULL, name TEXT NOT NULL, description TEXT NOT NULL, body TEXT NOT NULL, base_version INTEGER, base_skill_id TEXT, reason TEXT NOT NULL, state TEXT NOT NULL, created INTEGER NOT NULL, decided INTEGER, note TEXT, UNIQUE(job_id,name));
          CREATE INDEX IF NOT EXISTS skill_proposals_state ON skill_proposals(state,created);
          CREATE TABLE IF NOT EXISTS skill_uses(job_id TEXT NOT NULL, skill_id TEXT NOT NULL, version INTEGER NOT NULL, PRIMARY KEY(job_id,skill_id));",
     )
@@ -232,7 +241,9 @@ pub fn for_job(db: &Connection, job: &str) -> Result<Value> {
             "INSERT OR IGNORE INTO skill_uses(job_id,skill_id,version) VALUES(?1,?2,?3)",
             params![job, id, version],
         ))?;
-        skills.push(json!({"name":name,"description":description,"body":body,"version":version}));
+        skills.push(
+            json!({"id":id,"name":name,"description":description,"body":body,"version":version}),
+        );
     }
     Ok(Value::Array(skills))
 }
@@ -308,9 +319,13 @@ pub fn record(db: &Connection, v: &Value, at: i64) -> Result<Value> {
             continue;
         }
         let base = proposal.get("base_version").and_then(Value::as_i64);
+        let base_skill = proposal
+            .get("base_skill_id")
+            .and_then(Value::as_str)
+            .filter(|_| base.is_some());
         sql(db.execute(
-            "INSERT INTO skill_proposals(id,job_id,node_id,project_id,name,description,body,base_version,reason,state,created) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,'pending',?10)",
-            params![uuid::Uuid::new_v4().to_string(), job, node, project, name, description.trim(), body.trim_end(), base, reason, at],
+            "INSERT INTO skill_proposals(id,job_id,node_id,project_id,name,description,body,base_version,reason,state,created,base_skill_id) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,'pending',?10,?11)",
+            params![uuid::Uuid::new_v4().to_string(), job, node, project, name, description.trim(), body.trim_end(), base, reason, at, base_skill],
         ))?;
         accepted += 1;
     }
@@ -343,6 +358,26 @@ fn target(db: &Connection, project: &str, name: &str) -> Result<Option<(String, 
         .optional())
 }
 
+/// The skill a proposal would change. An edit names the exact skill it was given, so a project
+/// skill retired after the run never falls through to the all-projects skill of the same name.
+fn edited(
+    db: &Connection,
+    project: &str,
+    name: &str,
+    base_skill: Option<&str>,
+) -> Result<Option<(String, i64, String)>> {
+    match base_skill {
+        Some(id) => sql(db
+            .query_row(
+                "SELECT id,version,body FROM skills WHERE id=?1 AND state='active'",
+                [id],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .optional()),
+        None => target(db, project, name),
+    }
+}
+
 fn list(db: &Connection) -> Result<Value> {
     let mut statement = sql(db.prepare(
         "SELECT s.id,s.project_id,p.name,s.name,s.description,s.body,s.version,s.updated,(SELECT COUNT(*) FROM skill_uses u WHERE u.skill_id=s.id) FROM skills s LEFT JOIN projects p ON p.id=s.project_id WHERE s.state='active' ORDER BY s.updated DESC",
@@ -351,7 +386,7 @@ fn list(db: &Connection) -> Result<Value> {
         .query_map([], skill_json)
         .and_then(|rows| rows.collect::<rusqlite::Result<Vec<_>>>()))?;
     let mut statement = sql(db.prepare(
-        "SELECT q.id,q.job_id,q.project_id,p.name,q.name,q.description,q.body,q.base_version,q.reason,q.created,j.prompt,j.runner,q.node_id FROM skill_proposals q LEFT JOIN projects p ON p.id=q.project_id LEFT JOIN jobs j ON j.id=q.job_id WHERE q.state='pending' ORDER BY q.created DESC",
+        "SELECT q.id,q.job_id,q.project_id,p.name,q.name,q.description,q.body,q.base_version,q.reason,q.created,j.prompt,j.runner,q.node_id,q.base_skill_id FROM skill_proposals q LEFT JOIN projects p ON p.id=q.project_id LEFT JOIN jobs j ON j.id=q.job_id WHERE q.state='pending' ORDER BY q.created DESC",
     ))?;
     let rows = sql(statement
         .query_map([], |r| {
@@ -369,6 +404,7 @@ fn list(db: &Connection) -> Result<Value> {
                 "job_prompt": r.get::<_, Option<String>>(10)?.map(|p| p.chars().take(200).collect::<String>()),
                 "runner": r.get::<_, Option<String>>(11)?,
                 "node_id": r.get::<_, String>(12)?,
+                "base_skill_id": r.get::<_, Option<String>>(13)?,
             }))
         })
         .and_then(|rows| rows.collect::<rusqlite::Result<Vec<_>>>()))?;
@@ -376,18 +412,14 @@ fn list(db: &Connection) -> Result<Value> {
     for mut proposal in rows {
         let project = proposal["project_id"].as_str().unwrap_or("").to_string();
         let name = proposal["name"].as_str().unwrap_or("").to_string();
-        let current = target(db, &project, &name)?;
+        let base_skill = proposal["base_skill_id"].as_str().map(str::to_string);
+        let current = edited(db, &project, &name, base_skill.as_deref())?;
+        proposal["stale"] =
+            json!(current.as_ref().map(|c| c.1) != proposal["base_version"].as_i64());
         proposal["current"] = match current {
             Some((_, version, body)) => json!({"version":version,"body":body}),
             None => Value::Null,
         };
-        proposal["stale"] = json!(
-            match (&proposal["current"], proposal["base_version"].as_i64()) {
-                (Value::Null, None) => false,
-                (Value::Null, Some(_)) => true,
-                (current, base) => current["version"].as_i64() != base,
-            }
-        );
         proposals.push(proposal);
     }
     Ok(json!({"skills":skills,"proposals":proposals}))
@@ -402,12 +434,12 @@ fn decide(db: &Connection, v: &Value, at: i64) -> Result<Value> {
         .map(|n| n.chars().take(500).collect());
     let proposal: Option<Proposal> = sql(db
         .query_row(
-            "SELECT job_id,project_id,name,description,body,base_version,state FROM skill_proposals WHERE id=?1",
+            "SELECT job_id,project_id,name,description,body,base_version,state,base_skill_id FROM skill_proposals WHERE id=?1",
             [id],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?)),
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?)),
         )
         .optional())?;
-    let Some((job, project, name, description, body, base, state)) = proposal else {
+    let Some((job, project, name, description, body, base, state, base_skill)) = proposal else {
         return Err("Unknown skill proposal".into());
     };
     if state != "pending" {
@@ -450,7 +482,7 @@ fn decide(db: &Connection, v: &Value, at: i64) -> Result<Value> {
                     )
                     .optional())?
             } else {
-                target(&tx, &project, &name)?
+                edited(&tx, &project, &name, base_skill.as_deref())?
             };
             let current_version = current.as_ref().map(|c: &(String, i64, String)| c.1);
             if current_version != base {
@@ -708,34 +740,75 @@ fn exclude_from_git(worktree: &Path) -> Result<()> {
     fs::write(&path, text).map_err(|e| e.to_string())
 }
 
+/// The directory at `relative` inside the worktree, created if missing. Every component must be a
+/// real directory: a checkout can track a symlink such as `.claude/skills -> /elsewhere`, and the
+/// worker (which is not sandboxed) must never delete or write through it.
+fn real_dir(worktree: &Path, relative: &str) -> Result<std::path::PathBuf> {
+    let mut path = worktree.to_path_buf();
+    for component in relative.split('/') {
+        path.push(component);
+        match fs::symlink_metadata(&path) {
+            Ok(metadata) if metadata.file_type().is_symlink() => {
+                return Err(format!(
+                    "{} is a symbolic link; learned skills are not installed through links",
+                    path.display()
+                ))
+            }
+            Ok(metadata) if !metadata.is_dir() => {
+                return Err(format!("{} is not a directory", path.display()))
+            }
+            Ok(_) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                fs::create_dir(&path).map_err(|e| e.to_string())?
+            }
+            Err(error) => return Err(error.to_string()),
+        }
+    }
+    Ok(path)
+}
+
+/// Removes one entry without following a link: a link is unlinked, a directory removed with its
+/// contents (std's recursive removal does not follow links inside it).
+fn remove_entry(path: &Path) -> Result<()> {
+    let metadata = fs::symlink_metadata(path).map_err(|e| e.to_string())?;
+    if metadata.is_dir() {
+        fs::remove_dir_all(path).map_err(|e| e.to_string())
+    } else {
+        fs::remove_file(path).map_err(|e| e.to_string())
+    }
+}
+
 /// Writes the claim's skills into the worktree for both runners, replacing whatever an earlier run
 /// of this worktree left, and clears stale proposals so a follow-up run reports only its own.
 pub fn install(worktree: &Path, skills: &[Value]) -> Result<()> {
     exclude_from_git(worktree)?;
+    let mut roots = Vec::new();
     for root in [".claude/skills", ".agents/skills"] {
-        let directory = worktree.join(root);
-        if let Ok(entries) = fs::read_dir(&directory) {
-            for entry in entries.flatten() {
-                if entry.file_name().to_string_lossy().starts_with(DISK_PREFIX) {
-                    fs::remove_dir_all(entry.path()).map_err(|e| e.to_string())?;
-                }
+        let directory = real_dir(worktree, root)?;
+        for entry in fs::read_dir(&directory)
+            .map_err(|e| e.to_string())?
+            .flatten()
+        {
+            if entry.file_name().to_string_lossy().starts_with(DISK_PREFIX) {
+                remove_entry(&entry.path())?;
             }
         }
+        roots.push(directory);
     }
-    let proposals = worktree.join(PROPOSALS_DIR);
-    if proposals.exists() {
-        fs::remove_dir_all(&proposals).map_err(|e| e.to_string())?;
+    let state = real_dir(worktree, ".xenia")?;
+    let proposals = state.join("skill-proposals");
+    if fs::symlink_metadata(&proposals).is_ok() {
+        remove_entry(&proposals)?;
     }
-    fs::create_dir_all(&proposals).map_err(|e| e.to_string())?;
+    let proposals = real_dir(worktree, PROPOSALS_DIR)?;
+    debug_assert!(proposals.ends_with("skill-proposals"));
     let guide = format!(
         "---\nname: {DISK_PREFIX}{PROPOSE_SKILL}\ndescription: {}\n---\n{README}",
         serde_json::to_string(PROPOSE_DESCRIPTION).unwrap_or_default()
     );
-    for root in [".claude/skills", ".agents/skills"] {
-        let directory = worktree
-            .join(root)
-            .join(format!("{DISK_PREFIX}{PROPOSE_SKILL}"));
-        fs::create_dir_all(&directory).map_err(|e| e.to_string())?;
+    for root in &roots {
+        let directory = root.join(format!("{DISK_PREFIX}{PROPOSE_SKILL}"));
+        fs::create_dir(&directory).map_err(|e| e.to_string())?;
         fs::write(directory.join("SKILL.md"), &guide).map_err(|e| e.to_string())?;
     }
     let mut manifest = serde_json::Map::new();
@@ -751,34 +824,53 @@ pub fn install(worktree: &Path, skills: &[Value]) -> Result<()> {
             version,
             text(skill, "body")?,
         );
-        for root in [".claude/skills", ".agents/skills"] {
-            let directory = worktree.join(root).join(format!("{DISK_PREFIX}{name}"));
-            fs::create_dir_all(&directory).map_err(|e| e.to_string())?;
+        for root in &roots {
+            let directory = root.join(format!("{DISK_PREFIX}{name}"));
+            fs::create_dir(&directory).map_err(|e| e.to_string())?;
             fs::write(directory.join("SKILL.md"), &document).map_err(|e| e.to_string())?;
         }
         manifest.insert(
             name.to_string(),
-            json!({"version":version,"body":skill["body"],"description":skill["description"]}),
+            json!({"id":skill["id"],"version":version,"body":skill["body"],"description":skill["description"]}),
         );
     }
-    fs::write(worktree.join(MANIFEST), Value::Object(manifest).to_string())
-        .map_err(|e| e.to_string())
+    fs::write(
+        state.join("skills.json"),
+        Value::Object(manifest).to_string(),
+    )
+    .map_err(|e| e.to_string())
 }
 
 /// Reads the run's proposals for its report. A proposal identical to the skill it was given is
 /// dropped; one naming a learned skill carries the version it edits. Unreadable proposals come
 /// back as refusals so the run's output can say why.
 pub fn collect(worktree: &Path) -> (Vec<Value>, Vec<String>) {
-    let manifest: Value = fs::read_to_string(worktree.join(MANIFEST))
-        .ok()
-        .and_then(|s| serde_json::from_str(&s).ok())
-        .unwrap_or_else(|| json!({}));
     let mut proposals = Vec::new();
     let mut problems = Vec::new();
+    // Why: the run may have swapped the folder for a link; never read through one.
+    for relative in [".xenia", PROPOSALS_DIR] {
+        match fs::symlink_metadata(worktree.join(relative)) {
+            Ok(metadata) if metadata.is_dir() => {}
+            Ok(_) => {
+                problems.push(format!("{relative} is not a real directory"));
+                return (proposals, problems);
+            }
+            Err(_) => return (proposals, problems),
+        }
+    }
+    let manifest: Value = fs::symlink_metadata(worktree.join(MANIFEST))
+        .ok()
+        .filter(|m| m.is_file())
+        .and_then(|_| fs::read_to_string(worktree.join(MANIFEST)).ok())
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_else(|| json!({}));
     let Ok(entries) = fs::read_dir(worktree.join(PROPOSALS_DIR)) else {
         return (proposals, problems);
     };
-    let mut entries: Vec<_> = entries.flatten().filter(|e| e.path().is_dir()).collect();
+    let mut entries: Vec<_> = entries
+        .flatten()
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
+        .collect();
     entries.sort_by_key(|e| e.file_name());
     for entry in entries {
         let directory = entry.file_name().to_string_lossy().into_owned();
@@ -824,6 +916,7 @@ pub fn collect(worktree: &Path) -> (Vec<Value>, Vec<String>) {
             "body": body,
             "reason": fields["reason"].as_str().unwrap_or(""),
             "base_version": base["version"],
+            "base_skill_id": base["id"],
         }));
     }
     (proposals, problems)
@@ -1050,6 +1143,68 @@ mod tests {
     }
 
     #[test]
+    fn an_edit_of_a_retired_project_skill_never_changes_the_all_projects_skill() {
+        let db = db();
+        db.execute_batch("INSERT INTO skills VALUES('global',NULL,'open-pr','Global','global',1,'active',1,1),('local','p','open-pr','Local','local',1,'active',1,1);").unwrap();
+        let given = for_job(&db, "j1").unwrap();
+        assert_eq!(given[0]["id"], "local");
+        record(&db, &json!({"id":"j1","node_id":"n1","proposals":[{"name":"open-pr","description":"Local","body":"local v2","base_version":1,"base_skill_id":"local"}]}), 2).unwrap();
+        handle(
+            &db,
+            &Method::POST,
+            "/api/skills/retire",
+            &json!({"id":"local"}),
+            3,
+        )
+        .unwrap();
+        let listed = list(&db).unwrap();
+        assert_eq!(listed["proposals"][0]["stale"], true);
+        let id = listed["proposals"][0]["id"].as_str().unwrap().to_string();
+        assert!(decide(&db, &json!({"id":id,"decision":"approve"}), 4)
+            .unwrap_err()
+            .contains("retired"));
+        let body: String = db
+            .query_row("SELECT body FROM skills WHERE id='global'", [], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        assert_eq!(body, "global");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn install_refuses_a_tracked_symlink_and_leaves_its_target_alone() {
+        let repo = repository();
+        let outside = tempdir::Dir::new();
+        fs::create_dir_all(outside.path().join("xenia-keep")).unwrap();
+        fs::create_dir_all(repo.path().join(".agents")).unwrap();
+        std::os::unix::fs::symlink(outside.path(), repo.path().join(".agents/skills")).unwrap();
+        let error = install(repo.path(), &[]).unwrap_err();
+        assert!(error.contains("symbolic link"), "{error}");
+        assert!(outside.path().join("xenia-keep").exists());
+        assert_eq!(fs::read_dir(outside.path()).unwrap().count(), 1);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn collect_does_not_read_through_a_linked_proposals_folder() {
+        let repo = repository();
+        install(repo.path(), &[]).unwrap();
+        let outside = tempdir::Dir::new();
+        fs::create_dir_all(outside.path().join("stolen")).unwrap();
+        fs::write(
+            outside.path().join("stolen/SKILL.md"),
+            "---\nname: stolen\ndescription: x\n---\nsecret\n",
+        )
+        .unwrap();
+        fs::remove_dir_all(repo.path().join(PROPOSALS_DIR)).unwrap();
+        std::os::unix::fs::symlink(outside.path(), repo.path().join(PROPOSALS_DIR)).unwrap();
+        let (found, problems) = collect(repo.path());
+        assert!(found.is_empty());
+        assert_eq!(problems.len(), 1);
+    }
+
+    #[test]
     fn retired_skills_stop_reaching_runs_and_can_be_revived() {
         let db = db();
         record(
@@ -1244,7 +1399,7 @@ mod tests {
         let repo = repository();
         let path = repo.path();
         let skills = vec![
-            json!({"name":"release-build","description":"Use when releasing","body":"## Procedure\nRun make","version":2}),
+            json!({"id":"s1","name":"release-build","description":"Use when releasing","body":"## Procedure\nRun make","version":2}),
             json!({"name":"untouched","description":"Use when idle","body":"Same","version":1}),
         ];
         install(path, &skills).unwrap();
@@ -1275,6 +1430,7 @@ mod tests {
         assert_eq!(found[0]["reason"], "Saved an hour");
         assert_eq!(found[1]["name"], "release-build");
         assert_eq!(found[1]["base_version"], 2);
+        assert_eq!(found[1]["base_skill_id"], "s1");
         assert_eq!(
             found[1]["body"].as_str().unwrap().trim_end(),
             "## Procedure\nRun make release"
