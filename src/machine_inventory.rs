@@ -246,6 +246,9 @@ fn repository(probe: &dyn Probe, root: &Path, dir: &Path) -> Value {
         .map(|c| c.as_os_str().to_string_lossy().into_owned())
         .collect();
     let project = relative.first().cloned().unwrap_or_default();
+    // Xenia runs work in `<root>/<project>/<repository>`; a checkout straight under the root
+    // is listed but cannot be added as a project as it stands.
+    let usable = relative.len() == 2;
     let name = relative.last().cloned().unwrap_or_default();
     let remote = probe
         .git(dir, &["config", "--get", "remote.origin.url"])
@@ -264,7 +267,7 @@ fn repository(probe: &dyn Probe, root: &Path, dir: &Path) -> Value {
             Some((parts.next()?.ok()?, parts.next()?.ok()?))
         })
         .map_or((Value::Null, Value::Null), |(b, a)| (json!(b), json!(a)));
-    json!({"project":project,"repository":name,"remote":remote,"branch":branch,"changed_files":changed,"ahead":ahead,"behind":behind})
+    json!({"project":project,"repository":name,"remote":remote,"branch":branch,"changed_files":changed,"ahead":ahead,"behind":behind,"usable":usable})
 }
 
 /// Git checkouts at `<root>/<project>` or `<root>/<project>/<repository>`.
@@ -351,25 +354,49 @@ pub fn hash(report: &Value) -> String {
 pub struct SystemProbe;
 
 fn run_with_timeout(mut command: Command) -> Option<String> {
+    use std::io::Read;
     let mut child = command
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
         .ok()?;
+    // Why: drain both pipes while waiting; a tool that fills a pipe buffer (git status in a
+    // checkout with many changes) would otherwise block until the timeout.
+    let drain = |pipe: Option<Box<dyn Read + Send>>| {
+        std::thread::spawn(move || {
+            let mut bytes = Vec::new();
+            if let Some(mut pipe) = pipe {
+                let _ = pipe.read_to_end(&mut bytes);
+            }
+            bytes
+        })
+    };
+    let stdout = drain(
+        child
+            .stdout
+            .take()
+            .map(|p| Box::new(p) as Box<dyn Read + Send>),
+    );
+    let stderr = drain(
+        child
+            .stderr
+            .take()
+            .map(|p| Box::new(p) as Box<dyn Read + Send>),
+    );
     let started = Instant::now();
     loop {
         match child.try_wait() {
             Ok(Some(status)) => {
-                let output = child.wait_with_output().ok()?;
+                let (stdout, stderr) = (stdout.join().ok()?, stderr.join().ok()?);
                 if !status.success() {
                     return None;
                 }
                 // Some tools (old Python) print their version on stderr.
-                let text = if output.stdout.iter().any(|b| !b.is_ascii_whitespace()) {
-                    output.stdout
+                let text = if stdout.iter().any(|b| !b.is_ascii_whitespace()) {
+                    stdout
                 } else {
-                    output.stderr
+                    stderr
                 };
                 return Some(String::from_utf8_lossy(&text).trim().to_owned());
             }
@@ -439,9 +466,12 @@ impl Probe for SystemProbe {
 struct Slot {
     report: Option<Value>,
     hash: Option<String>,
-    rescan: bool,
+    /// A rescan request the scan thread has not started yet.
+    rescan: Option<i64>,
     force_send: bool,
     handled_request: Option<i64>,
+    /// The latest rescan request the current report was scanned for.
+    answered: Option<i64>,
 }
 
 /// The worker's latest inventory, scanned on its own thread.
@@ -459,6 +489,9 @@ impl Inventory {
             slot.force_send = false;
             let mut sent = report;
             sent["hash"] = json!(hash);
+            if let Some(answered) = slot.answered {
+                sent["rescan_answered"] = json!(answered);
+            }
             return Some(sent);
         }
         None
@@ -478,23 +511,24 @@ impl Inventory {
         if let Ok(mut slot) = self.0.lock() {
             if slot.handled_request != Some(requested) {
                 slot.handled_request = Some(requested);
-                slot.rescan = true;
+                slot.rescan = Some(requested);
             }
         }
     }
 
-    fn take_rescan(&self) -> bool {
-        self.0
-            .lock()
-            .map(|mut slot| std::mem::take(&mut slot.rescan))
-            .unwrap_or(false)
+    fn take_rescan(&self) -> Option<i64> {
+        self.0.lock().ok().and_then(|mut slot| slot.rescan.take())
     }
 
-    fn store(&self, report: Value, requested: bool) {
+    /// Keeps a finished scan; `requested` is the rescan request it was started for.
+    fn store(&self, report: Value, requested: Option<i64>) {
         if let Ok(mut slot) = self.0.lock() {
             slot.hash = Some(hash(&report));
             slot.report = Some(report);
-            slot.force_send |= requested;
+            if requested.is_some() {
+                slot.answered = requested;
+                slot.force_send = true;
+            }
         }
     }
 }
@@ -504,16 +538,16 @@ pub fn spawn(root: &Path) -> Inventory {
     let inventory = Inventory::default();
     let (shared, root) = (inventory.clone(), root.to_path_buf());
     std::thread::spawn(move || {
-        let mut requested = false;
+        let mut requested = None;
         loop {
             let report = collect(std::env::consts::OS, &root, machine(&root), &SystemProbe);
             shared.store(report, requested);
             let started = Instant::now();
-            requested = false;
+            requested = None;
             while started.elapsed() < SCAN_INTERVAL {
                 std::thread::sleep(Duration::from_secs(1));
-                if shared.take_rescan() {
-                    requested = true;
+                requested = shared.take_rescan();
+                if requested.is_some() {
                     break;
                 }
             }
@@ -577,12 +611,22 @@ pub fn accept_from_heartbeat(
         let mut body = report.clone();
         if let Some(object) = body.as_object_mut() {
             object.remove("hash");
+            object.remove("rescan_answered");
         }
+        // Why: only a report scanned for the request clears it; a cached report resent after a
+        // failed heartbeat must not end a rescan the worker has not seen yet.
+        let answered = report["rescan_answered"].as_i64();
         db.execute(
             "INSERT INTO node_inventory(node_id,hash,reported_at,body) VALUES(?1,?2,?3,?4) ON CONFLICT(node_id) DO UPDATE SET hash=excluded.hash,reported_at=excluded.reported_at,body=excluded.body",
             params![node, hash, at, body.to_string()],
         )
-        .and_then(|_| db.execute("DELETE FROM node_inventory_rescan WHERE node_id=?1 AND requested_at<=?2", params![node, at]))
+        .and_then(|_| match answered {
+            Some(answered) => db.execute(
+                "DELETE FROM node_inventory_rescan WHERE node_id=?1 AND requested_at<=?2",
+                params![node, answered],
+            ),
+            None => Ok(0),
+        })
         .map(|_| ())
         .map_err(|e| e.to_string())
     });
@@ -864,9 +908,10 @@ mod tests {
         assert_eq!(repos.len(), 2);
         assert_eq!(
             repos[0],
-            json!({"project":"monti","repository":"monti","remote":"https://github.com/dalbrecht/monti.git","branch":"main","changed_files":2,"ahead":1,"behind":3})
+            json!({"project":"monti","repository":"monti","remote":"https://github.com/dalbrecht/monti.git","branch":"main","changed_files":2,"ahead":1,"behind":3,"usable":false})
         );
         assert_eq!(repos[1]["project"], "xenia");
+        assert_eq!(repos[1]["usable"], true);
         assert_eq!(repos[1]["repository"], "xenia");
         assert_eq!(repos[1]["remote"], Value::Null);
         assert_eq!(repos[1]["changed_files"], 0);
@@ -948,7 +993,7 @@ mod tests {
         );
         let report =
             json!({"version":1,"machine":{},"agents":[],"tools":[],"apps":[],"repositories":[]});
-        inventory.store(report.clone(), false);
+        inventory.store(report.clone(), None);
         let sent = inventory.for_heartbeat(None).unwrap();
         let digest = sent["hash"].as_str().unwrap().to_owned();
         assert_eq!(digest, hash(&report));
@@ -966,20 +1011,32 @@ mod tests {
     fn should_rescan_once_per_request_and_send_even_when_unchanged() {
         let inventory = Inventory::default();
         let report = json!({"version":1});
-        inventory.store(report.clone(), false);
+        inventory.store(report.clone(), None);
         let digest = hash(&report);
         inventory.on_rescan_request(Some(7));
-        assert!(inventory.take_rescan());
+        assert_eq!(inventory.take_rescan(), Some(7));
         inventory.on_rescan_request(Some(7));
-        assert!(!inventory.take_rescan(), "the same request is handled once");
-        inventory.store(report, true);
-        assert!(
-            inventory.for_heartbeat(Some(&digest)).is_some(),
-            "a requested scan is always sent"
+        assert_eq!(
+            inventory.take_rescan(),
+            None,
+            "the same request is handled once"
+        );
+        // Resent before the requested scan finishes: it does not claim to answer it.
+        inventory.resend_after_failure();
+        assert!(inventory
+            .for_heartbeat(Some(&digest))
+            .unwrap()
+            .get("rescan_answered")
+            .is_none());
+        inventory.store(report, Some(7));
+        assert_eq!(
+            inventory.for_heartbeat(Some(&digest)).unwrap()["rescan_answered"],
+            7,
+            "a requested scan is always sent and names its request"
         );
         assert!(inventory.for_heartbeat(Some(&digest)).is_none());
         inventory.on_rescan_request(None);
-        assert!(!inventory.take_rescan());
+        assert_eq!(inventory.take_rescan(), None);
         inventory.resend_after_failure();
         assert!(
             inventory.for_heartbeat(Some(&digest)).is_some(),
@@ -1054,8 +1111,18 @@ mod tests {
         reply_fields(&db, "mini", &mut reply).unwrap();
         assert_eq!(reply["inventory_rescan"], 10);
 
+        // A cached report (no rescan_answered) is stored but leaves the request open.
         assert_eq!(
-            accept_from_heartbeat(&db, "mini", &json!({"inventory":valid_report()}), 12),
+            accept_from_heartbeat(&db, "mini", &json!({"inventory":valid_report()}), 11),
+            None
+        );
+        let mut reply = json!({});
+        reply_fields(&db, "mini", &mut reply).unwrap();
+        assert_eq!(reply["inventory_rescan"], 10);
+        let mut answer = valid_report();
+        answer["rescan_answered"] = json!(10);
+        assert_eq!(
+            accept_from_heartbeat(&db, "mini", &json!({"inventory":answer}), 12),
             None
         );
         let mut reply = json!({});
@@ -1078,12 +1145,15 @@ mod tests {
         assert_eq!(served["reported_at"], 12);
         assert_eq!(served["inventory"]["machine"]["os"], "macos");
         assert!(served["inventory"].get("hash").is_none());
+        assert!(served["inventory"].get("rescan_answered").is_none());
         assert_eq!(served["rescan_requested_at"], Value::Null);
     }
 
     #[test]
     fn should_keep_a_newer_rescan_request_and_report_rejections() {
         let db = controller();
+        let mut older = valid_report();
+        older["rescan_answered"] = json!(20);
         handle(
             &db,
             &Method::POST,
@@ -1093,7 +1163,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(
-            accept_from_heartbeat(&db, "mini", &json!({"inventory":valid_report()}), 20),
+            accept_from_heartbeat(&db, "mini", &json!({"inventory":older}), 40),
             None
         );
         let mut reply = json!({});

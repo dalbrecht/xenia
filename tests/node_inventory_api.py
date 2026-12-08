@@ -58,7 +58,7 @@ with tempfile.TemporaryDirectory(prefix="xenia-node-inventory-") as tmp:
         assert inventory["version"] == 1 and inventory["machine"]["os"] == sys.platform.replace("darwin", "macos").replace("win32", "windows").replace("linux", "linux"), inventory["machine"]
         assert any(t["name"] == "Git" and t["version"] for t in inventory["tools"]), inventory["tools"]
         repos = inventory["repositories"]
-        assert repos == [{"project": "sample", "repository": "app", "remote": "https://example.com/org/app.git", "branch": "main", "changed_files": 1, "ahead": None, "behind": None}], repos
+        assert repos == [{"project": "sample", "repository": "app", "remote": "https://example.com/org/app.git", "branch": "main", "changed_files": 1, "ahead": None, "behind": None, "usable": True}], repos
         assert "ghp_secretvalue" not in json.dumps(first)
 
         # A rescan is answered with a fresh report even though nothing changed.

@@ -14,6 +14,12 @@ refs:
   - '@screen:worker.settings#allowed-projects'
   - '@ruling:monti-workers'
   - '@ruling:worker-settings'
+amendments:
+  - date: "2026-12-08"
+    by: Don
+    summary: 'Don asked that the controller can set every queue on every machine: the Queues tab gains a projects-by-machines grid with a per-project Apply and Apply to all. Off/On/Auto stays one control; he may later want only Auto.'
+    change: scope
+    replaces: none
 ---
 
 Proposed in the desktop presence plan (2026-12-08). The machine sets the ceiling and the controller can never grant past it, keeping the rule in src/policy.rs. Don found two switches per row strange (2026-12-08), so Takes work and Automatic pickup are one three-value control: Off takes no work, On takes work sent to it, Auto also lets the node's Monti worker pick up ready tickets (the same setting as @ruling:monti-workers, shown per node). Don asked (2026-12-08) that the controller can set every queue on every machine, so the grid and its bulk controls exist; he may later want only Auto, so the three values stay one control that can lose options. Both sides show who changed a queue last so they never silently disagree.

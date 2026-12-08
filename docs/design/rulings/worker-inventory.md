@@ -4,7 +4,7 @@ noun: Worker inventory
 status: ruled
 owner: split
 cells:
-  web: "Each Nodes row opens the node page. Its Inventory tab shows the worker's last report: a Machine card (CPU, memory, free disk, OS, host and user), Agent CLIs with versions, IDEs and apps, a Toolchains table (version and location) and Checked-out repositories with branch, uncommitted files in the warning color, ahead or behind, and Linked or Add as project (which opens Add project prefilled). Rescan asks the worker to report again and stays disabled until it does; the report age is always shown, and a worker that never reported says to update it."
+  web: "Each Nodes row opens the node page. Its Inventory tab shows the worker's last report: a Machine card (CPU, memory, free disk, OS, host and user), Agent CLIs with versions, IDEs and apps, a Toolchains table (version and location) and Checked-out repositories with branch, uncommitted files in the warning color, ahead or behind, and Linked or Add as project (which opens Add project prefilled), or for a checkout straight under the projects root, where to move it so Xenia can run it; changes that could not be read say unknown, never clean. Rescan asks the worker to report again and stays disabled until it does; the report age is always shown, and a worker that never reported says to update it."
   macos: "n/a: the panel's machine summary ships with the menu bar app, under @ruling:worker-panel"
   windows: "n/a: the panel's machine summary ships with the tray app, under @ruling:worker-panel"
 assertions:

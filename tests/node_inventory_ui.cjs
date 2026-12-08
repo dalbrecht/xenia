@@ -15,7 +15,7 @@ const browserType=require('playwright')[process.env.XENIA_TEST_BROWSER||'chromiu
    agents:[{name:'Claude Code',program:'claude',version:'2.4.1',path:'/Users/w/.local/bin'}],
    tools:[{name:'Rust',program:'rustc',version:'1.95.0',path:'/Users/w/.cargo/bin'},{name:'<img src=x onerror="window.injected=true">',program:'x',version:null,path:'/a/very/long/path/that/should/wrap/and/never/overflow/a/narrow/phone/screen/at/all'}],
    apps:[{name:'Xcode',version:'26.1'}],
-   repositories:[{project:'monti',repository:'monti',remote:'https://github.com/dalbrecht/monti.git',branch:'main',changed_files:0,ahead:0,behind:3},{project:'scratch',repository:'notes',remote:null,branch:'main',changed_files:2,ahead:null,behind:null}]};
+   repositories:[{project:'monti',repository:'monti',remote:'https://github.com/dalbrecht/monti.git',branch:'main',changed_files:0,ahead:0,behind:3,usable:true},{project:'scratch',repository:'notes',remote:null,branch:'main',changed_files:2,ahead:null,behind:null,usable:true},{project:'loose',repository:'loose',remote:null,branch:'main',changed_files:null,ahead:null,behind:null,usable:false}]};
   const beat={id:'mini',name:'Mac mini',capacity:2,runners:['claude'],instance_id:'one'};
   const reply=await api('heartbeat',{...beat,inventory},worker);
   if(reply.inventory_hash!=='aa11')throw Error('Controller did not echo the inventory hash');
@@ -33,9 +33,13 @@ const browserType=require('playwright')[process.env.XENIA_TEST_BROWSER||'chromiu
   await detail.locator('tr').filter({hasText:'scratch'}).getByRole('button',{name:'Add as project'}).click();
   if(await page.locator('#projectform [name=name]').inputValue()!=='scratch'||await page.locator('#projectform [name=repository]').inputValue()!=='notes')throw Error('Add as project did not prefill the checkout');
   await page.locator('#project-dialog .close').first().click();
+  const loose=detail.locator('tr').filter({hasText:'loose'});await loose.getByText('changes unknown').waitFor();await loose.getByText('Move it to loose/loose',{exact:false}).waitFor();
+  if(await loose.getByRole('button',{name:'Add as project'}).count())throw Error('A checkout Xenia cannot run was offered as a project');
   await detail.getByRole('button',{name:'Rescan',exact:true}).click();await detail.getByRole('button',{name:'Rescan requested…'}).waitFor();
   const asked=await api('heartbeat',beat,worker);if(!asked.inventory_rescan)throw Error('Heartbeat did not carry the rescan request');
-  await api('heartbeat',{...beat,inventory:{...inventory,hash:'bb22',apps:[{name:'Xcode',version:'26.2'}]}},worker);
+  // A cached report resent before the rescan finished does not end the request.
+  await api('heartbeat',{...beat,inventory},worker);const still=await api('heartbeat',beat,worker);if(!still.inventory_rescan)throw Error('A cached report ended the rescan');
+  await api('heartbeat',{...beat,inventory:{...inventory,hash:'bb22',rescan_answered:asked.inventory_rescan,apps:[{name:'Xcode',version:'26.2'}]}},worker);
   await detail.getByText('Xcode 26.2',{exact:true}).waitFor({timeout:12000});await detail.getByRole('button',{name:'Rescan',exact:true}).waitFor();
   await page.getByRole('button',{name:'Nodes'}).first().click();
   await detail.waitFor({state:'detached'});

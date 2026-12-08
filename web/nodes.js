@@ -45,7 +45,7 @@ const NodeUI = (() => {
   }
   function repositoryState(r) {
     const parts = [];
-    parts.push(r.changed_files ? `<span class="inventory-warning">${e(r.changed_files)} uncommitted ${r.changed_files === 1 ? 'file' : 'files'}</span>` : 'clean');
+    parts.push(r.changed_files == null ? 'changes unknown' : r.changed_files ? `<span class="inventory-warning">${e(r.changed_files)} uncommitted ${r.changed_files === 1 ? 'file' : 'files'}</span>` : 'clean');
     if (r.behind != null) parts.push(`${e(r.behind)} behind`);
     if (r.ahead) parts.push(`${e(r.ahead)} ahead`);
     return parts.join(' · ');
@@ -56,7 +56,7 @@ const NodeUI = (() => {
     const tools = inv.tools || [], repos = inv.repositories || [];
     return `<div class="inventory-grid">${card('Machine', machineLines(inv.machine || {}))}${card('Agent CLIs', agents)}${card('IDEs and apps', apps)}</div>`
       + `<section class="inventory-table"><h3>Toolchains</h3>${tools.length ? `<div class="table-scroll"><table><thead><tr><th scope="col">Tool</th><th scope="col">Version</th><th scope="col">Location</th></tr></thead><tbody>${tools.map(t => `<tr><td>${e(t.name)}</td><td>${e(t.version || 'unknown')}</td><td class="path">${e(t.path)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="form-help">No known tools were found on the worker\'s PATH.</p>'}</section>`
-      + `<section class="inventory-table"><h3>Checked-out repositories</h3><p class="form-help">Under ${e(inv.projects_root)}</p>${repos.length ? `<div class="table-scroll"><table><thead><tr><th scope="col">Project</th><th scope="col">Repository</th><th scope="col">Branch</th><th scope="col">State</th><th scope="col">Controller project</th></tr></thead><tbody>${repos.map(r => `<tr><td><strong>${e(r.project)}</strong></td><td>${e(r.repository)}<small class="path">${e(r.remote || 'no remote')}</small></td><td>${e(r.branch || 'unknown')}</td><td>${repositoryState(r)}</td><td>${linkedProject(r) ? 'Linked' : `<button class="secondary" data-inventory-add="${e(r.project)}" data-repository="${e(r.repository)}">Add as project</button>`}</td></tr>`).join('')}</tbody></table></div>` : '<p class="form-help">No git checkouts were found.</p>'}</section>`;
+      + `<section class="inventory-table"><h3>Checked-out repositories</h3><p class="form-help">Under ${e(inv.projects_root)}</p>${repos.length ? `<div class="table-scroll"><table><thead><tr><th scope="col">Project</th><th scope="col">Repository</th><th scope="col">Branch</th><th scope="col">State</th><th scope="col">Controller project</th></tr></thead><tbody>${repos.map(r => `<tr><td><strong>${e(r.project)}</strong></td><td>${e(r.repository)}<small class="path">${e(r.remote || 'no remote')}</small></td><td>${e(r.branch || 'unknown')}</td><td>${repositoryState(r)}</td><td>${linkedProject(r) ? 'Linked' : r.usable === false ? `<span class="form-help">Move it to ${e(r.project)}/${e(r.repository)} under the projects root to add it</span>` : `<button class="secondary" data-inventory-add="${e(r.project)}" data-repository="${e(r.repository)}">Add as project</button>`}</td></tr>`).join('')}</tbody></table></div>` : '<p class="form-help">No git checkouts were found.</p>'}</section>`;
   }
   function html(node, now) {
     if (!node) return `<div class="empty"><h3>This node is no longer enrolled</h3><p>Go back to Nodes to see the current workers.</p><button class="secondary" data-node-back>Back to Nodes</button></div>`;
