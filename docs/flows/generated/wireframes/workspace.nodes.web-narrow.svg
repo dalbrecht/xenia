@@ -24,6 +24,13 @@
 <rect class="region" x="32" y="484" width="374" height="160" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
 <text class="label" x="40" y="497" font-size="12" font-family="system-ui, -apple-system, Segoe UI, sans-serif" fill="#2E3135">Enrolled workers</text>
 <text class="name" x="400" y="494" text-anchor="end" font-size="9" font-family="ui-monospace, Menlo, Consolas, monospace" fill="#5B5F66">nodes</text>
+<rect class="region" x="36" y="500" width="366" height="40" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1" stroke-dasharray="6 4"/>
+<text class="label" x="44" y="513" font-size="12" font-family="system-ui, -apple-system, Segoe UI, sans-serif" fill="#2E3135">Worker</text>
+<text class="name" x="396" y="510" text-anchor="end" font-size="9" font-family="ui-monospace, Menlo, Consolas, monospace" fill="#5B5F66">node-row</text>
+<rect class="region" x="36" y="548" width="366" height="40" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1" stroke-dasharray="6 4"/>
+<text class="label" x="44" y="561" font-size="12" font-family="system-ui, -apple-system, Segoe UI, sans-serif" fill="#2E3135">Worker</text>
+<rect class="region" x="36" y="596" width="366" height="40" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1" stroke-dasharray="6 4"/>
+<text class="label" x="44" y="609" font-size="12" font-family="system-ui, -apple-system, Segoe UI, sans-serif" fill="#2E3135">Worker</text>
 <rect class="region" x="32" y="652" width="374" height="160" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
 <text class="label" x="40" y="665" font-size="12" font-family="system-ui, -apple-system, Segoe UI, sans-serif" fill="#2E3135">Local worker permissions</text>
 <text class="name" x="400" y="662" text-anchor="end" font-size="9" font-family="ui-monospace, Menlo, Consolas, monospace" fill="#5B5F66">permissions</text>

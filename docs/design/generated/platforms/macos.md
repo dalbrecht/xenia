@@ -32,6 +32,12 @@ n/a: the desktop worker apps do not show controller agents
 
 n/a: the controller runs in the browser; the macOS app only configures a worker
 
+### [Node queues](../../rulings/node-queues.md)
+
+Status: proposed.
+
+The panel's Queues list has the same two switches per project, a Check out link for a project that is not checked out, and a note when the controller made the last change.
+
 ### [Offline controller](../../rulings/offline-controller.md)
 
 n/a: the controller runs in the browser; the macOS app only configures a worker
@@ -48,9 +54,21 @@ n/a: the controller runs in the browser; the macOS app only configures a worker
 
 n/a: the controller runs in the browser; the macOS app only configures a worker
 
+### [Remote terminal](../../rulings/remote-terminal.md)
+
+Status: proposed.
+
+Allow remote terminal is a setting in the worker app, off by default. While a session is open the menu bar icon gets an orange ring and the panel shows a banner with End.
+
 ### [Standing agents](../../rulings/standing-agents.md)
 
 n/a: the controller runs in the browser; the macOS app only configures a worker
+
+### [Worker inventory](../../rulings/worker-inventory.md)
+
+Status: proposed.
+
+The panel's This machine section summarizes the same report in five lines (Hardware, Agents, IDEs, Tools, Projects) with Rescan and the report age.
 
 ### [Worker nodes](../../rulings/worker-nodes.md)
 
@@ -59,6 +77,12 @@ n/a: the controller runs in the browser; the macOS app only configures a worker
 ### [Worker pairing code](../../rulings/worker-pairing-code.md)
 
 n/a: the worker app only shows the code after Request access; approval happens in the web controller
+
+### [Worker panel](../../rulings/worker-panel.md)
+
+Status: proposed.
+
+A menu bar extra with five icon states (idle, working with a run count, paused, offline, terminal open as an orange ring). Its window-style panel shows the node and controller, Pause or Resume, runs in progress with Open, queue switches, runs at a time, a machine summary, and Open controller, Settings and Quit. Quit closes the app only; the background worker keeps running.
 
 ### [Worker settings](../../rulings/worker-settings.md)
 

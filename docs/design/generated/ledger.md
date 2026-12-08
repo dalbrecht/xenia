@@ -119,3 +119,36 @@ Latest amendment 2026-12-08: Waiting workers show their code and are approved wi
 - Web controller: The controller displays local policy in Nodes; it cannot increase worker permissions.
 - macOS worker: Use a scrolling native form with local permissions and Keychain-backed credentials.
 - Windows worker: Use a scrolling WPF form with local permissions and Credential Manager-backed credentials.
+
+## Proposed
+
+| Pattern | Owner | Web controller | macOS worker | Windows worker | Assertions | Open defects |
+| --- | --- | --- | --- | --- | --- | --- |
+| [Node queues](../rulings/node-queues.md) | split | · | · | · | 0 | - |
+| [Remote terminal](../rulings/remote-terminal.md) | split | · | · | · | 0 | - |
+| [Worker inventory](../rulings/worker-inventory.md) | split | · | · | · | 0 | - |
+| [Worker panel](../rulings/worker-panel.md) | split | n/a | · | · | 0 | - |
+
+### Node queues
+
+- Web controller: The node page's Queues tab explains three layers above a table: Allowed here (read-only, set on the machine), Takes work and Automatic pickup (switches), with agents and the last change with who and where. Automatic pickup is disabled until Takes work is on. A project blocked on the machine says to allow it there. Runs at a time is a stepper within the machine maximum. Every node at a glance lists projects by nodes.
+- macOS worker: The panel's Queues list has the same two switches per project, a Check out link for a project that is not checked out, and a note when the controller made the last change.
+- Windows worker: Same as macOS, in the tray flyout.
+
+### Remote terminal
+
+- Web controller: The node page's Terminal tab shows a dark terminal with a session bar (shell, user, directory, duration, idle limit, New tab, End session), an Access card saying why the session is allowed, and a Session log of who, when, how long and how each ended. Not allowed on the machine and sign-in needed are states with the next step, never a dead button.
+- macOS worker: Allow remote terminal is a setting in the worker app, off by default. While a session is open the menu bar icon gets an orange ring and the panel shows a banner with End.
+- Windows worker: Same as macOS, with the ring on the tray icon.
+
+### Worker inventory
+
+- Web controller: The node page's Inventory tab shows the worker's last report: a Machine card, Agent CLIs (version, signed in, interactive), IDEs and apps, a Toolchains table with the projects that need each tool, and Checked-out repositories with branch, clean or dirty, ahead or behind, and the linked controller project or Add as project. A missing tool a project needs is shown in the warning color. Rescan asks the worker to report again; the report time is always shown.
+- macOS worker: The panel's This machine section summarizes the same report in five lines (Hardware, Agents, IDEs, Tools, Projects) with Rescan and the report age.
+- Windows worker: Same as macOS, in the tray flyout.
+
+### Worker panel
+
+- Web controller: n/a: the controller runs in the browser; it shows whether a node's desktop app is connected in the node header
+- macOS worker: A menu bar extra with five icon states (idle, working with a run count, paused, offline, terminal open as an orange ring). Its window-style panel shows the node and controller, Pause or Resume, runs in progress with Open, queue switches, runs at a time, a machine summary, and Open controller, Settings and Quit. Quit closes the app only; the background worker keeps running.
+- Windows worker: The same panel as a notification-area flyout opened by left click; right click gives Pause, Open controller, Settings and Quit.

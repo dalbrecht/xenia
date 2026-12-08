@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Node detail: queues</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#52558f}a:hover{color:#414479}
+td,th{padding:10px 12px;text-align:left;border-bottom:1px solid #e7e7ea;font-size:13px}
+th{font-size:11px;font-weight:600;color:#5b5b64;letter-spacing:.04em}
+</style>
+</helmet>
+<div style="min-height:1000px;font-family:Inter,system-ui,sans-serif;background:#f7f7f6;color:#252631;display:flex;flex-wrap:wrap">
+  <aside style="flex:1 1 200px;max-width:232px;background:#22232d;color:#eaeaf1;padding:28px 16px;box-sizing:border-box">
+    <div style="display:flex;align-items:center;gap:12px;font-weight:700;font-size:19px;padding:0 10px 36px"><span style="width:36px;height:36px;border-radius:10px;background:#8183c7;display:grid;place-items:center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></span>Xenia</div>
+    <nav style="display:grid;gap:5px;font-size:14px">
+      <a href="#" style="color:#a8a9b7;text-decoration:none;padding:12px;border-radius:7px">Conversations</a>
+      <a href="#" style="color:#a8a9b7;text-decoration:none;padding:12px;border-radius:7px">Work queue</a>
+      <a href="#" style="color:#fff;background:#393a49;text-decoration:none;padding:12px;border-radius:7px">Nodes</a>
+      <a href="#" style="color:#a8a9b7;text-decoration:none;padding:12px;border-radius:7px">Projects</a>
+      <a href="#" style="color:#a8a9b7;text-decoration:none;padding:12px;border-radius:7px">Agents</a>
+      <a href="#" style="color:#a8a9b7;text-decoration:none;padding:12px;border-radius:7px">Attention</a>
+    </nav>
+  </aside>
+  <main style="flex:999 1 560px;min-width:0;padding:36px clamp(20px,4vw,56px);box-sizing:border-box">
+    <p style="margin:0 0 8px;font-size:13px"><a href="#" style="text-decoration:none">Nodes</a> <span style="color:#6e7080">/</span></p>
+    <header style="display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;padding-bottom:18px">
+      <div>
+        <h1 style="margin:0;font-size:29px;letter-spacing:-.04em">mac-mini-m4pro-24-mi</h1>
+        <p style="margin:6px 0 0;font-size:13px;color:#5b5b64"><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#216842;margin-right:6px"></span>Online · 1 of 2 running · Xenia 0.4.0 · menu bar app connected</p>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button style="border:1px solid #dedee4;background:#fff;border-radius:7px;padding:10px 14px;font:inherit;font-size:13px;font-weight:600;color:#383a4a">Pause</button>
+        <button style="border:0;background:#52558f;color:#fff;border-radius:7px;padding:10px 14px;font:inherit;font-size:13px;font-weight:600">Open terminal</button>
+      </div>
+    </header>
+    <nav aria-label="Node sections" style="display:flex;gap:4px;border-bottom:1px solid #e5e5e8;margin-bottom:24px;font-size:14px;flex-wrap:wrap">
+      <a href="NodeInventory.dc.html" style="padding:10px 14px;text-decoration:none;color:#5b5b64">Inventory</a>
+      <a href="#" aria-current="page" style="padding:10px 14px;text-decoration:none;color:#252631;font-weight:600;border-bottom:2px solid #52558f">Queues</a>
+      <a href="NodeTerminal.dc.html" style="padding:10px 14px;text-decoration:none;color:#5b5b64">Terminal</a>
+      <a href="#" style="padding:10px 14px;text-decoration:none;color:#5b5b64">Activity</a>
+    </nav>
+
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-bottom:22px">
+      <section style="background:#fff;border:1px solid #e5e5e8;border-radius:10px;padding:16px">
+        <p style="margin:0 0 6px;font-size:11px;font-weight:700;letter-spacing:.1em;color:#5b5b64">ALLOWED ON THIS MACHINE</p>
+        <p style="margin:0;font-size:13px;line-height:1.5">The ceiling, set in the menu bar app on the Mac. The controller can turn a queue off or back on inside it, never past it.</p>
+      </section>
+      <section style="background:#fff;border:1px solid #e5e5e8;border-radius:10px;padding:16px">
+        <p style="margin:0 0 6px;font-size:11px;font-weight:700;letter-spacing:.1em;color:#5b5b64">TAKES WORK</p>
+        <p style="margin:0;font-size:13px;line-height:1.5">Whether this node accepts runs for the project. Same switch as the menu bar; the last change wins and both show who made it.</p>
+      </section>
+      <section style="background:#fff;border:1px solid #e5e5e8;border-radius:10px;padding:16px">
+        <p style="margin:0 0 6px;font-size:11px;font-weight:700;letter-spacing:.1em;color:#5b5b64">AUTOMATIC PICKUP</p>
+        <p style="margin:0;font-size:13px;line-height:1.5">The Monti worker on this node pulls ready tickets by itself. Same setting as Agents › Monti workers, shown here too.</p>
+      </section>
+    </div>
+
+    <section style="background:#fff;border:1px solid #e5e5e8;border-radius:10px;margin-bottom:22px;overflow-x:auto">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding:16px 16px 6px">
+        <h2 style="margin:0;font-size:15px">Queues on this node</h2>
+        <span style="display:inline-flex;align-items:center;gap:10px;font-size:13px">Runs at a time
+          <span style="display:inline-flex;align-items:center;border:1px solid #dedee4;border-radius:7px"><button aria-label="Fewer" style="border:0;background:transparent;font:inherit;padding:4px 11px">−</button><span style="font-weight:600;min-width:16px;text-align:center">2</span><button aria-label="More" style="border:0;background:transparent;font:inherit;padding:4px 11px">+</button></span>
+          <span style="color:#5b5b64">machine max 4</span></span>
+      </div>
+      <table style="border-collapse:collapse;width:100%;min-width:720px">
+        <thead><tr><th scope="col">Project</th><th scope="col">Allowed here</th><th scope="col">Takes work</th><th scope="col">Automatic pickup</th><th scope="col">Agents</th><th scope="col">Last change</th></tr></thead>
+        <tbody>
+          <tr><td style="font-weight:600">monti</td><td>Yes</td><td><label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" checked> On</label></td><td><label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" checked> On · 2 of 5 today</label></td><td>Claude Code, Codex</td><td style="color:#5b5b64">Don, menu bar · 2 h ago</td></tr>
+          <tr><td style="font-weight:600">xenia</td><td>Yes</td><td><label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" checked> On</label></td><td><label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox"> Off</label></td><td>Claude Code</td><td style="color:#5b5b64">Don, controller · yesterday</td></tr>
+          <tr><td style="font-weight:600">amicus-platform</td><td>Yes</td><td><label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox"> Off</label></td><td><label style="display:inline-flex;gap:6px;align-items:center;color:#5b5b64"><input type="checkbox" disabled> Needs Takes work</label></td><td>Claude Code, Codex</td><td style="color:#5b5b64">Don, controller · 3 d ago</td></tr>
+          <tr><td style="font-weight:600">starboard</td><td style="color:#5b5b64">Not checked out</td><td colspan="2"><a href="#" style="font-weight:600;text-decoration:none">Assign and prepare</a> <span style="color:#5b5b64">(needs project checkout allowed on the Mac)</span></td><td>—</td><td style="color:#5b5b64">—</td></tr>
+          <tr><td style="font-weight:600">dopo-legacy</td><td style="color:#805400;font-weight:600">Blocked on the Mac</td><td colspan="2" style="color:#5b5b64">Allow it in the menu bar app first</td><td>—</td><td style="color:#5b5b64">buildrunner, menu bar · 5 d ago</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section style="background:#fff;border:1px solid #e5e5e8;border-radius:10px;overflow-x:auto">
+      <h2 style="margin:0;padding:16px 16px 6px;font-size:15px">Every node at a glance</h2>
+      <table style="border-collapse:collapse;width:100%;min-width:560px">
+        <thead><tr><th scope="col">Project</th><th scope="col">mac-mini-m4pro-24-mi</th><th scope="col">da-mac-book-m4pro-24-local</th><th scope="col">da-win-2026-a</th></tr></thead>
+        <tbody>
+          <tr><td style="font-weight:600">monti</td><td>Takes work · Auto</td><td>Takes work</td><td style="color:#5b5b64">Off</td></tr>
+          <tr><td style="font-weight:600">xenia</td><td>Takes work</td><td>Takes work · Auto</td><td style="color:#5b5b64">Not checked out</td></tr>
+          <tr><td style="font-weight:600">amicus-platform</td><td style="color:#5b5b64">Off</td><td>Takes work</td><td>Takes work</td></tr>
+        </tbody>
+      </table>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1000}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Xenia Worker menu bar app</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#52558f}a:hover{color:#414479}
+.sw{width:34px;height:20px;border-radius:10px;border:0;padding:0;position:relative;flex:none}
+.sw i{position:absolute;top:2px;width:16px;height:16px;border-radius:50%;background:#fff}
+</style>
+</helmet>
+<div style="width:1000px;height:760px;box-sizing:border-box;font-family:Inter,system-ui,sans-serif;background:#2f3340;position:relative;overflow:hidden;color:#252631">
+  <!-- menu bar -->
+  <div style="height:30px;background:#e9e9ee;display:flex;align-items:center;justify-content:space-between;padding:0 14px;font-size:13px;color:#252631">
+    <div style="display:flex;gap:18px;align-items:center"><span style="font-weight:700">Finder</span><span>File</span><span>Edit</span><span>View</span></div>
+    <div style="display:flex;gap:16px;align-items:center">
+      <span style="display:inline-flex;align-items:center;gap:4px;background:#c9cad6;border-radius:5px;padding:2px 7px">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#252631" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/><circle cx="19" cy="5" r="3.2" fill="#216842" stroke="none"/></svg>
+        <span style="font-size:12px;font-weight:600">1</span>
+      </span>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#252631" stroke-width="2" aria-hidden="true"><path d="M2 9a15 15 0 0 1 20 0M5 13a10 10 0 0 1 14 0M9 17a4 4 0 0 1 6 0"/></svg>
+      <span>Tue 3:05 PM</span>
+    </div>
+  </div>
+
+  <!-- left: icon states -->
+  <div style="position:absolute;left:40px;top:70px;width:470px;color:#eaeaf1">
+    <p style="margin:0 0 6px;font-size:11px;font-weight:700;letter-spacing:.13em;color:#a8a9b7">MENU BAR ICON</p>
+    <h1 style="margin:0 0 10px;font-size:28px;letter-spacing:-.03em;color:#fff">Xenia Worker lives in the menu bar</h1>
+    <p style="margin:0 0 26px;font-size:14px;line-height:1.5;color:#c9cad6">One click shows what this Mac is doing for the controller, which queues it takes work from, and what it has installed. The worker itself keeps running as a background service; quitting this app never stops a run.</p>
+    <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">
+      <div style="background:#393a49;border-radius:10px;padding:14px;display:flex;gap:12px;align-items:center">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#eaeaf1" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>
+        <div><p style="margin:0;font-size:14px;font-weight:600">Idle</p><p style="margin:2px 0 0;font-size:12px;color:#c9cad6">Online, waiting for work</p></div>
+      </div>
+      <div style="background:#393a49;border-radius:10px;padding:14px;display:flex;gap:12px;align-items:center">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#eaeaf1" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/><circle cx="19" cy="5" r="3.4" fill="#78b79a" stroke="none"/></svg>
+        <div><p style="margin:0;font-size:14px;font-weight:600">Working · 1</p><p style="margin:2px 0 0;font-size:12px;color:#c9cad6">Count of runs in progress</p></div>
+      </div>
+      <div style="background:#393a49;border-radius:10px;padding:14px;display:flex;gap:12px;align-items:center">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#a8a9b7" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/><path d="M17 2v6M21 2v6" stroke="#eaeaf1"/></svg>
+        <div><p style="margin:0;font-size:14px;font-weight:600">Paused</p><p style="margin:2px 0 0;font-size:12px;color:#c9cad6">Finishes runs, takes no new work</p></div>
+      </div>
+      <div style="background:#393a49;border-radius:10px;padding:14px;display:flex;gap:12px;align-items:center">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#a8a9b7" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" stroke-dasharray="3 3"/></svg>
+        <div><p style="margin:0;font-size:14px;font-weight:600">Offline</p><p style="margin:2px 0 0;font-size:12px;color:#c9cad6">Can't reach the controller</p></div>
+      </div>
+      <div style="background:#393a49;border-radius:10px;padding:14px;display:flex;gap:12px;align-items:center;grid-column:span 2">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#eaeaf1" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/><rect x="1" y="1" width="22" height="22" rx="5" stroke="#f0a05a" stroke-width="2"/></svg>
+        <div><p style="margin:0;font-size:14px;font-weight:600">Terminal open</p><p style="margin:2px 0 0;font-size:12px;color:#c9cad6">Orange ring whenever someone has a shell on this machine from the controller</p></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- popover -->
+  <div style="position:absolute;right:96px;top:38px;width:372px;background:#fbfbfc;border-radius:12px;box-shadow:0 18px 50px rgba(0,0,0,.45);border:1px solid #d6d7de;overflow:hidden">
+    <div style="padding:14px 16px 12px;display:flex;gap:11px;align-items:center;border-bottom:1px solid #e7e7ea">
+      <span style="width:34px;height:34px;border-radius:9px;background:#52558f;display:grid;place-items:center;flex:none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></span>
+      <div style="flex:1;min-width:0">
+        <p style="margin:0;font-size:14px;font-weight:700">mac-mini-m4pro-24-mi</p>
+        <p style="margin:2px 0 0;font-size:12px;color:#5b5b64"><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#216842;margin-right:5px"></span>Online · hub · Xenia 0.4.0</p>
+      </div>
+      <button style="border:1px solid #dedee4;background:#fff;border-radius:7px;padding:6px 10px;font:inherit;font-size:12px;font-weight:600;color:#383a4a">Pause</button>
+    </div>
+
+    <div style="margin:10px 12px 0;background:#fff4e8;border:1px solid #f0c899;border-radius:8px;padding:8px 10px;display:flex;align-items:center;gap:8px;font-size:12px;color:#74571c">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#805400" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M12 15h5"/></svg>
+      <span style="flex:1">Terminal open from hub by Don · 4 min</span>
+      <button style="border:0;background:transparent;font:inherit;font-size:12px;font-weight:700;color:#805400;padding:4px">End</button>
+    </div>
+
+    <div style="padding:12px 16px 4px">
+      <p style="margin:0 0 8px;font-size:10px;font-weight:700;letter-spacing:.13em;color:#6e7080">RUNNING · 1 OF 2</p>
+      <div style="display:flex;gap:10px;align-items:center;padding:8px 10px;background:#f1f1f4;border-radius:8px">
+        <span style="width:8px;height:8px;border-radius:50%;background:#216842;flex:none"></span>
+        <div style="flex:1;min-width:0"><p style="margin:0;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Fix sidebar collapse on narrow windows</p><p style="margin:2px 0 0;font-size:11px;color:#5b5b64">monti · Claude Code · 12 min</p></div>
+        <a href="#" style="font-size:12px;font-weight:600;text-decoration:none">Open</a>
+      </div>
+    </div>
+
+    <div style="padding:12px 16px 4px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px"><p style="margin:0;font-size:10px;font-weight:700;letter-spacing:.13em;color:#6e7080">QUEUES</p><span style="font-size:11px;color:#6e7080">Takes work · Auto</span></div>
+      <div style="display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid #eeeef1"><span style="flex:1;font-size:13px;font-weight:500">monti</span><button class="sw" aria-label="monti takes work" aria-pressed="true" style="background:#52558f"><i style="left:16px"></i></button><button class="sw" aria-label="monti automatic pickup" aria-pressed="true" style="background:#52558f"><i style="left:16px"></i></button></div>
+      <div style="display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid #eeeef1"><span style="flex:1;font-size:13px;font-weight:500">xenia</span><button class="sw" aria-label="xenia takes work" aria-pressed="true" style="background:#52558f"><i style="left:16px"></i></button><button class="sw" aria-label="xenia automatic pickup" aria-pressed="false" style="background:#c9cad6"><i style="left:2px"></i></button></div>
+      <div style="display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid #eeeef1"><span style="flex:1;font-size:13px;font-weight:500">amicus-platform</span><button class="sw" aria-label="amicus-platform takes work" aria-pressed="false" style="background:#c9cad6"><i style="left:2px"></i></button><button class="sw" aria-label="amicus-platform automatic pickup" aria-pressed="false" style="background:#c9cad6" disabled><i style="left:2px"></i></button></div>
+      <div style="display:flex;align-items:center;gap:10px;padding:7px 0"><span style="flex:1;font-size:13px;color:#5b5b64">starboard <span style="font-size:11px">· not checked out</span></span><a href="#" style="font-size:12px;font-weight:600;text-decoration:none">Check out</a></div>
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0 2px;font-size:13px"><span>Runs at a time</span><span style="display:inline-flex;align-items:center;border:1px solid #dedee4;border-radius:7px;background:#fff"><button aria-label="Fewer" style="border:0;background:transparent;font:inherit;padding:3px 10px">−</button><span style="font-weight:600;min-width:16px;text-align:center">2</span><button aria-label="More" style="border:0;background:transparent;font:inherit;padding:3px 10px">+</button></span></div>
+    </div>
+
+    <div style="padding:12px 16px 12px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px"><p style="margin:0;font-size:10px;font-weight:700;letter-spacing:.13em;color:#6e7080">THIS MACHINE</p><a href="#" style="font-size:11px;font-weight:600;text-decoration:none">Rescan · 3 min ago</a></div>
+      <div style="display:grid;grid-template-columns:72px 1fr;row-gap:5px;font-size:12px;line-height:1.35">
+        <span style="color:#5b5b64">Hardware</span><span>M4 Pro · 24 GB · 412 GB free · macOS 26.1</span>
+        <span style="color:#5b5b64">Agents</span><span>Claude Code 2.4.1 · Codex 0.71.0</span>
+        <span style="color:#5b5b64">IDEs</span><span>Xcode 26.1 · VS Code · Cursor</span>
+        <span style="color:#5b5b64">Tools</span><span>Rust 1.95 · Node 24 · pnpm 10 · Python 3.13 · gh</span>
+        <span style="color:#5b5b64">Projects</span><span>monti, xenia, amicus-platform (3 of 4)</span>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:4px;padding:8px 10px;border-top:1px solid #e7e7ea;background:#f4f4f6">
+      <a href="#" style="flex:1;font-size:12px;font-weight:600;text-decoration:none;padding:6px">Open controller</a>
+      <a href="#" style="font-size:12px;color:#383a4a;text-decoration:none;padding:6px">Settings…</a>
+      <a href="#" style="font-size:12px;color:#383a4a;text-decoration:none;padding:6px">Quit</a>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1000,"height":760}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
