@@ -24,6 +24,7 @@ python3 tests/github_runners_api.py
 python3 tests/monti_link_api.py
 python3 tests/run_controller.py
 python3 tests/worker_agents_api.py
+python3 tests/learned_skills_e2e.py   # propose, approve, install for both runners, refine, retire
 python3 tests/pairing_api.py
 python3 tests/cors_api.py
 python3 tests/node_pairing.py

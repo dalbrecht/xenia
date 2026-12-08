@@ -21,6 +21,8 @@ the [development verification guide](docs/verification.md).
 Standing agents wake for events and durable timers, preserve progress, request
 input between runs and report through Attention. See [always-on agents](docs/always-on-agents.md)
 for setup, task tools, policy, recovery and the optional credential broker.
+Agents can also propose [learned skills](docs/learned-skills.md) from their runs;
+once approved, every later run on the project gets them.
 
 UI tokens, screens, flows and design decisions are maintained with the three
 [UI-Jig tools](docs/ui-jig.md). Start with `npm run ui:install`, then
