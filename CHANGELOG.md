@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.1](https://github.com/dalbrecht/xenia/compare/v0.3.0...v0.3.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* **agent-prs:** conventional titles, ticket links and done on merge ([#47](https://github.com/dalbrecht/xenia/issues/47)) ([4dd7ae6](https://github.com/dalbrecht/xenia/commit/4dd7ae6a3b73bc8e7f97eb2b87f64d7ace120054))
+* **codex:** let runs commit without an approval ([#45](https://github.com/dalbrecht/xenia/issues/45)) ([e12e98c](https://github.com/dalbrecht/xenia/commit/e12e98c66427b0de9f13f9255ddee841795fd5f3))
+
 ## [0.3.0](https://github.com/dalbrecht/xenia/compare/v0.2.0...v0.3.0) (2026-12-08)
 
 
