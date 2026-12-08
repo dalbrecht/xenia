@@ -229,13 +229,17 @@ Used in flows:
 
 - Purpose: See what a worker machine has installed and checked out, as the worker last reported it, and ask it to rescan.
 - Presentation: push
-- Status: proposed
+- Status: shipped
 - Platforms: web
 
 ![workspace.node-inventory on web-narrow](wireframes/workspace.node-inventory.web-narrow.svg)
 ![workspace.node-inventory on web-wide](wireframes/workspace.node-inventory.web-wide.svg)
 
-Files: none.
+Files:
+
+- web: [web/index.html](../../../web/index.html)
+- web: [web/app.js](../../../web/app.js)
+- web: [web/nodes.js](../../../web/nodes.js)
 
 Screenshots: none.
 

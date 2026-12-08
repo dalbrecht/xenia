@@ -66,9 +66,7 @@ n/a: the controller runs in the browser; the Windows app only configures a worke
 
 ### [Worker inventory](../../rulings/worker-inventory.md)
 
-Status: proposed.
-
-Same as macOS, in the tray flyout.
+n/a: the panel's machine summary ships with the tray app, under @ruling:worker-panel
 
 ### [Worker nodes](../../rulings/worker-nodes.md)
 

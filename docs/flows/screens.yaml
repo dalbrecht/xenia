@@ -124,10 +124,11 @@ screens:
     area: workspace
     purpose: See what a worker machine has installed and checked out, as the worker last reported it, and ask it to rescan.
     presentation: push
-    status: proposed
     platforms: [web]
     platformNote: Controller pages run in the browser; the machine's own panel is worker.panel.
     states: [loading, online, offline, never-reported]
+    files:
+      web: [web/index.html, web/app.js, web/nodes.js]
     layout:
       - region: navigation
         kind: nav
@@ -141,6 +142,7 @@ screens:
       - {region: header, kind: header, label: Node name and status}
       - region: node-actions
         kind: bar
+        status: proposed
         children:
           - {region: pause, kind: action, label: Pause or Resume}
           - region: open-terminal
@@ -151,9 +153,9 @@ screens:
         kind: tabs
         items:
           - {label: Inventory, to: workspace.node-inventory}
-          - {label: Queues, to: workspace.node-queues}
-          - {label: Terminal, to: workspace.node-terminal}
-          - {label: Activity}
+          - {label: Queues, to: workspace.node-queues, status: proposed}
+          - {label: Terminal, to: workspace.node-terminal, status: proposed}
+          - {label: Activity, status: proposed}
       - {region: rescan, kind: action, label: Rescan}
       - {region: machine, kind: card, label: Machine}
       - {region: agents, kind: card, label: Agent CLIs}
@@ -163,6 +165,7 @@ screens:
         kind: list
         label: Checked-out repositories
         item: {region: checkout, kind: row, label: Repository and its state}
+      - {region: back, kind: action, label: Back to Nodes, to: workspace.nodes}
   workspace.node-queues:
     title: Node queues
     area: workspace
@@ -273,12 +276,7 @@ screens:
       - region: nodes
         kind: list
         label: Enrolled workers
-        item:
-          region: node-row
-          kind: row
-          label: Worker
-          to: workspace.node-inventory
-          status: proposed
+        item: {region: node-row, kind: row, label: Worker, to: workspace.node-inventory}
       - {region: permissions, kind: section, label: Local worker permissions}
       - {region: connect, kind: action, label: Connect worker, to: access.worker}
   workspace.projects:
