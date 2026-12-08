@@ -10,6 +10,8 @@ test('manages standing agents, attention, schedules, memory and credentials on a
 test('manages standing agents, attention, schedules, memory and credentials on a desktop',()=>runCase('agents_ui.cjs',{XENIA_TEST_WIDTH:'1440'}));
 test('adds, pauses, edits and deletes Monti workers on a phone',()=>runCase('monti_workers_ui.cjs',{XENIA_TEST_WIDTH:'320'}));
 test('adds, pauses, edits and deletes Monti workers on a desktop',()=>runCase('monti_workers_ui.cjs',{XENIA_TEST_WIDTH:'1440'}));
+test('reviews, edits, rejects, copies and retires learned skills on a phone',()=>runCase('skills_ui.cjs',{XENIA_TEST_WIDTH:'320'}));
+test('reviews, edits, rejects, copies and retires learned skills on a desktop',()=>runCase('skills_ui.cjs',{XENIA_TEST_WIDTH:'1440'}));
 test('keeps the toolbar on one row of named icon controls and docks phone navigation at the bottom',()=>runCase('toolbar_ui.cjs'));
 test('configures project environments and assignments with local permissions and setup states on a phone',()=>runCase('project_environments_ui.cjs',{XENIA_TEST_WIDTH:'320'}));
 test('configures project environments and assignments with local permissions and setup states on a desktop',()=>runCase('project_environments_ui.cjs',{XENIA_TEST_WIDTH:'1440'}));

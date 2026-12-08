@@ -37,6 +37,7 @@ mod host_metrics;
 mod job_diffs;
 mod job_messages;
 mod job_usage;
+mod learned_skills;
 mod live_feed;
 mod monti_link;
 mod notify;
@@ -223,6 +224,7 @@ fn setup(path: &str) -> Result<Connection, String> {
     compute_share::setup(&db)?;
     agent_prs::setup(&db)?;
     job_usage::setup(&db)?;
+    learned_skills::setup(&db)?;
     Ok(db)
 }
 fn list(db: &Connection, sql: &str, names: &[&str]) -> Result<Value, String> {
@@ -397,6 +399,12 @@ fn api_locked(db: &Db, method: &Method, path: &str, v: Value) -> Result<Value, S
     }
     if method == Method::POST && path == "/api/agent-pr/report" {
         return agent_prs::record(&db, &v, now());
+    }
+    if method == Method::POST && path == "/api/skills/report" {
+        return learned_skills::record(&db, &v, now());
+    }
+    if let Some(result) = learned_skills::handle(&db, method, path, &v, now())? {
+        return Ok(result);
     }
     if let Some(result) = agent_prs::handle(&db, method, path, &v, now())? {
         return Ok(result);
@@ -901,6 +909,12 @@ fn api_locked(db: &Db, method: &Method, path: &str, v: Value) -> Result<Value, S
                 return Err("Job was claimed concurrently; retry the request".into());
             }
             always_on::claim(&tx, &job, node, field(&v, "instance_id")?, &mut response)?;
+            response["skills"] = learned_skills::for_job(&tx, &job)?;
+            response["skills_prompt"] = json!(learned_skills::prompts_for(
+                &tx,
+                &job,
+                response["agent"].is_object()
+            )?);
             tx.execute(
                 "INSERT OR REPLACE INTO job_environments VALUES(?1,?2)",
                 params![job, environment.to_string()],
@@ -1728,6 +1742,7 @@ fn handle_api(
             | "/api/messages/ack"
             | "/api/diff/report"
             | "/api/agent-pr/report"
+            | "/api/skills/report"
             | "/api/report"
             | "/api/cleanup/claim"
             | "/api/cleanup/report"
@@ -2378,7 +2393,15 @@ fn work(
         }
         let _task_bridge = always_on::TaskBridge::start(&path, &mut job, &url)?;
         let runner = field(&job, "runner")?;
-        let prompt_text = always_on::worker_prompt(&job)?;
+        let mut prompt_text = always_on::worker_prompt(&job)?;
+        // Why: an older controller sends no skills key, and then the run gets no skill instructions.
+        if let Some(skills) = job.get("skills").and_then(Value::as_array) {
+            learned_skills::install(&path, skills)
+                .map_err(|e| format!("Could not install learned skills: {e}"))?;
+            if job["skills_prompt"] == true {
+                prompt_text.push_str(&learned_skills::prompt_section(skills));
+            }
+        }
         let prompt = prompt_text.as_str();
         let broker = provider_broker::Broker::start()?;
         let session = job.get("session_id").and_then(Value::as_str);
@@ -2713,6 +2736,25 @@ fn work(
             let report = agent_prs::push(worktree, checkout, branch, &jobid, &node);
             if let Err(error) = enqueue_to(&outbox, "/api/agent-pr/report", report) {
                 eprintln!("Could not persist the push report: {error}");
+            }
+        }
+        if state == "succeeded" && job.get("skills").is_some() {
+            let (proposals, problems) = learned_skills::collect(worktree);
+            for problem in &problems {
+                let _ = enqueue_output(
+                    &outbox,
+                    &jobid,
+                    &node,
+                    &format!("Skill proposal skipped: {problem}\n"),
+                    None,
+                    false,
+                );
+            }
+            if !proposals.is_empty() {
+                let report = json!({"id":jobid,"node_id":node,"proposals":proposals});
+                if let Err(error) = enqueue_to(&outbox, "/api/skills/report", report) {
+                    eprintln!("Could not persist skill proposals: {error}");
+                }
             }
         }
         if state == "succeeded" {
