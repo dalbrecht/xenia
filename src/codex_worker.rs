@@ -358,6 +358,10 @@ pub fn run(ctx: Context<'_>) -> Result<(String, String, String), String> {
         ctx.path.to_path_buf(),
         ctx.prompt.to_owned(),
         ctx.session.map(str::to_owned),
+    )
+    .with_sandbox(
+        crate::codex_protocol::git_writable_roots(ctx.path),
+        crate::codex_protocol::network_allowed(),
     );
     let mut result: Option<(String, String)> = None;
     let startup = Instant::now();

@@ -28,3 +28,13 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh workflow run release-binaries.yml --repo "${{ github.repository }}" -f tag="${{ steps.release.outputs.tag_name }}"
+      # Why: main requires checks, and a pull request opened with GITHUB_TOKEN starts no
+      # workflows, so the release PR never got them and could only merge as an admin. A
+      # workflow_dispatch is the one event GITHUB_TOKEN may start; its checks land on the
+      # release branch's head commit, which is what the required checks read.
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          for branch in $(gh pr list --repo "${{ github.repository }}" --state open --label "autorelease: pending" --json headRefName --jq '.[].headRefName'); do
+            gh workflow run ci.yml --repo "${{ github.repository }}" --ref "$branch"
+          done

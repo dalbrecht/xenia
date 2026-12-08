@@ -2,7 +2,77 @@
 //! are intentionally kept outside this module so neither the CLI nor protocol
 //! messages ever receive the worker credential.
 use serde_json::{json, Value};
-use std::{collections::HashMap, path::PathBuf};
+use std::{
+    collections::HashMap,
+    path::{Path, PathBuf},
+    process::Command,
+};
+
+/// Opt-in on a worker: Codex runs may use the network inside the workspace-write sandbox, for
+/// projects whose tests bind to localhost.
+pub const NETWORK_ENV: &str = "XENIA_CODEX_NETWORK";
+
+/// Whether this worker lets Codex runs use the network (`XENIA_CODEX_NETWORK=1`).
+pub fn network_allowed() -> bool {
+    std::env::var(NETWORK_ENV).as_deref() == Ok("1")
+}
+
+/// The git directories a job's worktree writes to when it commits that lie outside the
+/// worktree: a linked worktree's own git dir (`<checkout>/.git/worktrees/<job>`) and the
+/// checkout's common git dir (objects and refs). Codex's workspace-write sandbox must be able to
+/// write them, or every `git add` and `git commit` waits for an approval (xenia#42). Empty when
+/// `cwd` is not in a git repository or git is unavailable.
+pub fn git_writable_roots(cwd: &Path) -> Vec<PathBuf> {
+    let mut command = Command::new("git");
+    command.arg("-C").arg(crate::external_path(cwd)).args([
+        "rev-parse",
+        "--path-format=absolute",
+        "--git-dir",
+        "--git-common-dir",
+    ]);
+    // Why: an inherited GIT_DIR would name another repository's directories.
+    crate::scrub_xenia_env(&mut command);
+    let Ok(out) = command.output() else {
+        return Vec::new();
+    };
+    if !out.status.success() {
+        return Vec::new();
+    }
+    outside(
+        cwd,
+        String::from_utf8_lossy(&out.stdout)
+            .lines()
+            .map(PathBuf::from),
+    )
+}
+
+fn outside(cwd: &Path, dirs: impl Iterator<Item = PathBuf>) -> Vec<PathBuf> {
+    let root = std::fs::canonicalize(cwd).unwrap_or_else(|_| cwd.to_path_buf());
+    let mut roots: Vec<PathBuf> = Vec::new();
+    for dir in dirs {
+        let dir = std::fs::canonicalize(&dir).unwrap_or(dir);
+        if dir.as_os_str().is_empty() || dir.starts_with(&root) || roots.contains(&dir) {
+            continue;
+        }
+        roots.push(dir);
+    }
+    roots
+}
+
+/// Extra `codex exec` arguments that open the same sandbox as [`Session::with_sandbox`]: each
+/// writable root as `--add-dir`, and network access when allowed. They go before any subcommand.
+pub fn exec_sandbox_args(roots: &[PathBuf], network: bool) -> Vec<String> {
+    let mut args = Vec::new();
+    for root in roots {
+        args.push("--add-dir".to_owned());
+        args.push(root.to_string_lossy().into_owned());
+    }
+    if network {
+        args.push("-c".to_owned());
+        args.push("sandbox_workspace_write.network_access=true".to_owned());
+    }
+    args
+}
 
 #[derive(Debug, PartialEq)]
 pub enum Action {
@@ -50,6 +120,8 @@ pub struct Session {
     turn_request: u64,
     next_id: u64,
     requests: HashMap<u64, Pending>,
+    writable_roots: Vec<PathBuf>,
+    network: bool,
 }
 
 impl Session {
@@ -64,7 +136,17 @@ impl Session {
             turn_request: 3,
             next_id: 10,
             requests: HashMap::new(),
+            writable_roots: Vec::new(),
+            network: false,
         }
+    }
+
+    /// Widens the workspace-write sandbox: `roots` become writable besides the working
+    /// directory (see [`git_writable_roots`]), and `network` lets commands use the network.
+    pub fn with_sandbox(mut self, roots: Vec<PathBuf>, network: bool) -> Self {
+        self.writable_roots = roots;
+        self.network = network;
+        self
     }
 
     fn request_id(&mut self) -> u64 {
@@ -301,6 +383,20 @@ impl Session {
                 }
                 self.phase = Phase::StartingThread;
                 let mut params = json!({"cwd":self.cwd,"sandbox":"workspace-write","approvalPolicy":"on-request"});
+                if !self.writable_roots.is_empty() || self.network {
+                    // Why: these are config overrides, applied like `codex -c key=value`.
+                    let mut config = serde_json::Map::new();
+                    if !self.writable_roots.is_empty() {
+                        config.insert(
+                            "sandbox_workspace_write.writable_roots".into(),
+                            json!(self.writable_roots),
+                        );
+                    }
+                    if self.network {
+                        config.insert("sandbox_workspace_write.network_access".into(), json!(true));
+                    }
+                    params["config"] = Value::Object(config);
+                }
                 let method = if let Some(thread) = &self.resume {
                     params["threadId"] = json!(thread);
                     "thread/resume"
@@ -391,6 +487,104 @@ mod tests {
             .receive(json!({"id":3,"result":{"turn":{"id":"turn-1"}}}))
             .is_empty());
         session
+    }
+
+    #[test]
+    fn should_open_the_job_git_dirs_and_network_to_the_sandbox_when_asked() {
+        let cwd = std::fs::canonicalize(std::env::temp_dir()).unwrap();
+        let roots = vec![
+            PathBuf::from("/repo/.git/worktrees/j"),
+            PathBuf::from("/repo/.git"),
+        ];
+        let mut session =
+            Session::new(cwd.clone(), "do work".into(), None).with_sandbox(roots.clone(), true);
+        let start = session.receive(json!({"id":1,"result":{}}));
+        let Action::Send(request) = &start[1] else {
+            panic!("expected thread/start")
+        };
+        assert_eq!(
+            request["params"]["config"],
+            json!({"sandbox_workspace_write.writable_roots":["/repo/.git/worktrees/j","/repo/.git"],"sandbox_workspace_write.network_access":true})
+        );
+        let mut session =
+            Session::new(cwd, "do work".into(), Some("t".into())).with_sandbox(Vec::new(), true);
+        let start = session.receive(json!({"id":1,"result":{}}));
+        let Action::Send(request) = &start[1] else {
+            panic!("expected thread/resume")
+        };
+        assert_eq!(request["method"], "thread/resume");
+        assert_eq!(
+            request["params"]["config"],
+            json!({"sandbox_workspace_write.network_access":true})
+        );
+        assert_eq!(
+            exec_sandbox_args(&roots, true),
+            [
+                "--add-dir",
+                "/repo/.git/worktrees/j",
+                "--add-dir",
+                "/repo/.git",
+                "-c",
+                "sandbox_workspace_write.network_access=true"
+            ]
+        );
+        assert!(exec_sandbox_args(&[], false).is_empty());
+    }
+
+    #[test]
+    fn should_find_a_linked_worktrees_git_dirs_outside_it() {
+        let dir = std::env::temp_dir().join(format!("xenia-codex-git-{}", crate::id()));
+        let checkout = dir.join("repo");
+        std::fs::create_dir_all(&checkout).unwrap();
+        let git = |cwd: &Path, args: &[&str]| {
+            let out = Command::new("git")
+                .arg("-C")
+                .arg(cwd)
+                .args(args)
+                .output()
+                .unwrap();
+            assert!(
+                out.status.success(),
+                "{}",
+                String::from_utf8_lossy(&out.stderr)
+            );
+        };
+        git(&checkout, &["init", "-q", "-b", "main"]);
+        git(
+            &checkout,
+            &[
+                "-c",
+                "user.name=x",
+                "-c",
+                "user.email=x@example.com",
+                "commit",
+                "-q",
+                "--allow-empty",
+                "-m",
+                "start",
+            ],
+        );
+        let worktree = dir.join("worktrees").join("j");
+        git(
+            &checkout,
+            &[
+                "worktree",
+                "add",
+                "-q",
+                "-b",
+                "xenia/j",
+                worktree.to_str().unwrap(),
+            ],
+        );
+        let common = std::fs::canonicalize(checkout.join(".git")).unwrap();
+        assert_eq!(
+            git_writable_roots(&worktree),
+            vec![common.join("worktrees").join("j"), common.clone()]
+        );
+        // A plain checkout keeps its git dir inside the workspace, so nothing is added.
+        assert!(git_writable_roots(&checkout).is_empty());
+        assert!(git_writable_roots(&dir).is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
