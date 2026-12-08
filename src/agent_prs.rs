@@ -24,7 +24,14 @@ pub fn setup(db: &Connection) -> Result<()> {
     db.execute_batch(
         "CREATE TABLE IF NOT EXISTS agent_prs(job_id TEXT PRIMARY KEY, repo TEXT, branch TEXT NOT NULL, base TEXT, head TEXT, state TEXT NOT NULL, number INTEGER, url TEXT, node TEXT, error TEXT, updated INTEGER NOT NULL);",
     )
-    .map_err(sql)
+    .map_err(sql)?;
+    // `subject`: the head commit's subject, which titles the pull request (xenia#43).
+    if let Err(error) = db.execute("ALTER TABLE agent_prs ADD COLUMN subject TEXT", []) {
+        if !error.to_string().contains("duplicate column name") {
+            return Err(error.to_string());
+        }
+    }
+    Ok(())
 }
 
 fn sql(error: rusqlite::Error) -> String {
@@ -93,6 +100,9 @@ fn try_push(worktree: &Path, checkout: &Path, branch: &str, report: &mut Value) 
     let trunk = git(checkout, &["rev-parse", "HEAD"])?;
     let head = git(worktree, &["rev-parse", "HEAD"])?;
     report["head"] = json!(head);
+    if let Ok(subject) = git(worktree, &["log", "-1", "--format=%s", "HEAD"]) {
+        report["subject"] = json!(subject);
+    }
     let fork = git(worktree, &["merge-base", "HEAD", &trunk])?;
     if fork == head {
         return Err("The run made no commits, so there is nothing to push".into());
@@ -140,11 +150,11 @@ pub fn record(db: &Connection, v: &Value, at: i64) -> Result<Value> {
     let error = v.get("error").and_then(Value::as_str);
     let state = if pushed { "opening" } else { "not_pushed" };
     db.execute(
-        "INSERT INTO agent_prs(job_id,repo,branch,base,head,state,error,updated) VALUES(?1,?2,?3,?4,?5,?6,?7,?8)
-         ON CONFLICT(job_id) DO UPDATE SET repo=COALESCE(excluded.repo,repo),branch=excluded.branch,base=COALESCE(excluded.base,base),head=COALESCE(excluded.head,head),
+        "INSERT INTO agent_prs(job_id,repo,branch,base,head,state,error,updated,subject) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9)
+         ON CONFLICT(job_id) DO UPDATE SET repo=COALESCE(excluded.repo,repo),branch=excluded.branch,base=COALESCE(excluded.base,base),head=COALESCE(excluded.head,head),subject=COALESCE(excluded.subject,subject),
            state=CASE WHEN agent_prs.number IS NOT NULL AND excluded.state='opening' THEN agent_prs.state ELSE excluded.state END,
            error=CASE WHEN agent_prs.number IS NOT NULL AND excluded.state='opening' THEN NULL ELSE excluded.error END,updated=excluded.updated",
-        params![job, repo, branch, v.get("base").and_then(Value::as_str), v.get("head").and_then(Value::as_str), state, error, at],
+        params![job, repo, branch, v.get("base").and_then(Value::as_str), v.get("head").and_then(Value::as_str), state, error, at, v.get("subject").and_then(Value::as_str).map(str::trim).filter(|subject| !subject.is_empty())],
     )
     .map_err(sql)?;
     if let (true, Some(repo)) = (pushed, repo) {
@@ -250,18 +260,72 @@ fn message(answer: &Answer) -> String {
     }
 }
 
-/// A pull request title from the job's prompt: its first line, shortened.
-pub fn title(prompt: &str) -> String {
-    let line = prompt
-        .lines()
-        .map(str::trim)
-        .find(|line| !line.is_empty())
-        .unwrap_or("Agent changes");
-    let mut title = format!("Agent: {line}");
+/// A pull request title: the head commit's subject when the branch has one, so a squash merge
+/// keeps the agent's conventional-commit message (release notes read it, xenia#43); otherwise
+/// the prompt's first line. Shortened to fit.
+pub fn title(prompt: &str, subject: Option<&str>) -> String {
+    let subject = subject.map(str::trim).filter(|line| !line.is_empty());
+    let mut title = match subject {
+        Some(subject) => subject.to_owned(),
+        None => {
+            let line = prompt
+                .lines()
+                .map(str::trim)
+                .find(|line| !line.is_empty())
+                .unwrap_or("Agent changes");
+            format!("Agent: {line}")
+        }
+    };
     if title.chars().count() > MAX_TITLE {
         title = title.chars().take(MAX_TITLE - 1).collect::<String>() + "…";
     }
     title
+}
+
+/// `N` when `external_ref` is issue `N` of `repo` on GitHub, so the pull request closes it.
+pub fn issue_number(repo: &str, external_ref: &str) -> Option<u64> {
+    let rest = external_ref.trim().strip_prefix("https://github.com/")?;
+    let (issue_repo, number) = rest.rsplit_once("/issues/")?;
+    if !issue_repo.eq_ignore_ascii_case(repo) {
+        return None;
+    }
+    let number = number.trim_end_matches('/');
+    if number.is_empty() || !number.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    number.parse().ok()
+}
+
+/// The pull request's description: where it came from, the Monti ticket and, when the ticket
+/// was imported from an issue of the same repository, `Closes #N` so the merge closes it.
+pub fn body(job: &str, ticket: Option<&Ticket>, repo: &str) -> String {
+    let mut text = format!("Opened by Xenia when agent job `{job}` succeeded. Approve it in the console to mark it ready and turn on auto-merge.");
+    if let Some(ticket) = ticket {
+        match ticket.monti_url.as_deref() {
+            Some(monti) => text.push_str(&format!(
+                "\n\nMonti ticket: {}/tickets/{}",
+                monti.trim_end_matches('/'),
+                ticket.id
+            )),
+            None => text.push_str(&format!("\n\nMonti ticket: `{}`", ticket.id)),
+        }
+        if let Some(number) = ticket
+            .external_ref
+            .as_deref()
+            .and_then(|external| issue_number(repo, external))
+        {
+            text.push_str(&format!("\n\nCloses #{number}"));
+        }
+    }
+    text
+}
+
+/// The Monti ticket a job runs, for the pull request's description.
+pub struct Ticket {
+    pub id: String,
+    pub external_ref: Option<String>,
+    /// Monti's web address, when it is one a person can open (`https://`).
+    pub monti_url: Option<String>,
 }
 
 struct Waiting {
@@ -272,20 +336,34 @@ struct Waiting {
     state: String,
     node: Option<String>,
     prompt: String,
+    subject: Option<String>,
+    number: Option<i64>,
+    ticket: Option<Ticket>,
 }
 
-/// Opens waiting pull requests and approves the ones a person approved. Holds the database only
-/// to read and write rows, never while GitHub answers.
-pub fn pass(db: &crate::Db, github: &dyn GitHubWriter, at: i64) -> Result<()> {
+/// Opens waiting pull requests, approves the ones a person approved, and follows open ones
+/// until GitHub merges or closes them, including one a person merged by hand after auto-merge
+/// was refused. Holds the database only to read and write rows, never
+/// while GitHub answers. `monti_url` is Monti's web address, for links in descriptions.
+pub fn pass(
+    db: &crate::Db,
+    github: &dyn GitHubWriter,
+    monti_url: Option<&str>,
+    at: i64,
+) -> Result<()> {
+    let monti_url = monti_url
+        .filter(|url| url.starts_with("https://"))
+        .map(str::to_owned);
     let waiting: Vec<Waiting> = {
         let db = db.lock().map_err(|e| e.to_string())?;
         let mut statement = db
             .prepare(
-                "SELECT a.job_id,a.repo,a.branch,COALESCE(a.base,'main'),a.state,a.node,COALESCE(j.prompt,'') FROM agent_prs a LEFT JOIN jobs j ON j.id=a.job_id WHERE a.state IN ('opening','approving') AND a.repo IS NOT NULL ORDER BY a.updated",
+                "SELECT a.job_id,a.repo,a.branch,COALESCE(a.base,'main'),a.state,a.node,COALESCE(j.prompt,''),a.subject,a.number,l.ticket_id,l.external_ref FROM agent_prs a LEFT JOIN jobs j ON j.id=a.job_id LEFT JOIN monti_links l ON l.job_id=a.job_id WHERE (a.state IN ('opening','approving','approved') OR (a.state IN ('open','approve_failed') AND a.number IS NOT NULL)) AND a.repo IS NOT NULL ORDER BY a.updated",
             )
             .map_err(sql)?;
         let rows = statement
             .query_map([], |r| {
+                let ticket: Option<String> = r.get(9)?;
                 Ok(Waiting {
                     job: r.get(0)?,
                     repo: r.get(1)?,
@@ -294,16 +372,26 @@ pub fn pass(db: &crate::Db, github: &dyn GitHubWriter, at: i64) -> Result<()> {
                     state: r.get(4)?,
                     node: r.get(5)?,
                     prompt: r.get(6)?,
+                    subject: r.get(7)?,
+                    number: r.get(8)?,
+                    ticket: match ticket {
+                        Some(id) => Some(Ticket {
+                            id,
+                            external_ref: r.get(10)?,
+                            monti_url: monti_url.clone(),
+                        }),
+                        None => None,
+                    },
                 })
             })
             .map_err(sql)?;
         rows.collect::<std::result::Result<_, _>>().map_err(sql)?
     };
     for item in waiting {
-        let outcome = if item.state == "opening" {
-            open(github, &item)
-        } else {
-            approve(github, &item)
+        let outcome = match item.state.as_str() {
+            "opening" => open(github, &item),
+            "approving" => approve(github, &item),
+            _ => follow(github, &item),
         };
         let db = db.lock().map_err(|e| e.to_string())?;
         match outcome {
@@ -315,6 +403,16 @@ pub fn pass(db: &crate::Db, github: &dyn GitHubWriter, at: i64) -> Result<()> {
                 "UPDATE agent_prs SET state='approved',error=NULL,updated=?2 WHERE job_id=?1",
                 params![item.job, at],
             ),
+            Ok(Opened::Settled(state)) => db.execute(
+                "UPDATE agent_prs SET state=?2,error=NULL,updated=?3 WHERE job_id=?1",
+                params![item.job, state, at],
+            ),
+            Ok(Opened::Unchanged) => Ok(0),
+            // Why: a pull request being followed keeps its state while GitHub cannot be asked.
+            Err(error) if !matches!(item.state.as_str(), "opening" | "approving") => {
+                eprintln!("Agent pull request for job {}: {error}", item.job);
+                Ok(0)
+            }
             Err(error) => db.execute(
                 "UPDATE agent_prs SET state=?2,error=?3,updated=?4 WHERE job_id=?1",
                 params![
@@ -337,6 +435,10 @@ enum Opened {
         node: String,
     },
     Approved,
+    /// GitHub merged (`merged`) or closed (`closed`) the approved pull request.
+    Settled(&'static str),
+    /// Still open with auto-merge on.
+    Unchanged,
 }
 
 fn opened(body: &Value) -> Option<Opened> {
@@ -349,11 +451,11 @@ fn opened(body: &Value) -> Option<Opened> {
 
 fn open(github: &dyn GitHubWriter, item: &Waiting) -> Result<Opened> {
     let body = json!({
-        "title": title(&item.prompt),
+        "title": title(&item.prompt, item.subject.as_deref()),
         "head": item.branch,
         "base": item.base,
         "draft": true,
-        "body": format!("Opened by Xenia when agent job `{}` succeeded. Approve it in the console to mark it ready and turn on auto-merge.", item.job),
+        "body": body(&item.job, item.ticket.as_ref(), &item.repo),
     });
     let answer = github.send("POST", &format!("/repos/{}/pulls", item.repo), &body)?;
     if answer.status == 201 {
@@ -419,10 +521,41 @@ fn approve(github: &dyn GitHubWriter, item: &Waiting) -> Result<Opened> {
         "mutation($id:ID!){enablePullRequestAutoMerge(input:{pullRequestId:$id,mergeMethod:SQUASH}){pullRequest{number}}}",
         node,
     )
-    .map_err(|error| {
-        format!("Could not turn on auto-merge: {error}. Allow auto-merge in the repository's settings, then approve again.")
-    })?;
+    .map_err(|error| auto_merge_refused(&error))?;
     Ok(Opened::Approved)
+}
+
+/// Says why GitHub would not turn on auto-merge and what to do. GitHub only accepts it while
+/// something still blocks the merge, such as a required check; with nothing required it answers
+/// that the pull request is in "clean" or "unstable" status (xenia#44).
+fn auto_merge_refused(error: &str) -> String {
+    let lower = error.to_ascii_lowercase();
+    if lower.contains("clean status") || lower.contains("unstable status") {
+        return format!("Could not turn on auto-merge: GitHub only turns it on while the branch still waits for a required check, and the base branch requires none ({error}). Require a check on the base branch in its branch rules, then approve again, or merge it yourself once its checks pass.");
+    }
+    if lower.contains("auto merge is not allowed") || lower.contains("auto-merge is not allowed") {
+        return format!("Could not turn on auto-merge: {error}. Allow auto-merge in the repository's settings, then approve again.");
+    }
+    format!("Could not turn on auto-merge: {error}. Approve again to retry.")
+}
+
+/// Asks GitHub whether an approved pull request merged or was closed.
+fn follow(github: &dyn GitHubWriter, item: &Waiting) -> Result<Opened> {
+    let number = item.number.ok_or("The pull request's number is unknown")?;
+    let answer = github.get(&format!("/repos/{}/pulls/{number}", item.repo))?;
+    if answer.status != 200 {
+        return Err(message(&answer));
+    }
+    Ok(
+        match (
+            answer.body["merged"].as_bool(),
+            answer.body["state"].as_str(),
+        ) {
+            (Some(true), _) => Opened::Settled("merged"),
+            (_, Some("closed")) => Opened::Settled("closed"),
+            _ => Opened::Unchanged,
+        },
+    )
 }
 
 #[cfg(test)]
@@ -479,7 +612,12 @@ mod tests {
         )
         .unwrap();
         setup(&db).unwrap();
+        crate::monti_link::setup(&db).unwrap();
         Arc::new(Mutex::new(db))
+    }
+
+    fn run(db: &crate::Db, github: &dyn GitHubWriter, at: i64) -> Result<()> {
+        pass(db, github, None, at)
     }
 
     fn report(db: &crate::Db, extra: Value) -> Result<Value> {
@@ -529,11 +667,225 @@ mod tests {
 
     #[test]
     fn should_title_a_pull_request_from_the_prompt() {
-        assert_eq!(title("\n  Fix the board \nmore"), "Agent: Fix the board");
-        assert_eq!(title(""), "Agent: Agent changes");
-        let long = title(&"x".repeat(200));
+        assert_eq!(
+            title("\n  Fix the board \nmore", None),
+            "Agent: Fix the board"
+        );
+        assert_eq!(title("", Some("  ")), "Agent: Agent changes");
+        let long = title(&"x".repeat(200), None);
         assert_eq!(long.chars().count(), MAX_TITLE);
         assert!(long.ends_with('…'));
+        assert_eq!(
+            title(
+                "Fix the board",
+                Some(" fix(backup): include schedules in backups ")
+            ),
+            "fix(backup): include schedules in backups"
+        );
+        assert_eq!(
+            title("x", Some(&"y".repeat(100))).chars().count(),
+            MAX_TITLE
+        );
+    }
+
+    #[test]
+    fn should_link_the_ticket_and_close_its_issue_in_the_same_repository() {
+        assert_eq!(
+            issue_number(
+                "dalbrecht/monti",
+                "https://github.com/dalbrecht/monti/issues/54"
+            ),
+            Some(54)
+        );
+        assert_eq!(
+            issue_number(
+                "dalbrecht/monti",
+                "https://github.com/Dalbrecht/Monti/issues/54/"
+            ),
+            Some(54)
+        );
+        for other in [
+            "https://github.com/dalbrecht/xenia/issues/54",
+            "https://github.com/dalbrecht/monti/pull/54",
+            "https://github.com/dalbrecht/monti/issues/",
+            "https://github.com/dalbrecht/monti/issues/5x",
+            "https://gitlab.com/dalbrecht/monti/issues/54",
+            "MONTI-54",
+        ] {
+            assert_eq!(issue_number("dalbrecht/monti", other), None, "{other}");
+        }
+        let ticket = Ticket {
+            id: "t1".into(),
+            external_ref: Some("https://github.com/dalbrecht/monti/issues/54".into()),
+            monti_url: Some("https://hub.example/".into()),
+        };
+        assert_eq!(
+            body("j", Some(&ticket), "dalbrecht/monti"),
+            "Opened by Xenia when agent job `j` succeeded. Approve it in the console to mark it ready and turn on auto-merge.\n\nMonti ticket: https://hub.example/tickets/t1\n\nCloses #54"
+        );
+        let local = Ticket {
+            id: "t1".into(),
+            external_ref: None,
+            monti_url: None,
+        };
+        assert!(body("j", Some(&local), "dalbrecht/monti").ends_with("\n\nMonti ticket: `t1`"));
+        assert!(!body("j", None, "dalbrecht/monti").contains("Monti"));
+    }
+
+    #[test]
+    fn should_title_from_the_commit_and_describe_the_ticket_when_opening() {
+        let db = database();
+        db.lock()
+            .unwrap()
+            .execute(
+                "INSERT INTO monti_links(job_id,ticket_id,updated,external_ref) VALUES('j','t1',0,'https://github.com/dalbrecht/monti/issues/54')",
+                [],
+            )
+            .unwrap();
+        report(&db, json!({"subject":"fix(backup): include schedules"})).unwrap();
+        let github = Fake::new(vec![(201, PR())]);
+        pass(&db, &github, Some("https://hub.example"), 30).unwrap();
+        let calls = github.calls.lock().unwrap();
+        assert_eq!(calls[0].2["title"], "fix(backup): include schedules");
+        let body = calls[0].2["body"].as_str().unwrap();
+        assert!(
+            body.contains("Monti ticket: https://hub.example/tickets/t1"),
+            "{body}"
+        );
+        assert!(body.ends_with("Closes #54"), "{body}");
+        drop(calls);
+        // A plain-HTTP Monti address is not linked.
+        let db = database();
+        db.lock()
+            .unwrap()
+            .execute(
+                "INSERT INTO monti_links(job_id,ticket_id,updated) VALUES('j','t1',0)",
+                [],
+            )
+            .unwrap();
+        report(&db, json!({})).unwrap();
+        let github = Fake::new(vec![(201, PR())]);
+        pass(&db, &github, Some("http://127.0.0.1:5375"), 30).unwrap();
+        assert!(github.calls.lock().unwrap()[0].2["body"]
+            .as_str()
+            .unwrap()
+            .ends_with("Monti ticket: `t1`"));
+    }
+
+    #[test]
+    fn should_follow_an_approved_pull_request_until_it_merges_or_closes() {
+        let approved = || {
+            let db = database();
+            report(&db, json!({})).unwrap();
+            run(&db, &Fake::new(vec![(201, PR())]), 30).unwrap();
+            status(&db, "/api/agent-pr/approve").unwrap();
+            run(
+                &db,
+                &Fake::new(vec![(200, json!({"data":{}})), (200, json!({"data":{}}))]),
+                40,
+            )
+            .unwrap();
+            assert_eq!(status(&db, "/api/agent-pr").unwrap()["state"], "approved");
+            db
+        };
+        let db = approved();
+        let github = Fake::new(vec![(200, json!({"state":"open","merged":false}))]);
+        run(&db, &github, 50).unwrap();
+        assert_eq!(
+            github.calls.lock().unwrap()[0].1,
+            "/repos/dalbrecht/monti/pulls/7"
+        );
+        assert_eq!(status(&db, "/api/agent-pr").unwrap()["state"], "approved");
+        // GitHub unreachable or refusing: still approved, nothing recorded as failed.
+        run(&db, &Fake::new(vec![]), 55).unwrap();
+        run(
+            &db,
+            &Fake::new(vec![(404, json!({"message":"Not Found"}))]),
+            56,
+        )
+        .unwrap();
+        let row = status(&db, "/api/agent-pr").unwrap();
+        assert_eq!(
+            (row["state"].as_str(), row["error"].as_str()),
+            (Some("approved"), None)
+        );
+        run(
+            &db,
+            &Fake::new(vec![(200, json!({"state":"closed","merged":true}))]),
+            60,
+        )
+        .unwrap();
+        assert_eq!(status(&db, "/api/agent-pr").unwrap()["state"], "merged");
+        // Settled pull requests are not asked about again.
+        let github = Fake::new(vec![]);
+        run(&db, &github, 70).unwrap();
+        assert!(github.calls.lock().unwrap().is_empty());
+
+        let db = approved();
+        run(
+            &db,
+            &Fake::new(vec![(200, json!({"state":"closed","merged":false}))]),
+            60,
+        )
+        .unwrap();
+        assert_eq!(status(&db, "/api/agent-pr").unwrap()["state"], "closed");
+
+        let db = approved();
+        db.lock()
+            .unwrap()
+            .execute("UPDATE agent_prs SET number=NULL", [])
+            .unwrap();
+        let github = Fake::new(vec![]);
+        run(&db, &github, 60).unwrap();
+        assert!(github.calls.lock().unwrap().is_empty());
+        assert_eq!(status(&db, "/api/agent-pr").unwrap()["state"], "approved");
+    }
+
+    #[test]
+    fn should_notice_a_pull_request_merged_by_hand_after_auto_merge_was_refused() {
+        let db = database();
+        report(&db, json!({})).unwrap();
+        run(&db, &Fake::new(vec![(201, PR())]), 30).unwrap();
+        // An open draft is followed too, and an unreachable GitHub changes nothing.
+        run(&db, &Fake::new(vec![]), 35).unwrap();
+        assert_eq!(status(&db, "/api/agent-pr").unwrap()["state"], "open");
+        status(&db, "/api/agent-pr/approve").unwrap();
+        run(
+            &db,
+            &Fake::new(vec![
+                (200, json!({"data":{}})),
+                (
+                    200,
+                    json!({"errors":[{"message":"Pull request is in clean status"}]}),
+                ),
+            ]),
+            40,
+        )
+        .unwrap();
+        assert_eq!(
+            status(&db, "/api/agent-pr").unwrap()["state"],
+            "approve_failed"
+        );
+        let github = Fake::new(vec![(200, json!({"state":"closed","merged":true}))]);
+        run(&db, &github, 50).unwrap();
+        assert_eq!(github.calls.lock().unwrap()[0].0, "GET");
+        assert_eq!(status(&db, "/api/agent-pr").unwrap()["state"], "merged");
+    }
+
+    #[test]
+    fn should_say_why_github_refused_auto_merge() {
+        let clean = auto_merge_refused("Pull request Pull request is in unstable status");
+        assert!(clean.contains("requires none"), "{clean}");
+        assert!(!clean.contains("Allow auto-merge"), "{clean}");
+        assert!(auto_merge_refused("Pull request is in clean status").contains("Require a check"));
+        assert!(
+            auto_merge_refused("Pull request Auto merge is not allowed for this repository")
+                .contains("Allow auto-merge in the repository's settings")
+        );
+        assert_eq!(
+            auto_merge_refused("boom"),
+            "Could not turn on auto-merge: boom. Approve again to retry."
+        );
     }
 
     #[test]
@@ -542,7 +894,7 @@ mod tests {
         report(&db, json!({})).unwrap();
         assert_eq!(status(&db, "/api/agent-pr").unwrap()["state"], "opening");
         let github = Fake::new(vec![(201, PR())]);
-        pass(&db, &github, 30).unwrap();
+        run(&db, &github, 30).unwrap();
         let calls = github.calls.lock().unwrap();
         assert_eq!(calls[0].0, "POST");
         assert_eq!(calls[0].1, "/repos/dalbrecht/monti/pulls");
@@ -577,7 +929,7 @@ mod tests {
             (422, json!({"message":"Validation Failed"})),
             (200, json!([PR()])),
         ]);
-        pass(&db, &github, 30).unwrap();
+        run(&db, &github, 30).unwrap();
         assert_eq!(
             github.calls.lock().unwrap()[1].1,
             "/repos/dalbrecht/monti/pulls?state=open&head=dalbrecht:xenia/j"
@@ -593,7 +945,7 @@ mod tests {
             ),
             (200, json!([])),
         ]);
-        pass(&db, &github, 30).unwrap();
+        run(&db, &github, 30).unwrap();
         let row = status(&db, "/api/agent-pr").unwrap();
         assert_eq!(row["state"], "open_failed");
         assert_eq!(
@@ -603,13 +955,13 @@ mod tests {
 
         let db = database();
         report(&db, json!({})).unwrap();
-        pass(&db, &Fake::new(vec![(201, json!({}))]), 30).unwrap();
+        run(&db, &Fake::new(vec![(201, json!({}))]), 30).unwrap();
         assert_eq!(
             status(&db, "/api/agent-pr").unwrap()["error"],
             "GitHub's answer had no pull request number"
         );
         report(&db, json!({})).unwrap();
-        pass(
+        run(
             &db,
             &Fake::new(vec![(403, json!({"message":"Resource not accessible"}))]),
             30,
@@ -620,7 +972,7 @@ mod tests {
             "GitHub answered 403: Resource not accessible"
         );
         report(&db, json!({})).unwrap();
-        pass(&db, &Fake::new(vec![]), 30).unwrap();
+        run(&db, &Fake::new(vec![]), 30).unwrap();
         assert_eq!(
             status(&db, "/api/agent-pr").unwrap()["error"],
             "GitHub could not be reached: offline"
@@ -631,7 +983,7 @@ mod tests {
     fn should_mark_ready_and_turn_on_auto_merge_when_approved() {
         let db = database();
         report(&db, json!({})).unwrap();
-        pass(&db, &Fake::new(vec![(201, PR())]), 30).unwrap();
+        run(&db, &Fake::new(vec![(201, PR())]), 30).unwrap();
         assert_eq!(
             status(&db, "/api/agent-pr/approve").unwrap()["state"],
             "approving"
@@ -642,7 +994,7 @@ mod tests {
             "approving"
         );
         let github = Fake::new(vec![(200, json!({"data":{}})), (200, json!({"data":{}}))]);
-        pass(&db, &github, 40).unwrap();
+        run(&db, &github, 40).unwrap();
         let calls = github.calls.lock().unwrap();
         assert_eq!(calls[0].1, "/graphql");
         assert!(calls[0].2["query"]
@@ -666,7 +1018,7 @@ mod tests {
     fn should_say_why_approval_failed_and_allow_another_try() {
         let db = database();
         report(&db, json!({})).unwrap();
-        pass(&db, &Fake::new(vec![(201, PR())]), 30).unwrap();
+        run(&db, &Fake::new(vec![(201, PR())]), 30).unwrap();
         status(&db, "/api/agent-pr/approve").unwrap();
         let github = Fake::new(vec![
             (
@@ -678,7 +1030,7 @@ mod tests {
                 json!({"errors":[{"message":"Pull request Auto merge is not allowed for this repository"}]}),
             ),
         ]);
-        pass(&db, &github, 40).unwrap();
+        run(&db, &github, 40).unwrap();
         let row = status(&db, "/api/agent-pr").unwrap();
         assert_eq!(row["state"], "approve_failed");
         assert_eq!(row["error"], "Could not turn on auto-merge: Pull request Auto merge is not allowed for this repository. Allow auto-merge in the repository's settings, then approve again.");
@@ -686,7 +1038,7 @@ mod tests {
             status(&db, "/api/agent-pr/approve").unwrap()["state"],
             "approving"
         );
-        pass(
+        run(
             &db,
             &Fake::new(vec![(502, json!({"message":"Bad gateway"}))]),
             50,
@@ -700,7 +1052,7 @@ mod tests {
             .unwrap()
             .execute("UPDATE agent_prs SET node=NULL,state='approving'", [])
             .unwrap();
-        pass(&db, &Fake::new(vec![]), 60).unwrap();
+        run(&db, &Fake::new(vec![]), 60).unwrap();
         assert_eq!(
             status(&db, "/api/agent-pr").unwrap()["error"],
             "The pull request's GitHub id is unknown"

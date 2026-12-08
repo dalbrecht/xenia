@@ -105,6 +105,7 @@ with tempfile.TemporaryDirectory(prefix="xenia-worker-agents-") as tmp:
         assert "still holds a Monti claim" in held["error"], held
 
         sql("UPDATE jobs SET state='succeeded', branch='xenia/fix', worktree='/w/fix' WHERE id=?", job)
+        sql("INSERT INTO agent_prs(job_id,branch,state,updated) VALUES(?,'xenia/fix','not_pushed',0)", job)
         status = until(lambda: next((c for c in calls if c[1].endswith("/status")), None))
         assert status[3] == "Bearer agent-token" and status[2]["to"] == "in_review", status
         until(lambda: api("monti-links", method="GET")["links"][0]["state"] == "reported")
