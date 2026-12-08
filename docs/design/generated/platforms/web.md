@@ -58,7 +58,7 @@ Projects lists each project's checkout, execution environment (Native, Container
 
 Status: proposed.
 
-The node page's Terminal tab shows a dark terminal with a session bar (shell, user, directory, duration, idle limit, New tab, End session), an Access card saying why the session is allowed, and a Session log of who, when, how long and how each ended. Not allowed on the machine and sign-in needed are states with the next step, never a dead button.
+The node page's Terminal tab shows a dark terminal with a session bar (shell, user, directory, duration, idle limit, New tab, End session), an Access card saying why the session is allowed and the current sign-in limit, and a Session log of who, when, how long and how each ended. Not allowed on the machine and sign-in needed are states with the next step, never a dead button.
 
 ### [Standing agents](../../rulings/standing-agents.md)
 

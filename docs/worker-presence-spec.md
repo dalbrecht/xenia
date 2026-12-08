@@ -31,7 +31,8 @@ controller can open a terminal on any worker.
   opt-in). The controller never grants past the machine, as in `src/policy.rs`.
 - **Terminal.** Browser and worker both open WebSockets to the controller, which
   relays a PTY session. Off until allowed on the machine; Tailscale only; a
-  sign-in from the last 12 hours; worker OS user; 30-minute idle limit; two per
+  sign-in no older than the terminal sign-in limit (a controller setting, 1 hour
+  to 90 days or no limit, default 30 days, for long trips away); worker OS user; 30-minute idle limit; two per
   node; visible ring and banner on the machine; metadata-only audit log.
 
 ## UIJig records
