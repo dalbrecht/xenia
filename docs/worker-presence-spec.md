@@ -33,7 +33,8 @@ controller can open a terminal on any worker.
 - **Queues.** Allowed here (machine only, the ceiling) and one queue control
   per project with three values, set from either side: Off, On (takes work sent
   to it) and Auto (its Monti worker also picks up ready tickets, the existing
-  opt-in). The controller never grants past the machine, as in `src/policy.rs`.
+  opt-in). The controller can set every queue on every machine, one cell, one
+  project across machines, or all at once. The controller never grants past the machine, as in `src/policy.rs`.
 - **Terminal.** Browser and worker both open WebSockets to the controller, which
   relays a PTY session. Off until allowed on the machine; Tailscale only; a
   sign-in no older than the terminal sign-in limit (a controller setting, 1 hour

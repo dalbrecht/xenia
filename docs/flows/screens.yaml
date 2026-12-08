@@ -209,7 +209,7 @@ screens:
         item: {region: queue, kind: row, label: Project and its queue setting}
         empty:
           label: No projects allowed on this machine
-      - {region: matrix, kind: list, label: Every node at a glance}
+      - {region: matrix, kind: form, label: Every queue on every machine}
   workspace.node-terminal:
     title: Node terminal
     area: workspace
