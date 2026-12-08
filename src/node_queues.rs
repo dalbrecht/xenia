@@ -176,7 +176,7 @@ fn grid(db: &Connection, at: i64) -> Result<Value> {
                 .map_err(sql)?;
             let auto_today: i64 = db
                 .query_row(
-                    "SELECT COUNT(*) FROM monti_links l JOIN jobs j ON j.id=l.job_id WHERE j.node_id=?1 AND j.project_id=?2 AND j.created>?3",
+                    "SELECT COUNT(*) FROM monti_links l JOIN jobs j ON j.id=l.job_id WHERE l.agent_id IS NOT NULL AND j.node_id=?1 AND j.project_id=?2 AND j.created>?3",
                     params![node.id, pid, at - 86_400],
                     |r| r.get(0),
                 )
@@ -307,7 +307,7 @@ mod tests {
              CREATE TABLE worker_agent_projects(project_id TEXT PRIMARY KEY);
              CREATE TABLE worker_agents(next_poll INTEGER);
              CREATE TABLE jobs(id TEXT,node_id TEXT,project_id TEXT,created INTEGER);
-             CREATE TABLE monti_links(job_id TEXT);
+             CREATE TABLE monti_links(job_id TEXT, agent_id TEXT);
              INSERT INTO projects VALUES('p','xenia','r'),('q','monti','r'),('b','secret','r');
              INSERT INTO nodes VALUES('n1','mini','{\"projects\":[\"xenia\",\"monti\"]}','[\"p\",\"q\"]');
              INSERT INTO nodes VALUES('n2','book','{\"projects\":[]}','[\"p\"]');
@@ -359,6 +359,18 @@ mod tests {
         assert_eq!(c["updated"], 1_000);
         assert_eq!(c["updated_by"], "controller");
         assert_eq!(cell(&grid, "n2", "p")["updated"], Value::Null);
+    }
+
+    #[test]
+    fn only_runs_a_worker_picked_up_count_as_automatic() {
+        let db = database();
+        db.execute_batch(
+            "INSERT INTO jobs VALUES('auto','n1','p',900),('manual','n1','p',900),('old','n1','p',-100000);
+             INSERT INTO monti_links VALUES('auto','agent'),('manual',NULL),('old','agent');",
+        )
+        .unwrap();
+        let grid = call(&db, "/api/nodes/queues", json!({})).unwrap();
+        assert_eq!(cell(&grid, "n1", "p")["automatic_runs_today"], 1);
     }
 
     #[test]

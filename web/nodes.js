@@ -2,6 +2,8 @@
 const NodeUI = (() => {
   let openId = null, data = null, shown = '', failure = '', request = 0, rescanning = false;
   let tab = 'inventory', queues = null, queueNote = '', queueFailure = '';
+  // Bulk selections not applied yet, kept across background renders: project id or '*' to mode.
+  let drafts = {};
   const e = value => escapeHtml(value);
   const gb = bytes => bytes == null ? null : `${Math.round(bytes / 1e9)} GB`;
   const ago = (then, now) => {
@@ -11,7 +13,7 @@ const NodeUI = (() => {
     if (seconds < 86400) return `${Math.round(seconds / 3600)} h ago`;
     return `${Math.round(seconds / 86400)} d ago`;
   };
-  function open(id) { openId = id; data = null; shown = ''; failure = ''; rescanning = false; tab = 'inventory'; queues = null; queueNote = ''; queueFailure = ''; load(); }
+  function open(id) { openId = id; data = null; shown = ''; failure = ''; rescanning = false; tab = 'inventory'; queues = null; queueNote = ''; queueFailure = ''; drafts = {}; load(); }
   function close() { openId = null; data = null; shown = ''; failure = ''; request++; }
   async function load() {
     const id = openId, current = ++request;
@@ -90,8 +92,8 @@ const NodeUI = (() => {
     const gridRows = projects.map(p => `<tr><th scope="row">${e(p.name)}</th>${nodes.map(n => {
       const c = cellFor(n.id, p.id);
       return `<td>${c && c.state === 'ready' ? modeSelect(c.mode, `${p.name} on ${n.name}`, `data-queue-node="${e(n.id)}" data-queue-project="${e(p.id)}"`) : `<span class="form-help">${e(STATE_TEXT[c?.state] || 'Not checked out')}</span>`}</td>`;
-    }).join('')}<td><span class="queue-apply">${modeSelect('auto', `${p.name} on every machine`, `data-queue-row="${e(p.id)}"`)}<button class="secondary" data-queue-apply-row="${e(p.id)}">Apply</button></span></td></tr>`).join('');
-    const everything = `<section class="inventory-table queue-table"><div class="queue-heading"><div><h3>Every queue on every machine</h3><p class="form-help">Change one cell, a whole project, or everything at once. Machines that block a project or have not checked it out are skipped.</p></div><span class="queue-apply">Set every queue to ${modeSelect('auto', 'Every queue on every machine', 'data-queue-all')}<button class="secondary" data-queue-apply-all>Apply to all</button></span></div>`
+    }).join('')}<td><span class="queue-apply">${modeSelect(drafts[p.id] || 'auto', `${p.name} on every machine`, `data-queue-row="${e(p.id)}"`)}<button class="secondary" data-queue-apply-row="${e(p.id)}">Apply</button></span></td></tr>`).join('');
+    const everything = `<section class="inventory-table queue-table"><div class="queue-heading"><div><h3>Every queue on every machine</h3><p class="form-help">Change one cell, a whole project, or everything at once. Machines that block a project or have not checked it out are skipped.</p></div><span class="queue-apply">Set every queue to ${modeSelect(drafts['*'] || 'auto', 'Every queue on every machine', 'data-queue-all')}<button class="secondary" data-queue-apply-all>Apply to all</button></span></div>`
       + (projects.length && nodes.length ? `<div class="table-scroll"><table><thead><tr><th scope="col">Project</th>${nodes.map(n => `<th scope="col">${e(n.name)}</th>`).join('')}<th scope="col">Every machine</th></tr></thead><tbody>${gridRows}</tbody></table></div>` : '<p class="form-help">Add a project and connect a worker to see the grid.</p>') + '</section>';
     return explain + status + local + everything;
   }
@@ -135,6 +137,9 @@ const NodeUI = (() => {
     };
     document.querySelectorAll('[data-node-tab]').forEach(b => b.onclick = () => { tab = b.dataset.nodeTab; render(); });
     document.querySelectorAll('select[data-queue-node]').forEach(sel => sel.onchange = () => setQueue({node_id: sel.dataset.queueNode, project_id: sel.dataset.queueProject, mode: sel.value}));
+    document.querySelectorAll('select[data-queue-row]').forEach(sel => sel.onchange = () => { drafts[sel.dataset.queueRow] = sel.value; });
+    const allSelect = $('select[data-queue-all]');
+    if (allSelect) allSelect.onchange = () => { drafts['*'] = allSelect.value; };
     document.querySelectorAll('[data-queue-apply-row]').forEach(b => b.onclick = () => {
       const sel = document.querySelector(`select[data-queue-row="${CSS.escape(b.dataset.queueApplyRow)}"]`);
       setQueue({node_id: null, project_id: b.dataset.queueApplyRow, mode: sel.value});

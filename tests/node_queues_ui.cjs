@@ -36,6 +36,8 @@ const browserType=require('playwright')[process.env.XENIA_TEST_BROWSER||'chromiu
   if((await cell('book',monti)).mode!=='auto'||(await cell('mini',monti)).mode!=='auto')throw Error('Project-wide apply missed a machine');
   // Everything at once skips what a machine blocks or has not checked out.
   await detail.getByLabel('Every queue on every machine').selectOption('on');
+  // A background render before Apply keeps the choice.
+  await page.evaluate(()=>render());if(await detail.getByLabel('Every queue on every machine').inputValue()!=='on')throw Error('A refresh reset the bulk selection');
   await detail.getByRole('button',{name:'Apply to all'}).click();
   await detail.getByText('Set 3 queues. Skipped 3',{exact:false}).waitFor();
   if((await cell('mini',xenia)).mode!=='on'||(await cell('mini',secret)).state!=='blocked')throw Error('Apply to all did not respect the machine');
