@@ -35,6 +35,12 @@ amendments:
       - kind: ui-test
         ref: sets one queue, a project on every machine and every queue at once on a phone
         platform: web
+  - date: "2026-12-08"
+    by: design
+    summary: Fidelity baseline for workspace.node-queues, set when the fidelity gate was adopted (measured 0.535). Most of the drift is demo data that differs from the comp's machine, tools and checkouts, and the page header and breadcrumb differ from the board's. Lower this score as the screen moves to its comp; the gate fails if it drifts further.
+    change: none
+    replaces: none
+    accepts: {screen: workspace.node-queues, score: 0.57}
 ---
 
 Proposed in the desktop presence plan (2026-12-08). The machine sets the ceiling and the controller can never grant past it, keeping the rule in src/policy.rs. Don found two switches per row strange (2026-12-08), so Takes work and Automatic pickup are one three-value control: Off takes no work, On takes work sent to it, Auto also lets the node's Monti worker pick up ready tickets (the same setting as @ruling:monti-workers, shown per node). Don asked (2026-12-08) that the controller can set every queue on every machine, so the grid and its bulk controls exist; he may later want only Auto, so the three values stay one control that can lose options. Both sides show who changed a queue last so they never silently disagree.

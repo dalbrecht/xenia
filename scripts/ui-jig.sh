@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 root="$PWD"
 bin="$root/.tools/ui-jig/bin"
-versions=(airframe@v0.15.1 starboard@v0.3.2 gantry@v0.10.1)
+versions=(airframe@v0.17.0 starboard@v0.5.0 gantry@v0.11.0)
 if [[ "${1:-check}" == install ]]; then
   mkdir -p "$bin"
   for spec in "${versions[@]}"; do
@@ -42,7 +42,31 @@ case "${1:-check}" in
     "$bin/gantry" fmt --check
     "$bin/gantry" lint --strict
     "$bin/gantry" generate --check
-    "$bin/gantry" sweep
+    # The fidelity gate needs fresh captures, so it runs in `fidelity` below.
+    "$bin/gantry" sweep --gate ui-contract
     ;;
-  *) echo "Usage: bash scripts/ui-jig.sh install|generate|check" >&2; exit 2 ;;
+  fidelity)
+    # Captures the web screens that have comps from a throwaway controller into a scratch pass,
+    # compares each with its comp (gantry fidelity), then removes the pass and its frames, so the
+    # check leaves the tree as it found it. Needs target/debug/xenia and Playwright's Chromium.
+    export PATH="$bin:$PATH"
+    content=docs/design
+    snapshot="$(mktemp -d)"
+    records() { find "$content/passes" "$content/evidence" -type f 2>/dev/null | sort || true; }
+    records >"$snapshot/before"
+    if [[ -f "$content/evidence/manifest.yaml" ]]; then cp "$content/evidence/manifest.yaml" "$snapshot/manifest.yaml"; fi
+    restore() {
+      records | comm -13 "$snapshot/before" - | xargs -r rm -f
+      if [[ -f "$snapshot/manifest.yaml" ]]; then cp "$snapshot/manifest.yaml" "$content/evidence/manifest.yaml"; fi
+      rm -rf "$snapshot"
+    }
+    trap restore EXIT
+    created="$(gantry new pass --title "Fidelity check" fidelity-check)"
+    pass="$(printf '%s\n' "$created" | sed -n 's#^wrote .*/passes/\([0-9]*\)-.*#\1#p' | head -n1)"
+    [[ -n "$pass" ]] || { echo "could not read the pass id from: $created" >&2; exit 2; }
+    # Only screens with a comp: the rest of the controller has no board to be compared with.
+    starboard capture --pass "$pass" workspace.node-inventory workspace.node-queues
+    gantry fidelity --pass "$pass"
+    ;;
+  *) echo "Usage: bash scripts/ui-jig.sh install|generate|check|fidelity" >&2; exit 2 ;;
 esac

@@ -129,6 +129,8 @@ screens:
     states: [loading, online, offline, never-reported]
     files:
       web: [web/index.html, web/app.js, web/nodes.js]
+    comp:
+      web-wide: docs/design/comps/worker-presence/NodeInventory.dc.html
     layout:
       - region: navigation
         kind: nav
@@ -176,6 +178,8 @@ screens:
     states: [loading, online, offline, controller-change, machine-blocked]
     files:
       web: [web/index.html, web/app.js, web/nodes.js]
+    comp:
+      web-wide: docs/design/comps/worker-presence/NodeQueues.dc.html
     layout:
       - region: navigation
         kind: nav
@@ -221,6 +225,8 @@ screens:
     platforms: [web]
     platformNote: Controller pages run in the browser; the machine's own panel is worker.panel.
     states: [not-allowed, sign-in-needed, connecting, open, ended, offline]
+    comp:
+      web-wide: docs/design/comps/worker-presence/NodeTerminal.dc.html
     layout:
       - region: navigation
         kind: nav

@@ -15,6 +15,9 @@ checked by anything.
 | `NodeTerminal.dc.html` | `workspace.node-terminal` | `remote-terminal` |
 
 `rendered/` holds a PNG of each board at 1x, rendered headless from these files.
+The `.dc.png` beside each node board is the same board at web-wide size (1440×900),
+which `npm run ui:fidelity` compares the built page with; re-render it with
+`npm run ui:comps` when a board changes.
 Each record above is `proposed`; the PR that builds a screen flips it to shipped,
 attaches a build-vs-comp capture, and records any deliberate difference with
 `gantry amend`. When a board changes on the canvas, copy it here in the PR that

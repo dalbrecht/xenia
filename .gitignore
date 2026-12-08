@@ -14,3 +14,7 @@ __pycache__/
 /node_modules/
 
 /.tools/
+
+# UIJig capture and fidelity output (frames worth keeping are recorded as Gantry evidence)
+/.starboard/
+/.gantry/

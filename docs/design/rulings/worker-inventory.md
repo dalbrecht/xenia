@@ -19,6 +19,12 @@ amendments:
     replaces: none
     assertions:
       - {kind: ui-test, ref: opens a node and reads its machine inventory on a phone, platform: web}
+  - date: "2026-12-08"
+    by: design
+    summary: Fidelity baseline for workspace.node-inventory, set when the fidelity gate was adopted (measured 0.474). Most of the drift is demo data that differs from the comp's machine, tools and checkouts, and the page header and breadcrumb differ from the board's. Lower this score as the screen moves to its comp; the gate fails if it drifts further.
+    change: none
+    replaces: none
+    accepts: {screen: workspace.node-inventory, score: 0.51}
 ---
 
 Proposed in the desktop presence plan (2026-12-08); comps in docs/design/comps/worker-presence. Only names, versions, paths under the projects root and remote URLs leave the machine, never file contents or environment values, and the page says so next to Rescan. IDEs and tools are found from known install paths, not by scanning the disk.

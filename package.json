@@ -8,7 +8,9 @@
     "test:browser": "node --test --test-concurrency=1 tests/browser.test.js",
     "ui:install": "bash scripts/ui-jig.sh install",
     "ui:generate": "bash scripts/ui-jig.sh generate",
-    "ui:check": "bash scripts/ui-jig.sh check"
+    "ui:check": "bash scripts/ui-jig.sh check",
+    "ui:fidelity": "bash scripts/ui-jig.sh fidelity",
+    "ui:comps": "node scripts/capture.cjs comps"
   },
   "devDependencies": {
     "playwright": "1.64.1"
