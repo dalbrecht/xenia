@@ -66,9 +66,7 @@ n/a: the controller runs in the browser; the macOS app only configures a worker
 
 ### [Worker inventory](../../rulings/worker-inventory.md)
 
-Status: proposed.
-
-The panel's This machine section summarizes the same report in five lines (Hardware, Agents, IDEs, Tools, Projects) with Rescan and the report age.
+n/a: the panel's machine summary ships with the menu bar app, under @ruling:worker-panel
 
 ### [Worker nodes](../../rulings/worker-nodes.md)
 

@@ -20,6 +20,7 @@ One row per pattern. Read its row before changing the UI it names.
 | [Phone pairing](../rulings/phone-pairing.md) | system | ✓ | n/a | n/a | 1 | - |
 | [Project environments](../rulings/project-environments.md) | system | ✓ | n/a | n/a | 2 | - |
 | [Standing agents](../rulings/standing-agents.md) | system | ✓ | n/a | n/a | 4 | - |
+| [Worker inventory](../rulings/worker-inventory.md) | split | ✓ | n/a | n/a | 2 | - |
 | [Worker nodes](../rulings/worker-nodes.md) | system | ✓ | n/a | n/a | 2 | - |
 | [Worker pairing code](../rulings/worker-pairing-code.md) | split | ✓ | n/a | n/a | 1 | - |
 | [Worker settings](../rulings/worker-settings.md) | split | ✓ | ✓ | ✓ | 3 | - |
@@ -98,6 +99,14 @@ Latest amendment 2026-12-08: Automatic pickup is opt-in per project (a checkbox 
 - macOS worker: n/a: the controller runs in the browser; the macOS app only configures a worker
 - Windows worker: n/a: the controller runs in the browser; the Windows app only configures a worker
 
+### Worker inventory
+
+- Web controller: Each Nodes row opens the node page. Its Inventory tab shows the worker's last report: a Machine card (CPU, memory, free disk, OS, host and user), Agent CLIs with versions, IDEs and apps, a Toolchains table (version and location) and Checked-out repositories with branch, uncommitted files in the warning color, ahead or behind, and Linked or Add as project (which opens Add project prefilled), or for a checkout straight under the projects root, where to move it so Xenia can run it; changes that could not be read say unknown, never clean. Rescan asks the worker to report again and stays disabled until it does; the report age is always shown, and a worker that never reported says to update it.
+- macOS worker: n/a: the panel's machine summary ships with the menu bar app, under @ruling:worker-panel
+- Windows worker: n/a: the panel's machine summary ships with the tray app, under @ruling:worker-panel
+
+Latest amendment 2026-12-08: Built for web: Toolchains show version and location (no per-project needs yet), Agent CLIs show versions (sign-in state later), and the panel's machine summary moves to the worker-panel ruling (Don approved the phased plan 2026-12-08).
+
 ### Worker nodes
 
 - Web controller: Nodes lists waiting requests (with their codes) and enrolled workers with runners, occupancy and local policy. A waiting request can be approved or rejected with one click; approval follows @ruling:worker-pairing-code. Set capacity is offered only after a worker first connects and is bounded by its local maximum; Revoke ends its access.
@@ -126,26 +135,21 @@ Latest amendment 2026-12-08: Waiting workers show their code and are approved wi
 | --- | --- | --- | --- | --- | --- | --- |
 | [Node queues](../rulings/node-queues.md) | split | · | · | · | 0 | - |
 | [Remote terminal](../rulings/remote-terminal.md) | split | · | · | · | 0 | - |
-| [Worker inventory](../rulings/worker-inventory.md) | split | · | · | · | 0 | - |
 | [Worker panel](../rulings/worker-panel.md) | split | n/a | · | · | 0 | - |
 
 ### Node queues
 
-- Web controller: The node page's Queues tab explains Allowed here (read-only, set on the machine) and the queue setting above a table. Each project has one queue control with three values, Off, On and Auto, plus today's automatic runs, agents and the last change with who and where. A project blocked on the machine says to allow it there. Runs at a time is a stepper within the machine maximum. Every node at a glance lists projects by nodes.
+- Web controller: The node page's Queues tab explains Allowed here (read-only, set on the machine) and the queue setting above a table. Each project has one queue control with three values, Off, On and Auto, plus today's automatic runs, agents and the last change with who and where. A project blocked on the machine says to allow it there. Runs at a time is a stepper within the machine maximum. Every queue on every machine is a projects-by-machines grid with the same control in each cell, an Apply per project for every machine, and Set every queue to with Apply to all; cells a machine has not checked out or blocks are skipped and say so.
 - macOS worker: The panel's Queues list has one segmented control per project (Off, On, Auto) under a one-line legend, a Check out link for a project that is not checked out, and a note when the controller made the last change.
 - Windows worker: Same as macOS, in the tray flyout.
+
+Latest amendment 2026-12-08: Don asked that the controller can set every queue on every machine: the Queues tab gains a projects-by-machines grid with a per-project Apply and Apply to all. Off/On/Auto stays one control; he may later want only Auto.
 
 ### Remote terminal
 
 - Web controller: The node page's Terminal tab shows a dark terminal with a session bar (shell, user, directory, duration, idle limit, New tab, End session), an Access card saying why the session is allowed and the current sign-in limit, and a Session log of who, when, how long and how each ended. Not allowed on the machine and sign-in needed are states with the next step, never a dead button.
 - macOS worker: Allow remote terminal is a setting in the worker app, off by default. While a session is open the menu bar icon gets an orange ring and the panel shows a banner with End.
 - Windows worker: Same as macOS, with the ring on the tray icon.
-
-### Worker inventory
-
-- Web controller: The node page's Inventory tab shows the worker's last report: a Machine card, Agent CLIs (version, signed in, interactive), IDEs and apps, a Toolchains table with the projects that need each tool, and Checked-out repositories with branch, clean or dirty, ahead or behind, and the linked controller project or Add as project. A missing tool a project needs is shown in the warning color. Rescan asks the worker to report again; the report time is always shown.
-- macOS worker: The panel's This machine section summarizes the same report in five lines (Hardware, Agents, IDEs, Tools, Projects) with Rescan and the report age.
-- Windows worker: Same as macOS, in the tray flyout.
 
 ### Worker panel
 

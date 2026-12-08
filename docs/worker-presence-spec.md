@@ -1,6 +1,7 @@
 # Worker desktop presence (proposed)
 
-Status: proposed 2026-12-08, awaiting Don's sign-off on scope and order.
+Status: approved by Don 2026-12-08. Phase 1 (inventory) is built: `src/machine_inventory.rs`,
+the node page in `web/nodes.js`, `tests/node_inventory_api.py` and `tests/node_inventory_ui.cjs`.
 Plan: [desktop presence plan](https://claude.ai/artifact/9KrUtwwRTWYtCJcupekYta).
 Comps: [docs/design/comps/worker-presence](design/comps/worker-presence/README.md).
 
@@ -12,11 +13,14 @@ controller can open a terminal on any worker.
 
 ## Design
 
-- **Inventory.** The worker scans at start, every 15 minutes and on request,
+- **Inventory (built).** The worker scans at start, every 15 minutes and on request,
   and sends the result in the heartbeat when it changes: machine, agent CLIs,
   IDEs and apps (from known install paths), toolchains, and git checkouts under
   the projects root. Names, versions, paths under the projects root and remote
-  URLs only.
+  URLs only; credentials in remote URLs are stripped. The heartbeat carries the
+  report until the controller echoes its hash (`inventory_hash`); `POST
+  /api/nodes/rescan` sets `inventory_rescan` in heartbeat replies and the worker
+  answers with a fresh report. `POST /api/nodes/inventory` reads the latest.
 - **Control channel.** The headless worker serves a local socket
   (`~/.xenia-worker/control.sock`, 0600) or a per-user named pipe on Windows:
   status, pause, resume, drain, rescan, local policy and terminal permission.
@@ -29,7 +33,8 @@ controller can open a terminal on any worker.
 - **Queues.** Allowed here (machine only, the ceiling) and one queue control
   per project with three values, set from either side: Off, On (takes work sent
   to it) and Auto (its Monti worker also picks up ready tickets, the existing
-  opt-in). The controller never grants past the machine, as in `src/policy.rs`.
+  opt-in). The controller can set every queue on every machine, one cell, one
+  project across machines, or all at once. The controller never grants past the machine, as in `src/policy.rs`.
 - **Terminal.** Browser and worker both open WebSockets to the controller, which
   relays a PTY session. Off until allowed on the machine; Tailscale only; a
   sign-in no older than the terminal sign-in limit (a controller setting, 1 hour

@@ -187,8 +187,10 @@ function render() {
     if (!visible.length) html += `<div class="empty"><div class="empty-icon">✳</div><h3>${projectFilter || nodeFilter ? 'No matching work' : 'No work yet'}</h3><p>${projectFilter || nodeFilter ? 'Try a different filter.' : 'Add a project, then start a conversation with an agent.'}</p>${projectFilter || nodeFilter ? '' : '<button class="secondary" id="empty-action">Add a project</button>'}</div>`;
     else html += `<div class="work-list">${visible.map(row => workRow(row.id, row.jobs)).join('')}</div>`;
     html += pageControls('work', state, workspaceHistory);
+  } else if (view === 'nodes' && NodeUI.isOpen()) {
+    html = NodeUI.html(state.nodes.find(n => n.id === NodeUI.id()), state.now);
   } else if (view === 'nodes') {
-    html = `<div class="section-heading"><div><h2>Worker nodes</h2><p>Machines available to run your agents.</p></div><span class="count">${state.nodes.length} total</span></div>` + (state.nodes.length ? `<div class="work-list">${state.nodes.map(n => `<div class="work-row node-row"><span class="job-icon node-icon">▣</span><span class="job-main"><strong>${escapeHtml(n.name)}</strong><small>${escapeHtml(JSON.parse(n.runners).join(', ') || 'No runners detected')} · ${n.occupied ?? 0} / ${n.capacity} occupied</small>${policySummary(n)}</span>${status(n.enrolled === 0 ? 'revoked' : n.connected_before === 0 ? 'never_connected' : state.now - n.last_seen < 15 ? 'online' : 'offline')}<button data-capacity="${escapeHtml(n.id)}" class="secondary" ${n.connected_before === 0 ? 'disabled title="Capacity can be changed after the worker first connects"' : ''}>Set capacity</button>${n.enrolled === 0 ? '' : `<button data-revoke="${escapeHtml(n.id)}" class="secondary">Revoke</button>`}</div>`).join('')}</div>` : '<div class="empty"><h3>No nodes connected</h3><p>Start a worker to make it available here.</p></div>');
+    html = `<div class="section-heading"><div><h2>Worker nodes</h2><p>Machines available to run your agents.</p></div><span class="count">${state.nodes.length} total</span></div>` + (state.nodes.length ? `<div class="work-list">${state.nodes.map(n => `<div class="work-row node-row"><span class="job-icon node-icon">▣</span><span class="job-main"><button class="link-button node-open" data-node-open="${escapeHtml(n.id)}" aria-label="Open ${escapeHtml(n.name)}"><strong>${escapeHtml(n.name)}</strong></button><small>${escapeHtml(JSON.parse(n.runners).join(', ') || 'No runners detected')} · ${n.occupied ?? 0} / ${n.capacity} occupied</small>${policySummary(n)}</span>${status(n.enrolled === 0 ? 'revoked' : n.connected_before === 0 ? 'never_connected' : state.now - n.last_seen < 15 ? 'online' : 'offline')}<button data-capacity="${escapeHtml(n.id)}" class="secondary" ${n.connected_before === 0 ? 'disabled title="Capacity can be changed after the worker first connects"' : ''}>Set capacity</button>${n.enrolled === 0 ? '' : `<button data-revoke="${escapeHtml(n.id)}" class="secondary">Revoke</button>`}</div>`).join('')}</div>` : '<div class="empty"><h3>No nodes connected</h3><p>Start a worker to make it available here.</p></div>');
     html = enrollmentRequests() + html;
   } else {
     html = `<div class="section-heading"><div><h2>Projects</h2><p>Repositories available for agent work.</p></div><span class="count">${state.projects.length} total</span></div>` + (state.projects.length ? `<div class="project-list">${state.projects.map(projectCard).join('')}</div>` : '<div class="empty"><h3>No projects yet</h3><p>Add a project and repository to get started.</p><button class="secondary" id="empty-action">Add a project</button></div>');
@@ -224,6 +226,8 @@ function render() {
   document.querySelectorAll('[data-unassign]').forEach(b => b.onclick=async()=>{
     const a=(state.assignments || []).find(a=>a.id===b.dataset.unassign);if(a && window.confirm('Unassign this project from the node? Code and retained worktrees are kept.'))await act('projects/unassign',{project_id:a.project_id,node_id:a.node_id});
   });
+  document.querySelectorAll('[data-node-open]').forEach(b => b.onclick = () => { NodeUI.open(b.dataset.nodeOpen); render(); });
+  if (view === 'nodes') NodeUI.bind();
   document.querySelectorAll('[data-capacity]').forEach(b => b.onclick = () => { const node=state.nodes.find(n=>n.id===b.dataset.capacity), max=nodePolicy(node || {}).max_workers || 64; const value = window.prompt(`Maximum simultaneous jobs (1–${max}; local limit set on the node)`); if (value !== null) act('nodes/capacity', { id:b.dataset.capacity, capacity:Number(value) }); });
   document.querySelectorAll('[data-revoke]').forEach(b => b.onclick = () => { if (window.confirm('Revoke this worker credential? The worker will lose access, including the ability to report running work.')) act('workers/revoke', { id:b.dataset.revoke }); });
   document.querySelectorAll('[data-cleanup]').forEach(b => b.onclick = () => { if (window.confirm('Remove this worktree? Git will refuse if it contains uncommitted changes. The branch will be kept.')) act('cleanup', { id:b.dataset.cleanup }); });
@@ -338,6 +342,7 @@ async function refresh() {
     $('#connection').textContent = 'Connected'; $('#connection').classList.remove('disconnected');
     if (AgentUI.handles(view)) { await AgentUI.refresh(view); return; }
     if (!$('#content').innerHTML || before !== fingerprint(state)) renderWhenNotEditing();
+    if (view === 'nodes' && NodeUI.isOpen()) await NodeUI.refresh();
     if (selected) { await loadTurns(); await loadOutputs(); await loadApprovals(); }
   } catch (error) {
     if(generation !== workspaceGeneration || request !== workspaceRequest)return;
@@ -346,7 +351,7 @@ async function refresh() {
   }
 }
 async function act(path, body) { try { await api(path, body); await refresh(); } catch (error) { showError(error); } }
-document.querySelectorAll('nav button').forEach(b => b.onclick = () => { view = b.dataset.view; resetWorkspacePage(); state.jobs = []; render(); refresh(); });
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => { view = b.dataset.view; NodeUI.close(); resetWorkspacePage(); state.jobs = []; render(); refresh(); });
 function updateNodeChoices() {
   const form = $('#jobform');
   const project = form.elements.project_id.value, runner = form.elements.runner.value;

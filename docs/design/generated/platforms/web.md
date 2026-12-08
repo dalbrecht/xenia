@@ -36,7 +36,7 @@ New work opens from the toolbar on every view and width as a dialog that picks a
 
 Status: proposed.
 
-The node page's Queues tab explains Allowed here (read-only, set on the machine) and the queue setting above a table. Each project has one queue control with three values, Off, On and Auto, plus today's automatic runs, agents and the last change with who and where. A project blocked on the machine says to allow it there. Runs at a time is a stepper within the machine maximum. Every node at a glance lists projects by nodes.
+The node page's Queues tab explains Allowed here (read-only, set on the machine) and the queue setting above a table. Each project has one queue control with three values, Off, On and Auto, plus today's automatic runs, agents and the last change with who and where. A project blocked on the machine says to allow it there. Runs at a time is a stepper within the machine maximum. Every queue on every machine is a projects-by-machines grid with the same control in each cell, an Apply per project for every machine, and Set every queue to with Apply to all; cells a machine has not checked out or blocks are skipped and say so.
 
 ### [Offline controller](../../rulings/offline-controller.md)
 
@@ -66,9 +66,7 @@ Agents lists standing agents with their instructions, policy, durable tasks, mem
 
 ### [Worker inventory](../../rulings/worker-inventory.md)
 
-Status: proposed.
-
-The node page's Inventory tab shows the worker's last report: a Machine card, Agent CLIs (version, signed in, interactive), IDEs and apps, a Toolchains table with the projects that need each tool, and Checked-out repositories with branch, clean or dirty, ahead or behind, and the linked controller project or Add as project. A missing tool a project needs is shown in the warning color. Rescan asks the worker to report again; the report time is always shown.
+Each Nodes row opens the node page. Its Inventory tab shows the worker's last report: a Machine card (CPU, memory, free disk, OS, host and user), Agent CLIs with versions, IDEs and apps, a Toolchains table (version and location) and Checked-out repositories with branch, uncommitted files in the warning color, ahead or behind, and Linked or Add as project (which opens Add project prefilled), or for a checkout straight under the projects root, where to move it so Xenia can run it; changes that could not be read say unknown, never clean. Rescan asks the worker to report again and stays disabled until it does; the report age is always shown, and a worker that never reported says to update it.
 
 ### [Worker nodes](../../rulings/worker-nodes.md)
 

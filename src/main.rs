@@ -39,6 +39,7 @@ mod job_messages;
 mod job_usage;
 mod learned_skills;
 mod live_feed;
+mod machine_inventory;
 mod monti_link;
 mod notify;
 mod pairing;
@@ -214,6 +215,7 @@ fn setup(path: &str) -> Result<Connection, String> {
     history::setup(&db)?;
     always_on::setup(&db)?;
     host_metrics::setup(&db)?;
+    machine_inventory::setup(&db)?;
     job_messages::setup(&db)?;
     job_diffs::setup(&db)?;
     github_runners::setup(&db)?;
@@ -389,6 +391,9 @@ fn api_locked(db: &Db, method: &Method, path: &str, v: Value) -> Result<Value, S
         return Ok(result);
     }
     if let Some(result) = host_metrics::handle(&db, method, path, now())? {
+        return Ok(result);
+    }
+    if let Some(result) = machine_inventory::handle(&db, method, path, &v, now())? {
         return Ok(result);
     }
     if let Some(result) = github_runners::handle(&db, method, path, &v, now())? {
@@ -730,6 +735,7 @@ fn api_locked(db: &Db, method: &Method, path: &str, v: Value) -> Result<Value, S
                 .map_err(|e| e.to_string())?;
             }
             let metrics_error = host_metrics::accept_from_heartbeat(&tx, node, &v, now());
+            let inventory_error = machine_inventory::accept_from_heartbeat(&tx, node, &v, now());
             let (runner_commands, runners_error) =
                 github_runners::on_heartbeat(&tx, node, &v, now())?;
             tx.commit().map_err(|e| e.to_string())?;
@@ -758,6 +764,10 @@ fn api_locked(db: &Db, method: &Method, path: &str, v: Value) -> Result<Value, S
             if let Some(error) = metrics_error {
                 reply["metrics_error"] = json!(error);
             }
+            if let Some(error) = inventory_error {
+                reply["inventory_error"] = json!(error);
+            }
+            machine_inventory::reply_fields(&db, node, &mut reply)?;
             if runner_commands.as_array().is_some_and(|c| !c.is_empty()) {
                 reply["runner_commands"] = runner_commands;
             }
@@ -1551,6 +1561,11 @@ async fn handle_request(
             "/agents.js" => response(
                 200,
                 include_str!("../web/agents.js"),
+                "text/javascript; charset=utf-8",
+            ),
+            "/nodes.js" => response(
+                200,
+                include_str!("../web/nodes.js"),
                 "text/javascript; charset=utf-8",
             ),
             "/pair-scanner.js" => response(
@@ -2879,6 +2894,8 @@ fn worker() -> Result<(), String> {
     let instance_id = id();
     let stop_file = env::var_os("XENIA_STOP_FILE").map(PathBuf::from);
     let metrics = host_metrics::spawn(&root);
+    let inventory = machine_inventory::spawn(&root);
+    let mut controller_inventory_hash: Option<String> = None;
     let github_runners = github_runners::Agent::spawn(github_runners::configured_dirs());
     let mut tasks: Vec<thread::JoinHandle<()>> = Vec::new();
     let mut probes: std::collections::HashMap<String, (std::time::Instant, bool)> =
@@ -2897,13 +2914,18 @@ fn worker() -> Result<(), String> {
             &url,
             &token,
             "/api/heartbeat",
-            json!({"id":node,"name":name,"capacity":capacity,"runners":runners,"instance_id":instance_id,"policy":policy,"agent_runtime":1,"interactive":job_messages::interactive_runners(),"metrics":metrics.take(),"github_runners":github_runners.take_report(),"runner_results":runner_results}),
+            json!({"id":node,"name":name,"capacity":capacity,"runners":runners,"instance_id":instance_id,"policy":policy,"agent_runtime":1,"interactive":job_messages::interactive_runners(),"metrics":metrics.take(),"inventory":inventory.for_heartbeat(controller_inventory_hash.as_deref()),"github_runners":github_runners.take_report(),"runner_results":runner_results}),
         );
         let hb = match hb {
             Ok(hb) => {
                 if let Some(error) = hb["metrics_error"].as_str() {
                     eprintln!("Host metrics rejected: {error}");
                 }
+                if let Some(error) = hb["inventory_error"].as_str() {
+                    eprintln!("Machine inventory rejected: {error}");
+                }
+                controller_inventory_hash = hb["inventory_hash"].as_str().map(str::to_owned);
+                inventory.on_rescan_request(hb["inventory_rescan"].as_i64());
                 if let Some(error) = hb["github_runners_error"].as_str() {
                     eprintln!("GitHub runner report rejected: {error}");
                 }
@@ -2912,6 +2934,7 @@ fn worker() -> Result<(), String> {
             }
             Err(e) => {
                 github_runners.return_results(runner_results);
+                inventory.resend_after_failure();
                 eprintln!("Heartbeat: {e}");
                 thread::sleep(Duration::from_secs(5));
                 continue;
