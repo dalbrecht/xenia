@@ -135,9 +135,8 @@ screens:
           - {label: Projects, to: workspace.projects}
           - {label: Agents, to: workspace.agents}
           - {label: Attention, to: workspace.attention}
-      - {region: code, kind: field, label: Code shown on the worker}
-      - {region: match, kind: section, label: Matched worker to connect or reject}
-      - {region: nodes, kind: list, label: Workers and waiting enrollment requests}
+      - {region: waiting, kind: list, label: Waiting workers to approve or reject}
+      - {region: nodes, kind: list, label: Enrolled workers}
       - {region: permissions, kind: section, label: Local worker permissions}
       - {region: connect, kind: action, label: Connect worker, to: access.worker}
   workspace.projects:
