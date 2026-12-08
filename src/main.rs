@@ -36,6 +36,7 @@ mod history;
 mod host_metrics;
 mod job_diffs;
 mod job_messages;
+mod job_usage;
 mod live_feed;
 mod monti_link;
 mod notify;
@@ -176,6 +177,7 @@ fn setup(path: &str) -> Result<Connection, String> {
     db.execute_batch("CREATE TABLE IF NOT EXISTS approval_requests(id TEXT PRIMARY KEY, job_id TEXT NOT NULL, node_id TEXT NOT NULL, instance_id TEXT NOT NULL, kind TEXT NOT NULL, details TEXT NOT NULL, decision TEXT, created INTEGER NOT NULL, decided INTEGER); CREATE INDEX IF NOT EXISTS approval_requests_job ON approval_requests(job_id,created);").map_err(|e| e.to_string())?;
     for sql in [
         "ALTER TABLE jobs ADD COLUMN parent_id TEXT",
+        "ALTER TABLE jobs ADD COLUMN fork_of TEXT",
         "ALTER TABLE jobs ADD COLUMN session_id TEXT",
         "ALTER TABLE jobs ADD COLUMN output_truncated INTEGER NOT NULL DEFAULT 0",
         "ALTER TABLE jobs ADD COLUMN permission_denied INTEGER NOT NULL DEFAULT 0",
@@ -220,6 +222,7 @@ fn setup(path: &str) -> Result<Connection, String> {
     github_watch::setup(&db)?;
     compute_share::setup(&db)?;
     agent_prs::setup(&db)?;
+    job_usage::setup(&db)?;
     Ok(db)
 }
 fn list(db: &Connection, sql: &str, names: &[&str]) -> Result<Value, String> {
@@ -396,6 +399,9 @@ fn api_locked(db: &Db, method: &Method, path: &str, v: Value) -> Result<Value, S
         return agent_prs::record(&db, &v, now());
     }
     if let Some(result) = agent_prs::handle(&db, method, path, &v, now())? {
+        return Ok(result);
+    }
+    if let Some(result) = job_usage::handle(&db, method, path, &v)? {
         return Ok(result);
     }
     if let Some(result) = github_watch::handle(&db, method, path, &v)? {
@@ -578,6 +584,36 @@ fn api_locked(db: &Db, method: &Method, path: &str, v: Value) -> Result<Value, S
             let id = v["_job_id"].as_str().map_or_else(id, str::to_owned);
             db.execute("INSERT INTO jobs(id,project_id,prompt,runner,node_id,state,created) VALUES(?1,?2,?3,?4,?5,'queued',?6)",params![id,project,prompt,runner,node,now()]).map_err(|e|e.to_string())?;
             Ok(json!({"id":id}))
+        }
+        (&Method::POST, "/api/fork") => {
+            // Why: a fork is a new run on a new branch that starts from this run's last commit, so
+            // trying another direction never disturbs the original. Runner sessions are tied to
+            // their worktree, so the fork carries the code and the earlier request, not the chat.
+            let parent = field(&v, "id")?;
+            let prompt = field(&v, "prompt")?;
+            if prompt.len() > 100_000 {
+                return Err("Prompt too long".into());
+            }
+            let previous: Option<(String, String, String, String, String)> = db
+                .query_row(
+                    "SELECT project_id,runner,node_id,branch,prompt FROM jobs WHERE id=?1 AND state IN ('succeeded','failed','canceled','interrupted') AND branch IS NOT NULL AND node_id IS NOT NULL",
+                    [parent],
+                    |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
+                )
+                .optional()
+                .map_err(|e| e.to_string())?;
+            let (project, runner, node, branch, earlier) =
+                previous.ok_or("Fork a finished run that has a branch; stop a live run first")?;
+            let composed = format!(
+                "This run forks earlier work. Your worktree starts from the last commit on branch {branch}, which holds that work.\n\nThe earlier request was:\n{earlier}\n\nNow do this instead:\n{prompt}"
+            );
+            let id = id();
+            db.execute(
+                "INSERT INTO jobs(id,project_id,prompt,runner,node_id,state,created,fork_of) VALUES(?1,?2,?3,?4,?5,'queued',?6,?7)",
+                params![id, project, composed, runner, node, now(), parent],
+            )
+            .map_err(|e| e.to_string())?;
+            Ok(json!({"id": id}))
         }
         (&Method::POST, "/api/followup") => {
             let parent = field(&v, "id")?;
@@ -844,7 +880,16 @@ fn api_locked(db: &Db, method: &Method, path: &str, v: Value) -> Result<Value, S
             let (job, project, repo, prompt, runner, worktree, branch, session, project_id) =
                 runnable.swap_remove(chosen);
             let environment = provisioning::job_environment(&db, &job, &project_id, node)?;
-            let mut response = json!({"environment":environment,"id":job,"project":project,"repository":repo,"prompt":prompt,"runner":runner,"worktree":worktree,"branch":branch,"session_id":session});
+            let fork_base: Option<String> = db
+                .query_row(
+                    "SELECT p.branch FROM jobs j JOIN jobs p ON p.id=j.fork_of WHERE j.id=?1",
+                    [&job],
+                    |r| r.get(0),
+                )
+                .optional()
+                .map_err(|e| e.to_string())?
+                .flatten();
+            let mut response = json!({"environment":environment,"id":job,"project":project,"repository":repo,"prompt":prompt,"runner":runner,"worktree":worktree,"branch":branch,"session_id":session,"fork_base":fork_base});
             let tx = db.unchecked_transaction().map_err(|e| e.to_string())?;
             let changed = tx
                 .execute(
@@ -1239,6 +1284,7 @@ fn api_locked(db: &Db, method: &Method, path: &str, v: Value) -> Result<Value, S
                     params![job, output],
                 )
                 .map_err(|e| e.to_string())?;
+                job_usage::observe(&tx, job, output, now())?;
             }
             always_on::settle(&tx, job, state)?;
             job_messages::settle(&tx, job, state, now())?;
@@ -2175,11 +2221,23 @@ fn work(
             }
             (path, field(&job, "branch")?.to_string())
         } else {
-            let base = job["environment"]["revision"]
-                .as_str()
-                .map(str::to_owned)
-                .map(Ok)
-                .unwrap_or_else(|| git(&["rev-parse", "HEAD"]))?;
+            let base = match job["fork_base"].as_str() {
+                // A fork starts from the forked run's branch, which lives in this same repository.
+                Some(fork) if fork.starts_with("xenia/") && component(&fork["xenia/".len()..]) => {
+                    git(&["rev-parse", "--verify", &format!("refs/heads/{fork}")])
+                        .map_err(|e| {
+                            format!("The forked branch {fork} is not on this machine: {e}")
+                        })?
+                        .trim()
+                        .to_owned()
+                }
+                Some(_) => return Err("Invalid fork branch".into()),
+                None => job["environment"]["revision"]
+                    .as_str()
+                    .map(str::to_owned)
+                    .map(Ok)
+                    .unwrap_or_else(|| git(&["rev-parse", "HEAD"]))?,
+            };
             let project_dir = fs::canonicalize(root.join(project)).map_err(|e| e.to_string())?;
             if !project_dir.starts_with(&root) {
                 return Err("Project escapes projects root".into());
@@ -3453,6 +3511,80 @@ mod tests {
         let page = api(&db, &Method::POST, "/api/output-page", json!({"id":"j"})).unwrap();
         assert_eq!(page["text"], format!("{}end\n", "part".repeat(12)));
         assert_eq!(page["has_more"], true);
+    }
+
+    #[test]
+    fn fork_starts_a_new_run_from_the_forked_branch_on_the_same_machine() {
+        let db = Arc::new(Mutex::new(setup(":memory:").unwrap()));
+        api(
+            &db,
+            &Method::POST,
+            "/api/heartbeat",
+            json!({"id":"node","name":"node","capacity":2,"runners":["codex"],"instance_id":"i"}),
+        )
+        .unwrap();
+        let project = api(
+            &db,
+            &Method::POST,
+            "/api/projects",
+            json!({"name":"project","repository":"repo"}),
+        )
+        .unwrap()["id"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        let parent = api(
+            &db,
+            &Method::POST,
+            "/api/jobs",
+            json!({"project_id":project,"runner":"codex","prompt":"Build the dock"}),
+        )
+        .unwrap()["id"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        let fork = |prompt: &str| {
+            api(
+                &db,
+                &Method::POST,
+                "/api/fork",
+                json!({"id":parent,"prompt":prompt}),
+            )
+        };
+        assert_eq!(
+            fork("Try tabs").unwrap_err(),
+            "Fork a finished run that has a branch; stop a live run first"
+        );
+        db.lock()
+            .unwrap()
+            .execute(
+                "UPDATE jobs SET state='succeeded',node_id='node',branch='xenia/parent' WHERE id=?1",
+                [&parent],
+            )
+            .unwrap();
+        assert_eq!(fork("").unwrap_err(), "prompt is required");
+        assert_eq!(fork(&"x".repeat(100_001)).unwrap_err(), "Prompt too long");
+        let child = fork("Try tabs").unwrap()["id"].as_str().unwrap().to_owned();
+        let claimed = api(
+            &db,
+            &Method::POST,
+            "/api/claim",
+            json!({"id":"node","instance_id":"i","claim_id":id(),"eligible":[project]}),
+        )
+        .unwrap();
+        assert_eq!(claimed["id"], child.as_str());
+        assert_eq!(claimed["fork_base"], "xenia/parent");
+        assert_eq!(claimed["worktree"], Value::Null);
+        let prompt = claimed["prompt"].as_str().unwrap();
+        assert!(prompt.contains("branch xenia/parent"), "{prompt}");
+        assert!(
+            prompt.contains("The earlier request was:\nBuild the dock"),
+            "{prompt}"
+        );
+        assert!(
+            prompt.ends_with("Now do this instead:\nTry tabs"),
+            "{prompt}"
+        );
     }
 
     #[test]
