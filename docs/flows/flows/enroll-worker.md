@@ -21,7 +21,7 @@ flowchart TD
 
 1. Set the controller URL in @worker.settings#connection, or run `xenia pair SERVER` on a headless worker.
 2. Choose @worker.settings#permissions locally and request @worker.settings#enrollment. The worker shows an eight-character code.
-3. Enter that code in @workspace.nodes#code, check the worker in @workspace.nodes#match and connect it.
+3. Find the worker in @workspace.nodes#waiting, check its name and code, and select Approve.
 4. Start the native worker using @worker.settings#status, or run `xenia worker` on a headless worker. The controller cannot raise local permissions.
 
 5. Assign the worker in @workspace.projects#assignment and choose @workspace.projects#environment.

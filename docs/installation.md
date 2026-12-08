@@ -200,8 +200,8 @@ The node ID must be stable and unique. Never run two worker processes with the s
 2. Install the native worker app using the [desktop guide](desktop-workers.md).
    Enter the controller origin, such as `https://controller.example.ts.net:8443`,
    a unique node ID, projects directory and initial capacity.
-3. Choose **Request access**, then type the displayed code into **Connect a
-   worker** in the controller's **Nodes** view and choose **Connect worker**. The request expires after
+3. Choose **Request access**. The worker appears under **Connect a worker** in the
+   controller's **Nodes** view with the displayed code; choose **Approve**. The request expires after
    five minutes; rejection and cancellation require a fresh request.
 4. The app saves its own credential in the OS secret store. Select **Start worker**
    and confirm it appears online. No SSH configuration or manually shared key is needed.

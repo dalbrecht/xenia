@@ -35,14 +35,14 @@ def worker_errors(files, contract):
 
 
 def worker_code_errors(app):
-    # Approval must start from the code typed by the operator (ruling
-    # worker-pairing-code): the code form exists and waiting requests do not
-    # print their codes next to an approve button.
+    # Waiting workers are approved with one click (ruling worker-pairing-code):
+    # each pending request offers Approve and shows its code so the operator
+    # can compare it with the worker before approving.
     errors = []
-    if 'data-worker-code-form' not in app or "r.code === code" not in app:
-        errors.append('Nodes must find the worker from the entered code')
-    if 'enrollment-code' in app:
-        errors.append('Waiting requests must not display their pairing code')
+    if 'data-decision="approved"' not in app:
+        errors.append('Waiting workers must offer Approve')
+    if 'enrollment-code' not in app:
+        errors.append('Waiting workers must show their pairing code for comparison')
     return errors
 
 
@@ -63,7 +63,7 @@ for path in paths:
     flagged += bool(worker_errors({**files, path: ''}, contract))
 ignored = not palette_errors('#abc {color:var(--text-body)}')
 flagged += bool(worker_code_errors(''))
-flagged += bool(worker_code_errors(app + '<code class="enrollment-code">'))
+flagged += bool(worker_code_errors(app.replace('enrollment-code', 'enrollment-id')))
 selftest = flagged == 7 and ignored and not worker_errors(files, contract)
 print(json.dumps({'gate': 'ui-contract', 'checks': [
     {'id': 'palette', 'scanned': css.count('var(--')},

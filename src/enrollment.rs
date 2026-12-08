@@ -17,8 +17,8 @@ fn normalize_code(code: &str) -> String {
         .to_ascii_uppercase()
 }
 pub fn pending(db: &Connection, root: &str) -> Result<Value, String> {
-    let mut stmt=db.prepare("SELECT id,node_id,name,platform,code,expires,state FROM node_enrollments WHERE expires>?1 AND owner=?2 AND state IN ('pending','approved') ORDER BY created,id LIMIT 32").map_err(|e|e.to_string())?;
-    let rows=stmt.query_map(params![now(),digest(root)],|r|Ok(json!({"id":r.get::<_,String>(0)?,"node_id":r.get::<_,String>(1)?,"name":r.get::<_,String>(2)?,"platform":r.get::<_,String>(3)?,"code":r.get::<_,String>(4)?,"expires":r.get::<_,i64>(5)?,"state":r.get::<_,String>(6)?}))).map_err(|e|e.to_string())?.collect::<Result<Vec<_>,_>>().map_err(|e|e.to_string())?;
+    let mut stmt=db.prepare("SELECT id,node_id,name,platform,code,expires,state,created FROM node_enrollments WHERE expires>?1 AND owner=?2 AND state IN ('pending','approved') ORDER BY created,id LIMIT 32").map_err(|e|e.to_string())?;
+    let rows=stmt.query_map(params![now(),digest(root)],|r|Ok(json!({"id":r.get::<_,String>(0)?,"node_id":r.get::<_,String>(1)?,"name":r.get::<_,String>(2)?,"platform":r.get::<_,String>(3)?,"code":r.get::<_,String>(4)?,"expires":r.get::<_,i64>(5)?,"state":r.get::<_,String>(6)?,"created":r.get::<_,i64>(7)?}))).map_err(|e|e.to_string())?.collect::<Result<Vec<_>,_>>().map_err(|e|e.to_string())?;
     Ok(json!(rows))
 }
 fn clean_text(v: &Value, key: &str) -> Result<String, String> {
@@ -467,7 +467,7 @@ fn pair(
     )?;
     if file.is_some() {
         println!(
-            "Pairing this computer with {url} as {node}.\n\n    Code: {}\n\nIn Xenia, open Nodes and enter this code under Connect a worker.\nWaiting for approval (the code expires in 5 minutes)…",
+            "Pairing this computer with {url} as {node}.\n\n    Code: {}\n\nIn Xenia, open Nodes and approve this computer under Connect a worker\n(check that the code there matches).\nWaiting for approval (the code expires in 5 minutes)…",
             request["code"].as_str().unwrap_or("?")
         );
     } else {

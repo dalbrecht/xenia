@@ -150,18 +150,12 @@ function workRow(id, jobs) {
 function filters() {
   return `<div class="filters"><label>Project <select id="project-filter" aria-label="Project filter"><option value="">All projects</option>${state.projects.map(p => `<option value="${escapeHtml(p.id)}" ${projectFilter === p.id ? 'selected' : ''}>${escapeHtml(p.name)} / ${escapeHtml(p.repository)}</option>`).join('')}</select></label><label>Node <select id="node-filter" aria-label="Node filter"><option value="">All nodes</option>${state.nodes.map(n => `<option value="${escapeHtml(n.id)}" ${nodeFilter === n.id ? 'selected' : ''}>${escapeHtml(n.name)}</option>`).join('')}</select></label></div>`;
 }
-let workerCode = '', workerMatch = null, workerCodeError = '';
-function normalizeWorkerCode(code) { return code.replace(/[\s-]/g, '').toUpperCase(); }
 function enrollmentRequests() {
   const requests = state.enrollments || [];
-  const match = requests.find(r => r.id === workerMatch && r.state === 'pending');
-  if (workerMatch && !match) workerMatch = null;
-  const waiting = requests.filter(r => r.id !== workerMatch);
   const command = `xenia pair ${location.origin}`;
-  return `<section class="enrollment-requests"><h2>Connect a worker</h2><p>On the worker, run <code>${escapeHtml(command)}</code>, or choose Request access in the desktop app. Enter the eight-character code it shows. Codes expire after five minutes.</p>`
-    + (match ? `<article class="enrollment-card enrollment-match"><div><strong>${escapeHtml(match.name)}</strong><small>${escapeHtml(match.node_id)} · ${escapeHtml(match.platform)} · code ${escapeHtml(match.code)}</small><small>Names and platforms are reported by the worker. Connect it only if you started this pairing.</small></div><div class="enrollment-actions"><button class="primary" data-enrollment="${escapeHtml(match.id)}" data-decision="approved">Connect worker</button><button class="secondary" data-enrollment="${escapeHtml(match.id)}" data-decision="rejected">Reject</button><button class="secondary" data-enrollment-cancel>Cancel</button></div></article>`
-      : `<form class="worker-code-form" data-worker-code-form><label>Code shown on the worker<input name="code" aria-label="Code shown on the worker" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="9" placeholder="7F3A9C21" value="${escapeHtml(workerCode)}"></label><button class="primary">Find worker</button></form>${workerCodeError ? `<p class="error" role="alert">${escapeHtml(workerCodeError)}</p>` : ''}`)
-    + (waiting.length ? `<h3>Waiting workers</h3>${waiting.map(r => `<article class="enrollment-card"><div><strong>${escapeHtml(r.name)}</strong><small>${escapeHtml(r.node_id)} · ${escapeHtml(r.platform)} · expires ${escapeHtml(new Date(r.expires * 1000).toLocaleTimeString())}</small></div>${r.state === 'approved' ? '<span class="status running">Approved · waiting for worker</span>' : `<div class="enrollment-actions"><button class="secondary" data-enrollment="${escapeHtml(r.id)}" data-decision="rejected">Reject</button></div>`}</article>`).join('')}` : '')
+  const card = r => `<article class="enrollment-card" data-enrollment-request="${escapeHtml(r.id)}"><div><strong>${escapeHtml(r.name)}</strong><small>${escapeHtml(r.node_id)} · ${escapeHtml(r.platform)}${r.created ? ` · requested ${escapeHtml(new Date(r.created * 1000).toLocaleTimeString())}` : ''}</small>${r.state === 'approved' ? '' : `<small>Code <code class="enrollment-code">${escapeHtml(r.code)}</code> · expires ${escapeHtml(new Date(r.expires * 1000).toLocaleTimeString())}</small>`}</div>${r.state === 'approved' ? '<span class="status running">Approved · waiting for worker</span>' : `<div class="enrollment-actions"><button class="primary" data-enrollment="${escapeHtml(r.id)}" data-decision="approved" aria-label="Approve ${escapeHtml(r.name)}">Approve</button><button class="secondary" data-enrollment="${escapeHtml(r.id)}" data-decision="rejected" aria-label="Reject ${escapeHtml(r.name)}">Reject</button></div>`}</article>`;
+  return `<section class="enrollment-requests"><h2>Connect a worker</h2><p>On the worker, run <code>${escapeHtml(command)}</code>, or choose Request access in the desktop app. It appears here within a few seconds; select Approve. Requests expire after five minutes.</p>`
+    + (requests.length ? `<h3>Waiting for approval</h3><p class="form-help">Names and platforms are reported by the worker. Approve only machines you are pairing; the code matches the one the worker shows.</p>${requests.map(card).join('')}` : '')
     + `<label>Controller address<input aria-label="Worker controller address" readonly value="${escapeHtml(location.origin)}"></label></section>`;
 }
 function nodePolicy(node) { try { return typeof node.policy === 'string' ? JSON.parse(node.policy) : node.policy || {}; } catch { return {}; } }
@@ -210,26 +204,13 @@ function render() {
   document.querySelectorAll('[data-work-page]').forEach(b => b.onclick = () => changeWorkspacePage(b.dataset.workPage));
   document.querySelectorAll('[data-turn-page]').forEach(b => b.onclick = () => changeTurnPage(b.dataset.turnPage).catch(showError));
   if ($('#empty-action')) $('#empty-action').onclick = () => $('#project-dialog').showModal();
-  const codeForm = document.querySelector('[data-worker-code-form]');
-  if (codeForm) {
-    codeForm.elements.code.oninput = event => { workerCode = event.target.value; };
-    codeForm.onsubmit = event => {
-      event.preventDefault();
-      const code = normalizeWorkerCode(workerCode);
-      const request = (state.enrollments || []).find(r => r.state === 'pending' && r.code === code);
-      workerCodeError = request ? '' : (code.length === 8 ? `No worker is waiting with code ${code}. Check the code, or run pairing again on the worker for a new one.` : 'Enter the eight-character code shown on the worker.');
-      if (request) { workerMatch = request.id; workerCode = ''; }
-      document.activeElement?.blur(); render();
-    };
-  }
-  if ($('[data-enrollment-cancel]')) $('[data-enrollment-cancel]').onclick = () => { workerMatch = null; render(); };
   document.querySelectorAll('[data-enrollment]').forEach(b => b.onclick = async () => {
     const request = (state.enrollments || []).find(r => r.id === b.dataset.enrollment);
     if (!request) return;
     const approved = b.dataset.decision === 'approved';
     if (!approved && !window.confirm(`Reject the request from ${request.name}?`)) return;
     b.disabled = true;
-    try { await api('node-pairing/decide', {id:request.id, code:request.code, decision:b.dataset.decision}); workerMatch = null; await refresh(); }
+    try { await api('node-pairing/decide', {id:request.id, code:request.code, decision:b.dataset.decision}); await refresh(); }
     catch (error) { showError(error); b.disabled = false; }
   });
   document.querySelectorAll('[data-environment]').forEach(b => b.onclick=()=>openEnvironment(b.dataset.environment));
