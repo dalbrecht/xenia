@@ -516,6 +516,13 @@ impl Inventory {
         }
     }
 
+    /// Scans again now, asked for on the machine itself (`xenia worker rescan`).
+    pub fn rescan_now(&self) {
+        if let Ok(mut slot) = self.0.lock() {
+            slot.rescan = Some(slot.handled_request.unwrap_or(0));
+        }
+    }
+
     fn take_rescan(&self) -> Option<i64> {
         self.0.lock().ok().and_then(|mut slot| slot.rescan.take())
     }
