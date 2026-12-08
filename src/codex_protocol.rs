@@ -30,6 +30,8 @@ pub fn git_writable_roots(cwd: &Path) -> Vec<PathBuf> {
         "--git-dir",
         "--git-common-dir",
     ]);
+    // Why: an inherited GIT_DIR would name another repository's directories.
+    crate::scrub_xenia_env(&mut command);
     let Ok(out) = command.output() else {
         return Vec::new();
     };
