@@ -2423,18 +2423,23 @@ fn work(
         let mut cmd = match runner {
             "codex" => {
                 let mut c = Command::new(find_executable("codex").ok_or("Codex is unavailable")?);
-                if let Some(session) = session {
-                    c.args([
-                        "exec",
-                        "--sandbox",
-                        "workspace-write",
-                        "resume",
-                        "--json",
-                        session,
-                        "-",
-                    ]);
+                // Why: a container mounts only the worktree, so host paths mean nothing there.
+                let sandbox = if environment["mode"] == "container" {
+                    Vec::new()
                 } else {
-                    c.args(["exec", "--sandbox", "workspace-write", "--json", "--", "-"]);
+                    codex_protocol::exec_sandbox_args(
+                        &codex_protocol::git_writable_roots(&path),
+                        codex_protocol::network_allowed(),
+                    )
+                };
+                if let Some(session) = session {
+                    c.args(["exec", "--sandbox", "workspace-write"]);
+                    c.args(&sandbox);
+                    c.args(["resume", "--json", session, "-"]);
+                } else {
+                    c.args(["exec", "--sandbox", "workspace-write"]);
+                    c.args(&sandbox);
+                    c.args(["--json", "--", "-"]);
                 }
                 c
             }
