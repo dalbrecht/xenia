@@ -18,6 +18,13 @@ if [ -z "${XENIA_MONTI_TOKEN:-}" ] && [ -f "$MONTI_TOKEN_FILE" ]; then
   XENIA_MONTI_TOKEN=$(tr -d '\r\n' < "$MONTI_TOKEN_FILE")
   export XENIA_MONTI_TOKEN
 fi
+# The GitHub token for draft PRs and GitHub watching comes the same way, from
+# `$DATA_DIR/github-token`; an explicit XENIA_GITHUB_TOKEN still wins.
+GITHUB_TOKEN_FILE="$DATA_DIR/github-token"
+if [ -z "${XENIA_GITHUB_TOKEN:-}" ] && [ -f "$GITHUB_TOKEN_FILE" ]; then
+  XENIA_GITHUB_TOKEN=$(tr -d '\r\n' < "$GITHUB_TOKEN_FILE")
+  export XENIA_GITHUB_TOKEN
+fi
 XENIA_DB=${XENIA_DB:-"$DATA_DIR/controller.db"}
 XENIA_LISTEN=${XENIA_LISTEN:-127.0.0.1:8080}
 XENIA_ENGINE=${XENIA_ENGINE:-"$ROOT/target/release/xenia"}
