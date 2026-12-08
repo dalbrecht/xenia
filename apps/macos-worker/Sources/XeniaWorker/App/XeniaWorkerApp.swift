@@ -5,15 +5,16 @@ import AppKit
 struct XeniaWorkerApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var worker = WorkerManager()
+    @StateObject private var presence = WorkerPresence()
     var body: some Scene {
         WindowGroup("Xenia Worker") { ContentView(worker: worker).frame(minWidth: 520, minHeight: 580).onAppear { appDelegate.worker = worker } }
-        MenuBarExtra("Xenia Worker", systemImage: worker.running ? "circle.fill" : "circle") {
-            Text(worker.status)
-            Button(worker.running ? "Stop worker" : "Start worker") { worker.running ? worker.stop() : worker.start() }
-                .disabled(worker.stopping || worker.pairing || worker.accessingKeychain)
-            Divider()
-            Button("Quit Xenia Worker") { worker.quit() }
+        MenuBarExtra {
+            WorkerPanel(worker: worker, presence: presence)
+        } label: {
+            Image(systemName: presence.state == .notRunning ? (worker.running ? "circle.fill" : "circle.dashed") : presence.symbol)
+                .onAppear { presence.start() }
         }
+        .menuBarExtraStyle(.window)
     }
 }
 

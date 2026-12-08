@@ -133,6 +133,9 @@ jobs:
       - name: Check macOS node pairing
         if: runner.os == 'macOS'
         run: python3 tests/macos_pairing.py
+      - name: Check macOS panel control client
+        if: runner.os == 'macOS'
+        run: python3 tests/macos_control_client.py
       - name: Check macOS tunnel recovery
         if: runner.os == 'macOS'
         run: python3 tests/macos_tunnel_retry.py
