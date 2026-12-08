@@ -70,7 +70,9 @@ else:
         stop=root/(node+'-stop')
         log=(root/(node+'.log')).open('w')
         p=subprocess.Popen([binary,'worker'],env=env|{'XENIA_CONTROLLER':url.removesuffix('/api/'),'XENIA_NODE_ID':node,'XENIA_WORKER_TOKEN':token,'XENIA_PROJECTS_ROOT':str(projects),'XENIA_WORKER_DB':str(root/(node+'.db')),'XENIA_STOP_FILE':str(stop),'XENIA_ALLOW_PROJECT_CHECKOUT':str(int(allow)),'XENIA_ALLOW_SETUP_SCRIPTS':str(int(allow)),'XENIA_ALLOW_CONTAINERS':str(int(containers)),'XENIA_CAPACITY':'1'},stdout=log,stderr=log)
-        workers.append((p,stop,log));until(lambda:any(n['id']==node for n in api('workspace',{})['nodes']));return token,projects
+        workers.append((p,stop,log))
+        # Enrolled nodes are listed before they connect; wait for the first heartbeat, which carries the local policy.
+        until(lambda:any(n['id']==node and n.get('connected_before') for n in api('workspace',{})['nodes']));return token,projects
     def config(project,mode='native',**extra):return {'project_id':project,'source':'https://repo.example/fixture.git','ref':'HEAD','mode':mode,'windows_setup':'.xenia/setup.ps1','unix_setup':'.xenia/setup.sh','image':image if mode=='container' else '', 'compose':'.xenia/compose.yaml'}|extra
     try:
         controller=subprocess.Popen([binary,'controller'],env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL);processes.append(controller);until(lambda:api('workspace',{}))

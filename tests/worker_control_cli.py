@@ -75,7 +75,8 @@ with tempfile.TemporaryDirectory(prefix="xwc-") as tmp:
         assert paused.returncode == 0 and "Paused" in paused.stdout, paused
         until(lambda: node()["paused"] == 1)
         assert (home / "paused").exists()
-        procs[1].terminate(); procs[1].wait(10)
+        # Stop it the supported way (the stop file releases its lease), then start it again.
+        (root / "stop").touch(); procs[1].wait(30); (root / "stop").unlink()
         procs[1] = subprocess.Popen([binary, "worker"], env=worker_env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         until(lambda: (r := cli("status")).returncode == 0 and "paused" in r.stdout)
         resumed = cli("resume")
