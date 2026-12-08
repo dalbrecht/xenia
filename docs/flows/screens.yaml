@@ -36,6 +36,7 @@ screens:
       - {region: settings, kind: section, label: Agent instructions and policy}
       - {region: tasks, kind: list, label: Durable tasks and recovery}
       - {region: memory, kind: section, label: 'Memory, timers and source credentials'}
+      - {region: pickup, kind: section, label: Projects turned on for automatic pickup}
       - {region: workers, kind: list, label: Monti workers}
   workspace.assignment:
     title: Assign project to node

@@ -108,3 +108,5 @@ header.app-toolbar { position: sticky; top: 0; z-index: 3; flex-wrap: nowrap; ga
 [data-agent-surface] .actions { flex-wrap:wrap; }
 [data-agent-surface] small { overflow-wrap:anywhere; }
 @media (max-width:700px) { nav { grid-template-columns:repeat(6,minmax(0,1fr)); } nav button { font-size:9px; } }
+[data-worker-pickup] label { display:flex;align-items:center;gap:10px;margin-top:12px;font-size:13px; }
+[data-worker-pickup] input[type=checkbox] { width:auto;margin:0; }
