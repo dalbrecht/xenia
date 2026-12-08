@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.5.0](https://github.com/dalbrecht/xenia/compare/v0.4.0...v0.5.0) (2026-12-08)
+
+
+### Features
+
+* **nodes:** report and show each worker's machine inventory ([#53](https://github.com/dalbrecht/xenia/issues/53)) ([a4d7c2d](https://github.com/dalbrecht/xenia/commit/a4d7c2d9c42d0619ff9368d9eac712cd7fc0e3f2))
+* **nodes:** set each queue Off, On or Auto per machine from the controller ([#55](https://github.com/dalbrecht/xenia/issues/55)) ([cab07cd](https://github.com/dalbrecht/xenia/commit/cab07cd286071ab49bdb8cec62089bcb27557df2))
+* **worker-agents:** match Monti owner/repo names to name/repository ([#57](https://github.com/dalbrecht/xenia/issues/57)) ([717c740](https://github.com/dalbrecht/xenia/commit/717c74089329f4932675f7be33a03632653ee5ee))
+* **worker:** control a worker from its machine with xenia worker status|pause|resume|allow ([#56](https://github.com/dalbrecht/xenia/issues/56)) ([a635acb](https://github.com/dalbrecht/xenia/commit/a635acb540132a6582a2ca8fc0bd113ecc230f1a))
+
 ## [0.4.0](https://github.com/dalbrecht/xenia/compare/v0.3.1...v0.4.0) (2026-12-08)
 
 
