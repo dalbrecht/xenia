@@ -14,10 +14,10 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / "scripts" / "run-controller.sh"
 
 
-def run_controller(data_dir: pathlib.Path, extra_env: dict) -> str:
+def run_controller(data_dir: pathlib.Path, extra_env: dict, variable: str = "XENIA_MONTI_TOKEN") -> str:
     engine = data_dir / "fake-engine"
     report = data_dir / "seen"
-    engine.write_text(f'#!/bin/sh\nprintf "%s" "${{XENIA_MONTI_TOKEN-<unset>}}" > "{report}"\n')
+    engine.write_text(f'#!/bin/sh\nprintf "%s" "${{{variable}-<unset>}}" > "{report}"\n')
     engine.chmod(0o700)
     env = {"PATH": os.environ["PATH"], "HOME": str(data_dir), "XENIA_DATA_DIR": str(data_dir),
            "XENIA_ENGINE": str(engine), **extra_env}
@@ -42,6 +42,25 @@ def test_should_prefer_explicit_environment_token_over_file():
 def test_should_leave_monti_token_unset_without_file():
     with tempfile.TemporaryDirectory() as directory:
         assert run_controller(pathlib.Path(directory), {}) == "<unset>"
+
+
+def test_should_export_github_token_from_file_when_present():
+    with tempfile.TemporaryDirectory() as directory:
+        data_dir = pathlib.Path(directory)
+        (data_dir / "github-token").write_text("gh-secret\n")
+        assert run_controller(data_dir, {}, "XENIA_GITHUB_TOKEN") == "gh-secret"
+
+
+def test_should_prefer_explicit_github_token_over_file():
+    with tempfile.TemporaryDirectory() as directory:
+        data_dir = pathlib.Path(directory)
+        (data_dir / "github-token").write_text("gh-secret\n")
+        assert run_controller(data_dir, {"XENIA_GITHUB_TOKEN": "env-gh"}, "XENIA_GITHUB_TOKEN") == "env-gh"
+
+
+def test_should_leave_github_token_unset_without_file():
+    with tempfile.TemporaryDirectory() as directory:
+        assert run_controller(pathlib.Path(directory), {}, "XENIA_GITHUB_TOKEN") == "<unset>"
 
 
 if __name__ == "__main__":
