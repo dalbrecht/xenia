@@ -49,8 +49,8 @@ pub trait GitHub {
 
 /// GitHub over HTTPS with `XENIA_GITHUB_TOKEN`.
 pub struct HttpGitHub {
-    token: String,
-    agent: ureq::Agent,
+    pub(crate) token: String,
+    pub(crate) agent: ureq::Agent,
 }
 
 impl HttpGitHub {
@@ -74,7 +74,7 @@ impl HttpGitHub {
 
 impl GitHub for HttpGitHub {
     fn get(&self, path: &str) -> Result<Answer> {
-        let mut response = self
+        let response = self
             .agent
             .get(&format!("https://api.github.com{path}"))
             .header("Authorization", &format!("Bearer {}", self.token))
@@ -83,28 +83,33 @@ impl GitHub for HttpGitHub {
             .header("User-Agent", "xenia-github-watch")
             .call()
             .map_err(|e| format!("GitHub could not be reached: {e}"))?;
-        let header = |name: &str| {
-            response
-                .headers()
-                .get(name)
-                .and_then(|v| v.to_str().ok())
-                .and_then(|v| v.parse::<i64>().ok())
-        };
-        let remaining = header("x-ratelimit-remaining");
-        let reset = header("x-ratelimit-reset");
-        let status = response.status().as_u16();
-        let body = response
-            .body_mut()
-            .read_to_string()
-            .ok()
-            .and_then(|text| serde_json::from_str(&text).ok())
-            .unwrap_or(Value::Null);
-        Ok(Answer {
-            status,
-            body,
-            remaining,
-            reset,
-        })
+        Ok(read_answer(response))
+    }
+}
+
+/// Reads a GitHub answer: its status, JSON body and rate limit.
+pub fn read_answer(mut response: ureq::http::Response<ureq::Body>) -> Answer {
+    let header = |name: &str| {
+        response
+            .headers()
+            .get(name)
+            .and_then(|v| v.to_str().ok())
+            .and_then(|v| v.parse::<i64>().ok())
+    };
+    let remaining = header("x-ratelimit-remaining");
+    let reset = header("x-ratelimit-reset");
+    let status = response.status().as_u16();
+    let body = response
+        .body_mut()
+        .read_to_string()
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or(Value::Null);
+    Answer {
+        status,
+        body,
+        remaining,
+        reset,
     }
 }
 

@@ -266,6 +266,16 @@ Set `XENIA_GITHUB_TOKEN` on the controller to have it check GitHub for review
 requests, mentions, security alerts and stuck agent pull requests every two
 minutes. See [GitHub watch](github-watch.md).
 
+### Agent pull requests
+
+When a run succeeds, its worker pushes the job's `xenia/<job>` branch to the
+checkout's `origin` with the machine's own git credentials, and the controller
+opens a draft pull request with `XENIA_GITHUB_TOKEN` (classic token with the
+`repo` scope). Approving it in the console marks it ready and turns on
+auto-merge; the repository must allow auto-merge. Set
+`XENIA_PUSH_AGENT_BRANCHES=0` on a worker to keep its branches local. See
+[Agent pull requests](agent-prs.md).
+
 ### GitHub self-hosted runners
 
 A worker can report and start or stop the GitHub Actions self-hosted runners on
