@@ -166,3 +166,24 @@ jobs:
         run: cargo build --locked
       - name: Test mobile and desktop PWA journeys
         run: npm run test:browser
+
+  # Why: main requires checks named `engine` and `browser`, but a matrix job reports one check
+  # per entry (`engine (ubuntu-latest)`), so nothing ever reported the required names and every
+  # pull request stayed blocked. These gates carry the names and pass only when every entry did.
+  engine-gate:
+    name: engine
+    if: always()
+    needs: engine
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: test "${{ needs.engine.result }}" = success
+
+  browser-gate:
+    name: browser
+    if: always()
+    needs: browser
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: test "${{ needs.browser.result }}" = success
