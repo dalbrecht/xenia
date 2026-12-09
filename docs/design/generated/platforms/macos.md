@@ -56,7 +56,7 @@ n/a: the controller runs in the browser; the macOS app only configures a worker
 
 Status: proposed.
 
-Allow remote terminal is a setting in the worker app, off by default. While a session is open the menu bar icon gets an orange ring and the panel shows a banner with End.
+Allow remote terminal is a toggle in Settings > Local permissions, off by default, saved into the background worker's policy on install. While a session is open the menu bar icon is redrawn with an orange ring (terminal-ring token; the menu bar drops SwiftUI overlays) and the panel shows a banner, Remote terminal open (or N open), with End, which ends every session on this Mac.
 
 ### [Standing agents](../../rulings/standing-agents.md)
 

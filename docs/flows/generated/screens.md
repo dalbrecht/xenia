@@ -324,13 +324,18 @@ Used in flows:
 
 - Purpose: Open a shell on a worker machine from the browser, over the controller, when the machine allows it.
 - Presentation: push
-- Status: proposed
+- Status: shipped
 - Platforms: web
 
 ![workspace.node-terminal on web-narrow](wireframes/workspace.node-terminal.web-narrow.svg)
 ![workspace.node-terminal on web-wide](wireframes/workspace.node-terminal.web-wide.svg)
 
-Files: none.
+Files:
+
+- web: [web/index.html](../../../web/index.html)
+- web: [web/nodes.js](../../../web/nodes.js)
+- web: [web/terminal.js](../../../web/terminal.js)
+- web: [web/style.css](../../../web/style.css)
 
 Screenshots: none.
 
@@ -630,7 +635,9 @@ Used in flows:
 Files:
 
 - macos: [apps/macos-worker/Sources/XeniaWorker/Views/WorkerPanel.swift](../../../apps/macos-worker/Sources/XeniaWorker/Views/WorkerPanel.swift)
+- macos: [apps/macos-worker/Sources/XeniaWorker/App/XeniaWorkerApp.swift](../../../apps/macos-worker/Sources/XeniaWorker/App/XeniaWorkerApp.swift)
 - windows: [apps/windows-worker/TrayPanel.xaml](../../../apps/windows-worker/TrayPanel.xaml)
+- windows: [apps/windows-worker/App.xaml.cs](../../../apps/windows-worker/App.xaml.cs)
 
 Screenshots: none.
 

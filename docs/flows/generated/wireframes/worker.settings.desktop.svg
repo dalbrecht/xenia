@@ -26,7 +26,7 @@
 <rect class="region" x="32" y="498" width="1264" height="129" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1" stroke-dasharray="6 4"/>
 <text class="label" x="40" y="511" font-size="12" font-family="system-ui, -apple-system, Segoe UI, sans-serif" fill="#2E3135">Projects this machine allows</text>
 <text class="name" x="1290" y="508" text-anchor="end" font-size="9" font-family="ui-monospace, Menlo, Consolas, monospace" fill="#5B5F66">allowed-projects</text>
-<rect class="region" x="32" y="635" width="1264" height="44" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1" stroke-dasharray="6 4"/>
+<rect class="region" x="32" y="635" width="1264" height="44" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
 <text class="label" x="40" y="661" font-size="12" font-family="system-ui, -apple-system, Segoe UI, sans-serif" fill="#2E3135">Allow remote terminal</text>
 <text class="name" x="1290" y="645" text-anchor="end" font-size="9" font-family="ui-monospace, Menlo, Consolas, monospace" fill="#5B5F66">remote-terminal</text>
 <rect class="region" x="32" y="687" width="1264" height="129" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1" stroke-dasharray="6 4"/>

@@ -56,7 +56,7 @@ n/a: the controller runs in the browser; the Windows app only configures a worke
 
 Status: proposed.
 
-Same as macOS, with the ring on the tray icon.
+Same as macOS: Allow remote terminal checkbox in Settings, orange ring drawn onto the notification-area icon, and the flyout banner with End.
 
 ### [Standing agents](../../rulings/standing-agents.md)
 

@@ -1190,5 +1190,19 @@
         ]
       }
     }
+  },
+  "terminal-ring": {
+    "$type": "color",
+    "$value": "{swatchd9661f}",
+    "$description": "Orange ring and banner edge shown on a worker's tray or menu bar icon and panel while a remote terminal is open.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
   }
 }

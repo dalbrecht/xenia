@@ -19,6 +19,7 @@ struct ContentView: View {
     @AppStorage("allowSetup") private var allowSetup = false
     @AppStorage("allowContainers") private var allowContainers = false
     @AppStorage("allowedProjects") private var allowedProjects = ""
+    @AppStorage("allowTerminal") private var allowTerminal = false
     @State private var token = ""
     @State private var savedToken = ""
     @State private var message = ""
@@ -55,6 +56,8 @@ struct ContentView: View {
                     Toggle("Allow automatic project checkouts", isOn: $allowCheckout)
                     Toggle("Allow repository setup scripts", isOn: $allowSetup)
                     Toggle("Allow Docker environments and services", isOn: $allowContainers)
+                    Toggle("Allow remote terminal", isOn: $allowTerminal)
+                        .help("Lets someone signed in to the controller through Tailscale open a shell on this Mac as you. Off by default.")
                     TextField("Allowed project directories", text: $allowedProjects, prompt: Text("Comma-separated; blank allows all"))
                     Text("The controller cannot raise these permissions or the local concurrency limit. Agent file and network access still follow its runner and OS settings.").font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }

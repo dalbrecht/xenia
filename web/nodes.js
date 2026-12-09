@@ -1,4 +1,5 @@
-// Node detail: what a worker machine reported about itself (Inventory) and its queues (Queues).
+// Node detail: what a worker machine reported about itself (Inventory), its queues (Queues) and a
+// shell on it (Terminal, in terminal.js).
 const NodeUI = (() => {
   let openId = null, data = null, shown = '', failure = '', request = 0, rescanning = false;
   let tab = 'inventory', queues = null, queueNote = '', queueFailure = '';
@@ -14,7 +15,7 @@ const NodeUI = (() => {
     return `${Math.round(seconds / 86400)} d ago`;
   };
   function open(id) { openId = id; data = null; shown = ''; failure = ''; rescanning = false; tab = 'inventory'; queues = null; queueNote = ''; queueFailure = ''; drafts = {}; load(); }
-  function close() { openId = null; data = null; shown = ''; failure = ''; request++; }
+  function close() { openId = null; data = null; shown = ''; failure = ''; request++; TerminalUI.leave(); }
   async function load() {
     const id = openId, current = ++request;
     if (!id) return;
@@ -25,6 +26,7 @@ const NodeUI = (() => {
       data = next; queues = grid; failure = '';
       if (next.rescan_requested_at == null) rescanning = false;
       if (key !== shown) { shown = key; renderWhenNotEditing(); }
+      if (tab === 'terminal') TerminalUI.refresh();
     } catch (error) {
       if (current !== request || id !== openId) return;
       failure = `Could not load this node's inventory: ${error.message} Check the connection and select Rescan to try again.`;
@@ -115,8 +117,9 @@ const NodeUI = (() => {
     const policy = nodePolicy(node);
     const header = `<p class="breadcrumb"><button class="link-button" data-node-back>Nodes</button> <span aria-hidden="true">/</span></p>`
       + `<div class="section-heading node-heading"><div><h2>${e(node.name)}</h2><p>${status(node.enrolled === 0 ? 'revoked' : node.connected_before === 0 ? 'never_connected' : online ? 'online' : 'offline')} ${e(node.occupied ?? 0)} of ${e(node.capacity)} running${policy.platform ? ` · ${e(policy.platform)}` : ''}${node.paused ? ' · <strong class="inventory-warning">Paused on the machine</strong>' : ''}</p></div></div>`
-      + `<div class="node-tabs" role="tablist" aria-label="Node sections">${[['inventory', 'Inventory'], ['queues', 'Queues']].map(([id, label]) => `<button role="tab" data-node-tab="${id}" aria-selected="${tab === id}"${tab === id ? ' class="selected"' : ''}>${label}</button>`).join('')}</div>`;
+      + `<div class="node-tabs" role="tablist" aria-label="Node sections">${[['inventory', 'Inventory'], ['queues', 'Queues'], ['terminal', 'Terminal']].map(([id, label]) => `<button role="tab" data-node-tab="${id}" aria-selected="${tab === id}"${tab === id ? ' class="selected"' : ''}>${label}</button>`).join('')}</div>`;
     if (tab === 'queues') return `<div data-node-detail="${e(node.id)}">${header}${queuesHtml(node)}</div>`;
+    if (tab === 'terminal') return `<div data-node-detail="${e(node.id)}">${header}${TerminalUI.html(node, now)}</div>`;
     let body;
     if (failure) body = `<p class="error" role="alert">${e(failure)}</p>`;
     else if (!data) body = '<p class="form-help" role="status">Loading inventory…</p>';
@@ -136,6 +139,7 @@ const NodeUI = (() => {
       catch (error) { rescanning = false; failure = `Rescan was not requested: ${error.message} Check the connection and try again.`; render(); }
     };
     document.querySelectorAll('[data-node-tab]').forEach(b => b.onclick = () => { tab = b.dataset.nodeTab; render(); });
+    if (tab === 'terminal') TerminalUI.bind();
     document.querySelectorAll('select[data-queue-node]').forEach(sel => sel.onchange = () => setQueue({node_id: sel.dataset.queueNode, project_id: sel.dataset.queueProject, mode: sel.value}));
     document.querySelectorAll('select[data-queue-row]').forEach(sel => sel.onchange = () => { drafts[sel.dataset.queueRow] = sel.value; });
     const allSelect = $('select[data-queue-all]');

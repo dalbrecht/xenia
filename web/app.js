@@ -28,7 +28,7 @@ let followTarget = null, followDraft = '';
 let questionDrafts = {};
 let deferredRender = false;
 function renderWhenNotEditing() {
-  if (AgentUI.editing() || document.activeElement?.closest('[data-follow-form], [data-question-form], [data-agent-surface] form, [data-worker-code-form]')) { deferredRender = true; return; }
+  if (AgentUI.editing() || document.activeElement?.closest('[data-follow-form], [data-question-form], [data-agent-surface] form, [data-worker-code-form], [data-terminal-panel]')) { deferredRender = true; return; }
   deferredRender = false; render();
 }
 document.addEventListener('focusout', () => setTimeout(() => { if (deferredRender) renderWhenNotEditing(); }, 0));

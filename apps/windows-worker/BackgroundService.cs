@@ -81,6 +81,7 @@ public static class BackgroundService
             ["XENIA_ALLOW_PROJECT_CHECKOUT"] = Allowed("AllowCheckout", false) ? "1" : "0",
             ["XENIA_ALLOW_SETUP_SCRIPTS"] = Allowed("AllowSetup", false) ? "1" : "0",
             ["XENIA_ALLOW_CONTAINERS"] = Allowed("AllowContainers", false) ? "1" : "0",
+            ["XENIA_ALLOW_TERMINAL"] = Allowed("AllowTerminal", false) ? "1" : "0",
             ["XENIA_ALLOWED_PROJECTS"] = Setting("AllowedProjects"),
             ["XENIA_CAPACITY"] = capacity.ToString(),
         };

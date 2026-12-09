@@ -1593,6 +1593,31 @@ async fn handle_request(
                 include_str!("../web/agents.js"),
                 "text/javascript; charset=utf-8",
             ),
+            "/terminal.js" => response(
+                200,
+                include_str!("../web/terminal.js"),
+                "text/javascript; charset=utf-8",
+            ),
+            "/vendor/xterm-6.0.0.js" => response(
+                200,
+                include_str!("../web/vendor/xterm-6.0.0.js"),
+                "text/javascript; charset=utf-8",
+            ),
+            "/vendor/addon-fit-0.11.0.js" => response(
+                200,
+                include_str!("../web/vendor/addon-fit-0.11.0.js"),
+                "text/javascript; charset=utf-8",
+            ),
+            "/vendor/xterm-6.0.0.css" => response(
+                200,
+                include_str!("../web/vendor/xterm-6.0.0.css"),
+                "text/css; charset=utf-8",
+            ),
+            "/vendor/xterm-LICENSE.txt" => response(
+                200,
+                include_str!("../web/vendor/xterm-LICENSE.txt"),
+                "text/plain; charset=utf-8",
+            ),
             "/nodes.js" => response(
                 200,
                 include_str!("../web/nodes.js"),

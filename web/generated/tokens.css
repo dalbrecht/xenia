@@ -138,6 +138,7 @@
   --swatchcce5d4: oklch(89.8774% 0.0351 155.9034);
   --swatchd1a45e: oklch(74.5521% 0.1029 77.1626);
   --swatchd3e3f6: oklch(90.9656% 0.0312 252.6956);
+  --swatchd9661f: oklch(63.9969% 0.1637 47.0349);
   --swatchd9dae1: oklch(88.9638% 0.0096 279.6731);
   --swatchdcdff1: oklch(90.6741% 0.0247 278.3456);
   --swatchdce0e6: oklch(90.537% 0.0093 258.3373);
@@ -169,6 +170,7 @@
   --swatchfff1f0: oklch(96.886% 0.0152 22.3948);
   --swatchfff4d6: oklch(96.8054% 0.0409 90.2423);
   --swatchfffbef: oklch(98.7914% 0.0163 91.5474);
+  --terminal-ring: var(--swatchd9661f);
   --text-body: var(--swatch252631);
   --text-navigation: var(--swatcheaeaf1);
   --text-navigation-muted: var(--swatcha8a9b7);

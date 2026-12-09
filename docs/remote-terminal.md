@@ -16,13 +16,18 @@ xenia worker status          # "Terminal: allowed, 1 open"
 
 `XENIA_ALLOW_TERMINAL=1` does the same for one run. The controller cannot turn it on.
 
+In the Mac and Windows worker apps it is **Allow remote terminal** under Settings > Local
+permissions, off by default; installing the background worker saves it into the worker's policy.
+While a session is open the menu bar or tray icon gets an orange ring and the panel shows
+"Remote terminal open" with **End**, which ends every session on that machine.
+
 ## Who can open one
 
 A browser can open a terminal only when all of these hold:
 
 1. The machine allows it, and its worker is connected.
 2. The request came through `tailscale serve` with a login listed in `XENIA_TAILSCALE_LOGINS`
-   (see [installation](installation.md#sign-in-with-tailscale)). The controller token alone is refused, even
+   (see [installation](installation.md#existing-tailscale-network)). The controller token alone is refused, even
    on the tailnet, because it has no sign-in time.
 3. The browser signed in with Tailscale no longer ago than the **terminal sign-in limit**:
    30 days by default, settable from 1 hour to 90 days, or no limit, for long trips away.
@@ -72,5 +77,7 @@ exited}` sends what the shell printed.
 ## Verified
 
 `python3 tests/remote_terminal.py` runs a real controller, worker and shell on Linux, macOS and
-Windows CI. Not yet verified: a session through a real `tailscale serve`, and the web page and
-the machine's ring, which come next.
+Windows CI; `tests/node_terminal_ui.cjs` opens, types in and ends a session from the node page's
+Terminal tab in Chromium and WebKit at phone and desktop widths. Not yet verified: a session
+through a real `tailscale serve`, and the ring and banner in the Mac and Windows apps (CI compiles
+them; nobody has looked at them on a real desktop yet).
