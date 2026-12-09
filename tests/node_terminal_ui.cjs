@@ -18,7 +18,10 @@ const browserType=require('playwright')[process.env.XENIA_TEST_BROWSER||'chromiu
   // As tailscale serve does: every request carries the signed-in Tailscale login.
   const context=await browser.newContext({serviceWorkers:'block',viewport:{width,height:900},extraHTTPHeaders:{'tailscale-user-login':login}});
   const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
-  await page.goto(base);
+  // The page holds a credential that opens shells: it runs only its own scripts and no site may frame it.
+  page.on('console',m=>{if(/Content.Security.Policy/i.test(m.text()))errors.push(m.text())});
+  const policy=(await page.goto(base)).headers()['content-security-policy']||'';
+  if(!policy.includes("script-src 'self'")||!policy.includes("frame-ancestors 'none'"))throw Error(`Page policy missing: ${policy}`);
   await page.getByText('Connected',{exact:true}).waitFor();
   await page.getByRole('button',{name:'Nodes',exact:false}).click();
   await page.getByRole('button',{name:'Open Shell box'}).click();

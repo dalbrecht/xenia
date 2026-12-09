@@ -87,4 +87,5 @@ component tokens are added by the PR that builds each surface.
 3. Control channel, CLI, per-node Takes work, Queues tab.
 4. macOS menu bar app and service install.
 5. Windows tray app, installer and self-update.
-6. Remote terminal, then a security review before it is enabled anywhere.
+6. Remote terminal, then a security review before it is enabled anywhere (done 2026-12-09;
+   see [remote terminal](remote-terminal.md#security-review-2026-12-09)).

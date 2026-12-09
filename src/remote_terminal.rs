@@ -28,6 +28,9 @@ const KEEP_ENDED: i64 = 10 * 60;
 const BUFFER_BYTES: usize = 256 * 1024;
 const MAX_INPUT: usize = 64 * 1024;
 const MAX_OUTPUT: usize = 512 * 1024;
+/// Input waiting for a worker that is slow to collect it; past this, writes are refused rather
+/// than letting one node's queue hold up to 4096 full-size chunks in the controller's memory.
+const MAX_PENDING_INPUT: usize = 1024 * 1024;
 /// Long polls answer well inside the controller's 30-second connection limit.
 pub const POLL: Duration = Duration::from_secs(20);
 pub const DEFAULT_SIGN_IN_AGE: i64 = 30 * 24 * 60 * 60;
@@ -40,7 +43,34 @@ pub fn setup(db: &rusqlite::Connection) -> Result<(), String> {
          CREATE INDEX IF NOT EXISTS terminal_sessions_node ON terminal_sessions(node_id, started);
          CREATE TABLE IF NOT EXISTS terminal_settings(id INTEGER PRIMARY KEY CHECK(id=1), max_sign_in_age INTEGER);",
     )
-    .map_err(|e| e.to_string())
+    .map_err(|e| e.to_string())?;
+    // Who last changed the sign-in limit and when, for the audit log.
+    for column in ["changed_by TEXT", "changed_at INTEGER"] {
+        if let Err(error) = db.execute(
+            &format!("ALTER TABLE terminal_settings ADD COLUMN {column}"),
+            [],
+        ) {
+            if !error.to_string().contains("duplicate column name") {
+                return Err(error.to_string());
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Who last changed the sign-in limit and when, if anyone has.
+fn sign_in_limit_change(db: &rusqlite::Connection) -> Result<Value, String> {
+    Ok(db
+        .query_row(
+            "SELECT changed_by,changed_at FROM terminal_settings WHERE id=1 AND changed_by IS NOT NULL",
+            [],
+            |r| {
+                Ok(json!({"by": r.get::<_, String>(0)?, "at": r.get::<_, i64>(1)?}))
+            },
+        )
+        .optional()
+        .map_err(|e| e.to_string())?
+        .unwrap_or(Value::Null))
 }
 
 /// The sign-in limit in seconds, or None for no limit.
@@ -56,13 +86,18 @@ pub fn sign_in_limit(db: &rusqlite::Connection) -> Result<Option<i64>, String> {
     Ok(row.unwrap_or(Some(DEFAULT_SIGN_IN_AGE)))
 }
 
-fn save_sign_in_limit(db: &rusqlite::Connection, limit: Option<i64>) -> Result<(), String> {
+fn save_sign_in_limit(
+    db: &rusqlite::Connection,
+    limit: Option<i64>,
+    by: &str,
+    at: i64,
+) -> Result<(), String> {
     if limit.is_some_and(|l| !(MIN_SIGN_IN_AGE..=MAX_SIGN_IN_AGE).contains(&l)) {
         return Err("The sign-in limit must be between 1 hour and 90 days, or no limit".into());
     }
     db.execute(
-        "INSERT INTO terminal_settings(id,max_sign_in_age) VALUES(1,?1) ON CONFLICT(id) DO UPDATE SET max_sign_in_age=excluded.max_sign_in_age",
-        [limit],
+        "INSERT INTO terminal_settings(id,max_sign_in_age,changed_by,changed_at) VALUES(1,?1,?2,?3) ON CONFLICT(id) DO UPDATE SET max_sign_in_age=excluded.max_sign_in_age,changed_by=excluded.changed_by,changed_at=excluded.changed_at",
+        params![limit, by, at],
     )
     .map_err(|e| e.to_string())?;
     Ok(())
@@ -84,15 +119,22 @@ pub fn browser_access(
     if supplied == root {
         return Ok(Err("terminal_needs_tailscale_sign_in"));
     }
-    let created: Option<i64> = db
+    let device: Option<(i64, Option<String>)> = db
         .query_row(
-            "SELECT created FROM paired_devices WHERE digest=?1 AND owner=?2 AND expires>?3",
+            "SELECT created,login FROM paired_devices WHERE digest=?1 AND owner=?2 AND expires>?3",
             params![digest(supplied), digest(root), at],
-            |r| r.get(0),
+            |r| Ok((r.get(0)?, r.get(1)?)),
         )
         .optional()
         .map_err(|e| e.to_string())?;
-    let Some(created) = created else {
+    // Why: only a Tailscale sign-in counts, and only for the login now at the browser. A device
+    // paired by QR code (which the controller token can mint) has no login and no proof of a
+    // Tailscale sign-in, and one login's credential must not open terminals as another.
+    let Some(created) = device.and_then(|(created, signed_in_as)| {
+        signed_in_as
+            .is_some_and(|l| !login.is_empty() && l.eq_ignore_ascii_case(&login))
+            .then_some(created)
+    }) else {
         return Ok(Err("terminal_needs_tailscale_sign_in"));
     };
     if sign_in_limit(db)?.is_some_and(|limit| at - created > limit) {
@@ -110,6 +152,7 @@ pub fn message(reason: &str) -> &'static str {
         "terminal_worker_offline" => "The worker on this machine is not connected for terminals. Check it is running and allows remote terminals.",
         "terminal_limit" => "Two terminals are already open on this machine. End one first.",
         "terminal_not_found" => "This terminal session has ended. Open a new one.",
+        "terminal_busy" => "The machine is not taking input as fast as it is sent. Wait a moment and type again; if it stays stuck, end the session.",
         _ => "The terminal could not be opened. Try again.",
     }
 }
@@ -118,6 +161,8 @@ pub fn message(reason: &str) -> &'static str {
 struct Session {
     node: String,
     opened_by: String,
+    /// Digest of the device credential that opened it: only that browser reads or types in it.
+    device: String,
     started: i64,
     activity: i64,
     browser_seen: i64,
@@ -179,6 +224,7 @@ impl Relay {
         &mut self,
         node: &str,
         opened_by: &str,
+        device: &str,
         cols: u64,
         rows: u64,
         at: i64,
@@ -195,6 +241,7 @@ impl Relay {
             Session {
                 node: node.to_owned(),
                 opened_by: opened_by.to_owned(),
+                device: device.to_owned(),
                 started: at,
                 activity: at,
                 browser_seen: at,
@@ -208,20 +255,39 @@ impl Relay {
         Ok(session)
     }
 
-    fn live(&mut self, session: &str) -> Option<&mut Session> {
-        self.sessions.get_mut(session).filter(|s| s.ended.is_none())
+    fn pending_input(&self, node: &str) -> usize {
+        self.nodes.get(node).map_or(0, |q| {
+            q.events
+                .iter()
+                .filter_map(|(_, e)| e["data"].as_str())
+                .map(str::len)
+                .sum()
+        })
     }
 
     pub fn write(
         &mut self,
         session: &str,
+        device: &str,
         data: &str,
         size: Option<(u64, u64)>,
         at: i64,
     ) -> Result<(), &'static str> {
-        let live = self.live(session).ok_or("terminal_not_found")?;
+        let node = self
+            .sessions
+            .get(session)
+            .filter(|s| s.ended.is_none() && s.device == device)
+            .ok_or("terminal_not_found")?
+            .node
+            .clone();
+        let busy = !data.is_empty() && self.pending_input(&node) + data.len() > MAX_PENDING_INPUT;
+        let Some(live) = self.sessions.get_mut(session) else {
+            return Err("terminal_not_found");
+        };
         live.browser_seen = at;
-        let node = live.node.clone();
+        if busy {
+            return Err("terminal_busy");
+        }
         if !data.is_empty() {
             live.activity = at;
             self.push(&node, json!({"type": "input", "id": session, "data": data}));
@@ -239,10 +305,14 @@ impl Relay {
     pub fn read(
         &mut self,
         session: &str,
+        device: &str,
         after: u64,
         at: i64,
     ) -> Option<(String, u64, Option<String>, bool)> {
-        let s = self.sessions.get_mut(session)?;
+        let s = self
+            .sessions
+            .get_mut(session)
+            .filter(|s| s.device == device)?;
         s.browser_seen = at;
         let first = s.output.front().map_or(s.end_offset, |(start, _)| *start);
         let text: String = s
@@ -572,10 +642,10 @@ async fn browser(db: &Db, path: &str, v: &Value, caller: Caller<'_>) -> HttpResp
                 )
                 .map_err(|e| e.to_string())?;
         let access = browser_access(conn, &supplied, &root, refused, login.as_deref(), now())?;
-        Ok((admin, access, sign_in_limit(conn)?))
+        Ok((admin, access, sign_in_limit(conn)?, sign_in_limit_change(conn)?))
     })
     .await;
-    let (admin, access, limit) = match checked {
+    let (admin, access, limit, limit_changed) = match checked {
         Ok(checked) => checked,
         Err(_) => return response(500, "Internal error", "text/plain"),
     };
@@ -633,6 +703,7 @@ async fn browser(db: &Db, path: &str, v: &Value, caller: Caller<'_>) -> HttpResp
                     "worker_connected": connected,
                     "access": access,
                     "sign_in_limit": limit,
+                    "sign_in_limit_changed": limit_changed,
                     "max_sessions": MAX_PER_NODE,
                     "idle_limit": IDLE_LIMIT,
                     "open": open,
@@ -642,9 +713,10 @@ async fn browser(db: &Db, path: &str, v: &Value, caller: Caller<'_>) -> HttpResp
         }
         "/api/terminal/settings" => {
             // Loosening the limit needs the same proof as opening a terminal.
-            if let Err(reason) = access {
-                return refusal(403, reason);
-            }
+            let login = match access {
+                Ok(login) => login,
+                Err(reason) => return refusal(403, reason),
+            };
             let limit = match &v["max_sign_in_age"] {
                 Value::Null => None,
                 other => match other.as_i64() {
@@ -657,7 +729,11 @@ async fn browser(db: &Db, path: &str, v: &Value, caller: Caller<'_>) -> HttpResp
                     }
                 },
             };
-            match blocking(db, move |conn| save_sign_in_limit(conn, limit)).await {
+            match blocking(db, move |conn| {
+                save_sign_in_limit(conn, limit, &login, now())
+            })
+            .await
+            {
                 Ok(()) => json_reply(200, json!({"sign_in_limit": limit})),
                 Err(error) => json_reply(400, json!({"error": error})),
             }
@@ -667,12 +743,18 @@ async fn browser(db: &Db, path: &str, v: &Value, caller: Caller<'_>) -> HttpResp
                 Ok(login) => login,
                 Err(reason) => return refusal(403, reason),
             };
-            browser_session(db, path, v, &login).await
+            browser_session(db, path, v, &login, &digest(caller.supplied)).await
         }
     }
 }
 
-async fn browser_session(db: &Db, path: &str, v: &Value, login: &str) -> HttpResponse {
+async fn browser_session(
+    db: &Db,
+    path: &str,
+    v: &Value,
+    login: &str,
+    device: &str,
+) -> HttpResponse {
     match path {
         "/api/terminal/open" => {
             let Some(node) = v["node_id"].as_str().map(str::to_owned) else {
@@ -696,7 +778,7 @@ async fn browser_session(db: &Db, path: &str, v: &Value, login: &str) -> HttpRes
                 Err(_) => return response(500, "Internal error", "text/plain"),
             }
             let (cols, rows) = size(v).unwrap_or((80, 24));
-            let opened = with_relay(|r| r.open(&node, login, cols, rows, now()));
+            let opened = with_relay(|r| r.open(&node, login, device, cols, rows, now()));
             let session = match opened {
                 Ok(session) => session,
                 Err(reason) => return refusal(409, reason),
@@ -726,8 +808,9 @@ async fn browser_session(db: &Db, path: &str, v: &Value, login: &str) -> HttpRes
             if data.len() > MAX_INPUT {
                 return json_reply(413, json!({"error": "Input too large"}));
             }
-            match with_relay(|r| r.write(session, data, size(v), now())) {
+            match with_relay(|r| r.write(session, device, data, size(v), now())) {
                 Ok(()) => json_reply(200, json!({"ok": true})),
+                Err("terminal_busy") => refusal(429, "terminal_busy"),
                 Err(reason) => refusal(404, reason),
             }
         }
@@ -736,11 +819,11 @@ async fn browser_session(db: &Db, path: &str, v: &Value, login: &str) -> HttpRes
                 return json_reply(400, json!({"error": "id required"}));
             };
             let after = v["after"].as_u64().unwrap_or(0);
-            if with_relay(|r| r.read(&session, after, now())).is_none() {
+            if with_relay(|r| r.read(&session, device, after, now())).is_none() {
                 return refusal(404, "terminal_not_found");
             }
             wait(|r| r.has_news(&session, after)).await;
-            match with_relay(|r| r.read(&session, after, now())) {
+            match with_relay(|r| r.read(&session, device, after, now())) {
                 Some((data, next, ended, dropped)) => json_reply(
                     200,
                     json!({"data": data, "next": next, "ended": ended, "dropped": dropped}),
@@ -780,12 +863,14 @@ mod tests {
     fn a_session_relays_input_and_output_in_order() {
         let mut relay = Relay::default();
         assert_eq!(
-            relay.open("pc", "don", 80, 24, 100),
+            relay.open("pc", "don", "dev", 80, 24, 100),
             Err("terminal_worker_offline")
         );
         connected(&mut relay, "pc", 100);
-        let id = relay.open("pc", "don", 80, 24, 100).unwrap();
-        relay.write(&id, "ls\r", Some((100, 30)), 101).unwrap();
+        let id = relay.open("pc", "don", "dev", 80, 24, 100).unwrap();
+        relay
+            .write(&id, "dev", "ls\r", Some((100, 30)), 101)
+            .unwrap();
         let (events, next) = relay.worker_events("pc", 0, 102);
         let kinds: Vec<_> = events
             .iter()
@@ -797,13 +882,13 @@ mod tests {
         assert!(relay.worker_events("pc", next, 103).0.is_empty());
         relay.output("pc", &id, "file.txt\r\n", false, 104).unwrap();
         relay.output("pc", &id, "$ ", false, 104).unwrap();
-        let (text, end, ended, dropped) = relay.read(&id, 0, 105).unwrap();
+        let (text, end, ended, dropped) = relay.read(&id, "dev", 0, 105).unwrap();
         assert_eq!(
             (text.as_str(), end, ended, dropped),
             ("file.txt\r\n$ ", 12, None, false)
         );
         assert!(!relay.has_news(&id, end));
-        assert_eq!(relay.read(&id, 10, 105).unwrap().0, "$ ");
+        assert_eq!(relay.read(&id, "dev", 10, 105).unwrap().0, "$ ");
         assert_eq!(
             relay.output("other", &id, "x", false, 106),
             Err("terminal_not_found")
@@ -814,9 +899,12 @@ mod tests {
     fn at_most_two_per_node_and_ending_tells_the_worker() {
         let mut relay = Relay::default();
         connected(&mut relay, "pc", 0);
-        let first = relay.open("pc", "don", 80, 24, 0).unwrap();
-        relay.open("pc", "don", 80, 24, 0).unwrap();
-        assert_eq!(relay.open("pc", "don", 80, 24, 0), Err("terminal_limit"));
+        let first = relay.open("pc", "don", "dev", 80, 24, 0).unwrap();
+        relay.open("pc", "don", "dev", 80, 24, 0).unwrap();
+        assert_eq!(
+            relay.open("pc", "don", "dev", 80, 24, 0),
+            Err("terminal_limit")
+        );
         let ended = relay.end(&first, "ended_in_browser", 5).unwrap();
         assert_eq!(ended.reason, "ended_in_browser");
         assert!(relay.end(&first, "again", 6).is_none());
@@ -825,16 +913,19 @@ mod tests {
             events.last().unwrap()["event"],
             json!({"type": "end", "id": first})
         );
-        assert!(relay.open("pc", "don", 80, 24, 6).is_ok());
-        assert_eq!(relay.write(&first, "x", None, 7), Err("terminal_not_found"));
+        assert!(relay.open("pc", "don", "dev", 80, 24, 6).is_ok());
         assert_eq!(
-            relay.read(&first, 0, 7).unwrap().2.as_deref(),
+            relay.write(&first, "dev", "x", None, 7),
+            Err("terminal_not_found")
+        );
+        assert_eq!(
+            relay.read(&first, "dev", 0, 7).unwrap().2.as_deref(),
             Some("ended_in_browser")
         );
         // The worker reporting an exit ends it without echoing an end event back.
         let mut relay = Relay::default();
         connected(&mut relay, "pc", 0);
-        let id = relay.open("pc", "don", 80, 24, 0).unwrap();
+        let id = relay.open("pc", "don", "dev", 80, 24, 0).unwrap();
         let (_, next) = relay.worker_events("pc", 0, 1);
         assert_eq!(
             relay
@@ -851,12 +942,12 @@ mod tests {
     fn sweep_ends_idle_abandoned_and_orphaned_sessions() {
         let mut relay = Relay::default();
         connected(&mut relay, "pc", 0);
-        let idle = relay.open("pc", "don", 80, 24, 0).unwrap();
-        let kept = relay.open("pc", "don", 80, 24, 0).unwrap();
+        let idle = relay.open("pc", "don", "dev", 80, 24, 0).unwrap();
+        let kept = relay.open("pc", "don", "dev", 80, 24, 0).unwrap();
         for at in (60..=IDLE_LIMIT + 60).step_by(60) {
             connected(&mut relay, "pc", at);
-            relay.read(&idle, 0, at);
-            relay.write(&kept, "x", None, at).unwrap();
+            relay.read(&idle, "dev", 0, at);
+            relay.write(&kept, "dev", "x", None, at).unwrap();
         }
         let ended = relay.sweep(IDLE_LIMIT + 61);
         assert_eq!(
@@ -871,27 +962,27 @@ mod tests {
         connected(&mut relay, "pc", at);
         assert_eq!(relay.sweep(at)[0].reason, "browser_closed");
         connected(&mut relay, "pc", at);
-        let orphan = relay.open("pc", "don", 80, 24, at).unwrap();
-        relay.read(&orphan, 0, at + WORKER_GONE + 1);
+        let orphan = relay.open("pc", "don", "dev", 80, 24, at).unwrap();
+        relay.read(&orphan, "dev", 0, at + WORKER_GONE + 1);
         assert_eq!(
             relay.sweep(at + WORKER_GONE + 1)[0].reason,
             "worker_offline"
         );
         // Long-ended sessions are forgotten.
         relay.sweep(at + WORKER_GONE + KEEP_ENDED + 2);
-        assert!(relay.read(&orphan, 0, at).is_none());
+        assert!(relay.read(&orphan, "dev", 0, at).is_none());
     }
 
     #[test]
     fn output_keeps_a_bounded_tail_and_reports_what_was_dropped() {
         let mut relay = Relay::default();
         connected(&mut relay, "pc", 0);
-        let id = relay.open("pc", "don", 80, 24, 0).unwrap();
+        let id = relay.open("pc", "don", "dev", 80, 24, 0).unwrap();
         let chunk = "y".repeat(64 * 1024);
         for _ in 0..6 {
             relay.output("pc", &id, &chunk, false, 1).unwrap();
         }
-        let (text, end, _, dropped) = relay.read(&id, 0, 2).unwrap();
+        let (text, end, _, dropped) = relay.read(&id, "dev", 0, 2).unwrap();
         assert!(dropped && text.len() <= BUFFER_BYTES && end == 6 * 64 * 1024);
     }
 
@@ -899,7 +990,7 @@ mod tests {
     fn a_restarted_worker_gets_the_queue_again() {
         let mut relay = Relay::default();
         connected(&mut relay, "pc", 0);
-        relay.open("pc", "don", 80, 24, 0).unwrap();
+        relay.open("pc", "don", "dev", 80, 24, 0).unwrap();
         let (events, next) = relay.worker_events("pc", 99, 1);
         assert_eq!((events.len(), next), (1, 1));
     }
@@ -911,8 +1002,8 @@ mod tests {
         setup(&db).unwrap();
         let root = "root-token";
         db.execute(
-            "INSERT INTO paired_devices VALUES('d', ?1, ?2, ?3, ?4)",
-            params![digest("device"), 1_000, 10_000_000_000i64, digest(root)],
+            "INSERT INTO paired_devices(id,digest,created,expires,owner,login) VALUES('d', ?1, ?2, ?3, ?4, 'Don@Example.com'), ('qr', ?5, ?2, ?3, ?4, NULL)",
+            params![digest("device"), 1_000, 10_000_000_000i64, digest(root), digest("qr-device")],
         )
         .unwrap();
         let check = |supplied: &str, refusal, at| {
@@ -931,21 +1022,77 @@ mod tests {
             Err("terminal_needs_tailscale_sign_in")
         );
         assert_eq!(check("device", None, 2_000), Ok("don@example.com".into()));
+        // A QR-paired device is no Tailscale sign-in, and a credential holds to its own login.
+        assert_eq!(
+            check("qr-device", None, 2_000),
+            Err("terminal_needs_tailscale_sign_in")
+        );
+        assert_eq!(
+            browser_access(
+                &db,
+                "device",
+                root,
+                None,
+                Some("someone@example.com"),
+                2_000
+            )
+            .unwrap(),
+            Err("terminal_needs_tailscale_sign_in")
+        );
         assert_eq!(
             check("device", None, 1_000 + DEFAULT_SIGN_IN_AGE + 1),
             Err("terminal_sign_in_too_old")
         );
-        save_sign_in_limit(&db, None).unwrap();
+        save_sign_in_limit(&db, None, "don", 5).unwrap();
         assert_eq!(
             check("device", None, 1_000 + DEFAULT_SIGN_IN_AGE + 1),
             Ok("don@example.com".into())
         );
-        save_sign_in_limit(&db, Some(MIN_SIGN_IN_AGE)).unwrap();
+        save_sign_in_limit(&db, Some(MIN_SIGN_IN_AGE), "don", 6).unwrap();
         assert_eq!(
             check("device", None, 1_000 + MIN_SIGN_IN_AGE + 1),
             Err("terminal_sign_in_too_old")
         );
-        assert!(save_sign_in_limit(&db, Some(60)).is_err());
-        assert!(save_sign_in_limit(&db, Some(MAX_SIGN_IN_AGE + 1)).is_err());
+        assert!(save_sign_in_limit(&db, Some(60), "don", 7).is_err());
+        assert!(save_sign_in_limit(&db, Some(MAX_SIGN_IN_AGE + 1), "don", 8).is_err());
+        // The last accepted change is kept for the audit log.
+        assert_eq!(
+            sign_in_limit_change(&db).unwrap(),
+            json!({"by": "don", "at": 6})
+        );
+    }
+
+    #[test]
+    fn only_the_browser_that_opened_a_session_reads_or_types_in_it() {
+        let mut relay = Relay::default();
+        connected(&mut relay, "pc", 0);
+        let id = relay.open("pc", "don", "dev", 80, 24, 0).unwrap();
+        relay.output("pc", &id, "secret", false, 1).unwrap();
+        assert!(relay.read(&id, "other", 0, 2).is_none());
+        assert_eq!(
+            relay.write(&id, "other", "x", None, 2),
+            Err("terminal_not_found")
+        );
+        assert_eq!(relay.read(&id, "dev", 0, 2).unwrap().0, "secret");
+    }
+
+    #[test]
+    fn input_a_worker_is_not_collecting_is_refused_past_a_bound() {
+        let mut relay = Relay::default();
+        connected(&mut relay, "pc", 0);
+        let id = relay.open("pc", "don", "dev", 80, 24, 0).unwrap();
+        let chunk = "x".repeat(MAX_INPUT);
+        for _ in 0..MAX_PENDING_INPUT / MAX_INPUT {
+            relay.write(&id, "dev", &chunk, None, 1).unwrap();
+        }
+        assert_eq!(
+            relay.write(&id, "dev", &chunk, None, 1),
+            Err("terminal_busy")
+        );
+        // A resize still goes through, and once the worker collects, typing works again.
+        assert!(relay.write(&id, "dev", "", Some((90, 30)), 1).is_ok());
+        let (_, next) = relay.worker_events("pc", 0, 2);
+        relay.worker_events("pc", next, 2);
+        assert!(relay.write(&id, "dev", &chunk, None, 3).is_ok());
     }
 }

@@ -1363,6 +1363,25 @@ fn response(status: u16, content: impl Into<Bytes>, content_type: &str) -> HttpR
         .unwrap()
 }
 
+/// The page holds a credential that can open a shell on a worker, so it loads only its own
+/// scripts (a stray `<script>` in rendered agent output does not run) and no other site may
+/// frame it (no clickjacking keystrokes into the Terminal tab). Styles stay inline-capable for
+/// xterm.js and the rendered `style` attributes.
+const PAGE_POLICY: &str = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+
+fn with_page_security(mut response: HttpResponse) -> HttpResponse {
+    let headers = response.headers_mut();
+    for (name, value) in [
+        ("Content-Security-Policy", PAGE_POLICY),
+        ("X-Frame-Options", "DENY"),
+        ("X-Content-Type-Options", "nosniff"),
+        ("Referrer-Policy", "no-referrer"),
+    ] {
+        headers.insert(name, hyper::header::HeaderValue::from_static(value));
+    }
+    response
+}
+
 /// Browser origins allowed to call the API from another site, e.g. the Monti phone app.
 static ALLOWED_ORIGINS: OnceLock<Vec<String>> = OnceLock::new();
 
@@ -1644,7 +1663,7 @@ async fn handle_request(
             "/sw.js" => response(200, SW, "text/javascript; charset=utf-8"),
             _ => response(404, "Not found", "text/plain"),
         };
-        return Ok(result);
+        return Ok(with_page_security(result));
     }
     let origin = cors_origin(
         req.headers()

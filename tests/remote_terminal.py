@@ -1,6 +1,7 @@
 """Remote terminal end to end: a real controller relays a real shell on a real worker; run after `cargo build`.
 
-Covers the machine's switch, Tailscale-only access, the sign-in limit, two sessions per node,
+Covers the machine's switch, Tailscale-only access (a QR-paired device or another login's
+credential is refused), the sign-in limit and who changed it, sessions bound to their browser, two sessions per node,
 ending from the browser and from the machine, that the shell never sees the worker's credential,
 and the metadata-only audit log."""
 import json, os, pathlib, socket, sqlite3, subprocess, tempfile, time, urllib.error, urllib.request
@@ -17,7 +18,7 @@ with tempfile.TemporaryDirectory(prefix="xrt-", ignore_cleanup_errors=True) as t
     binary = os.environ.get("XENIA_TEST_BINARY", "target/debug/xenia")
     clean = {k: v for k, v in os.environ.items() if not k.startswith("XENIA_")}
     db_path = root / "controller.db"
-    env = clean | {"XENIA_TOKEN": token, "XENIA_LISTEN": f"127.0.0.1:{port}", "XENIA_DB": str(db_path), "XENIA_TAILSCALE_LOGINS": "tester@example.com"}
+    env = clean | {"XENIA_TOKEN": token, "XENIA_LISTEN": f"127.0.0.1:{port}", "XENIA_DB": str(db_path), "XENIA_TAILSCALE_LOGINS": "tester@example.com,second@example.com"}
     home = root / "w"
     tailnet = {"tailscale-user-login": "tester@example.com"}
 
@@ -79,6 +80,12 @@ with tempfile.TemporaryDirectory(prefix="xrt-", ignore_cleanup_errors=True) as t
         assert call("terminal/open", {"node_id": "term"}, browser)[1]["reason"] == "terminal_needs_tailscale"
         assert call("terminal/open", {"node_id": "term"}, token, tailnet)[1]["reason"] == "terminal_needs_tailscale_sign_in"
         assert call("terminal/open", {"node_id": "term"}, "not-a-credential", tailnet)[0] == 401
+        # A device paired by QR code (which the controller token can mint) is no Tailscale sign-in.
+        pair = call("pairing/create", {"origin": "https://controller.example"})[1]
+        qr_device = call("pairing/redeem", {"code": pair["url"].split("#pair=")[1]}, "")[1]["token"]
+        assert call("terminal/open", {"node_id": "term"}, qr_device, tailnet)[1]["reason"] == "terminal_needs_tailscale_sign_in"
+        # A credential holds to the login it signed in as.
+        assert call("terminal/open", {"node_id": "term"}, browser, {"tailscale-user-login": "second@example.com"})[1]["reason"] == "terminal_needs_tailscale_sign_in"
 
         def open_session():
             code, opened = call("terminal/open", {"node_id": "term", "cols": 100, "rows": 30}, browser, tailnet)
@@ -113,6 +120,10 @@ with tempfile.TemporaryDirectory(prefix="xrt-", ignore_cleanup_errors=True) as t
         else:
             write(first, 'echo "xenia-$((40+2))"; echo "tok=${XENIA_WORKER_TOKEN:-none}"\r')
         seen = read_until(first, "xenia-42", "tok=none")[0]
+        # Another signed-in browser cannot read or type in this one's session.
+        other = call("pairing/tailscale", {}, "", tailnet)[1]["token"]
+        assert call("terminal/read", {"id": first, "after": 0}, other, tailnet)[1]["reason"] == "terminal_not_found"
+        assert call("terminal/write", {"id": first, "data": "x"}, other, tailnet)[1]["reason"] == "terminal_not_found"
         # Why: the echoed command line itself contains the word "leaked" on Windows.
         assert "xenia-42" in seen and "tok=none" in seen and "tok=leaked" not in seen, seen
         until(lambda: "1 open" in cli("status").stdout, what="the machine to show the session")
@@ -140,6 +151,7 @@ with tempfile.TemporaryDirectory(prefix="xrt-", ignore_cleanup_errors=True) as t
         assert call("terminal/settings", {"max_sign_in_age": 3600}, token)[0] == 403
         assert call("terminal/settings", {"max_sign_in_age": 60}, browser, tailnet)[0] == 400
         assert call("terminal/settings", {"max_sign_in_age": 3600}, browser, tailnet)[1]["sign_in_limit"] == 3600
+        assert status(browser, tailnet)["sign_in_limit_changed"]["by"] == "tester@example.com"
         with sqlite3.connect(db_path) as db:
             db.execute("UPDATE paired_devices SET created=created-7200")
         code, refused = call("terminal/open", {"node_id": "term"}, browser, tailnet)
