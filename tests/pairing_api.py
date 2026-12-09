@@ -82,7 +82,7 @@ with tempfile.TemporaryDirectory(prefix='xenia-pairing-') as tmp:
         # The device cap rejects redemption without consuming its code.
         code = create()
         for i in range(32):
-            sql('insert into paired_devices values(?,?,?,?,?)', (str(i), str(i), int(time.time()), int(time.time())+600, hashlib.sha256(root.encode()).hexdigest()))
+            sql('insert into paired_devices(id,digest,created,expires,owner) values(?,?,?,?,?)', (str(i), str(i), int(time.time()), int(time.time())+600, hashlib.sha256(root.encode()).hexdigest()))
         request('pairing/redeem', {'code':code}, token='', expected=400)
         sql('delete from paired_devices')
         credential = request('pairing/redeem', {'code':code}, token='')['token']

@@ -6,7 +6,15 @@ use rusqlite::params;
 use serde_json::{json, Value};
 
 pub fn setup(db: &rusqlite::Connection) -> Result<(), String> {
-    db.execute_batch("CREATE TABLE IF NOT EXISTS pairing_codes(digest TEXT PRIMARY KEY, expires INTEGER NOT NULL, owner TEXT NOT NULL); CREATE TABLE IF NOT EXISTS paired_devices(id TEXT PRIMARY KEY,digest TEXT NOT NULL UNIQUE,created INTEGER NOT NULL,expires INTEGER NOT NULL,owner TEXT NOT NULL);").map_err(|e|e.to_string())
+    db.execute_batch("CREATE TABLE IF NOT EXISTS pairing_codes(digest TEXT PRIMARY KEY, expires INTEGER NOT NULL, owner TEXT NOT NULL); CREATE TABLE IF NOT EXISTS paired_devices(id TEXT PRIMARY KEY,digest TEXT NOT NULL UNIQUE,created INTEGER NOT NULL,expires INTEGER NOT NULL,owner TEXT NOT NULL);").map_err(|e|e.to_string())?;
+    // `login`: the Tailscale login a device signed in as, so a remote terminal can tell a
+    // Tailscale sign-in from a QR pairing and hold the device to that login. NULL for others.
+    if let Err(error) = db.execute("ALTER TABLE paired_devices ADD COLUMN login TEXT", []) {
+        if !error.to_string().contains("duplicate column name") {
+            return Err(error.to_string());
+        }
+    }
+    Ok(())
 }
 pub fn authorized(db: &Db, supplied: &str, root: &str) -> Result<bool, String> {
     if supplied.is_empty() {
@@ -30,13 +38,18 @@ fn make_room_for_device(tx: &rusqlite::Transaction, owner: &str) -> Result<(), S
     Ok(())
 }
 
-/// Stores a new 30-day device credential (its digest only) and returns it once.
-fn insert_device(tx: &rusqlite::Transaction, owner: &str) -> Result<Value, String> {
+/// Stores a new 30-day device credential (its digest only) and returns it once. `login` is the
+/// Tailscale login for a Tailscale sign-in, None for a QR pairing.
+fn insert_device(
+    tx: &rusqlite::Transaction,
+    owner: &str,
+    login: Option<&str>,
+) -> Result<Value, String> {
     let credential = format!("{}{}", id().replace('-', ""), id().replace('-', ""));
     let expires = now() + 30 * 24 * 60 * 60;
     tx.execute(
-        "INSERT INTO paired_devices VALUES(?1,?2,?3,?4,?5)",
-        params![id(), digest(&credential), now(), expires, owner],
+        "INSERT INTO paired_devices(id,digest,created,expires,owner,login) VALUES(?1,?2,?3,?4,?5,?6)",
+        params![id(), digest(&credential), now(), expires, owner, login],
     )
     .map_err(|e| e.to_string())?;
     Ok(json!({"token":credential,"expires":expires}))
@@ -117,7 +130,8 @@ pub fn tailscale_sign_in(
             let tx = db.transaction().map_err(|e| e.to_string())?;
             match make_room_for_device(&tx, &owner) {
                 Ok(()) => {
-                    let issued = insert_device(&tx, &owner)?;
+                    let login = login.map(str::trim);
+                    let issued = insert_device(&tx, &owner, login)?;
                     tx.commit().map_err(|e| e.to_string())?;
                     response(200, issued.to_string(), "application/json")
                 }
@@ -214,7 +228,7 @@ pub fn handle(
                 {
                     return Err("Pairing code expired or already used. Generate another QR code on the controller.".into());
                 }
-                let issued = insert_device(&tx, &owner)?;
+                let issued = insert_device(&tx, &owner, None)?;
                 tx.commit().map_err(|e| e.to_string())?;
                 Ok(issued)
             }
