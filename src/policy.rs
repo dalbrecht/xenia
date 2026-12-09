@@ -18,6 +18,20 @@ impl Policy {
         Self::from_sources(&|name| std::env::var(name).ok(), &saved)
     }
 
+    /// This policy as worker.json's `policy` object, so a worker started without this
+    /// process's environment (a service) enforces the same limits.
+    pub fn to_saved(&self) -> Value {
+        serde_json::json!({
+            "allowed_projects": self.projects,
+            "allow_project_checkout": self.project_checkout,
+            "allow_setup_scripts": self.setup_scripts,
+            "allow_containers": self.containers,
+            "allow_codex": self.runners.iter().any(|r| r == "codex"),
+            "allow_claude": self.runners.iter().any(|r| r == "claude"),
+            "max_workers": self.max_workers,
+        })
+    }
+
     /// `env` reads an environment variable; `saved` is worker.json's `policy` object (or null).
     pub fn from_sources(
         env: &dyn Fn(&str) -> Option<String>,

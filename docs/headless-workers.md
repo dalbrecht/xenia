@@ -201,7 +201,7 @@ console window appears: **Xenia Worker** starts at sign-in and restarts after a 
 and **Xenia Worker Updater** checks GitHub releases hourly. Because tasks do not inherit
 a terminal's environment, `install` records the stop file and, if `XENIA_PROJECTS_ROOT`
 is set, the projects root in `worker.json` (`stop_file`, `projects_root`); without one the
-worker uses `%USERPROFILE%\projects`.
+worker uses `%USERPROFILE%\projects`. It also saves the effective local policy (worker.json `policy`, including any `XENIA_ALLOWED_PROJECTS`, `XENIA_ALLOW_*` or `XENIA_CAPACITY` set in that terminal), so the service never runs with fewer limits than the worker you ran by hand. The tasks always use the default folders, so `install` refuses while `XENIA_WORKER_HOME` or `XENIA_SERVICE_HOME` is set.
 
 An update waits while a job is running, checks the download against the release's
 `SHA256SUMS`, drains the worker through its stop file, switches the task to the new engine

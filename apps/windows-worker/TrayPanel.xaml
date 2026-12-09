@@ -1,4 +1,6 @@
 <Window x:Class="XeniaWorker.TrayPanel" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Xenia Worker" Width="340" SizeToContent="Height" WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False" Topmost="True" BorderThickness="1" BorderBrush="#40000000" Deactivated="OnDeactivated" SizeChanged="OnSizeChanged">
+  <!-- Why: many projects can outgrow the work area; the window is capped to it and scrolls. -->
+  <ScrollViewer VerticalScrollBarVisibility="Auto">
   <StackPanel Margin="16">
     <TextBlock x:Name="NodeName" Text="Xenia Worker" FontWeight="Bold" FontSize="14"/>
     <TextBlock x:Name="Summary" Text="No worker is running on this PC" Foreground="Gray" TextWrapping="Wrap" Margin="0,2,0,8"/>
@@ -31,4 +33,5 @@
     </DockPanel>
     <TextBlock x:Name="QuitNote" FontSize="11" Foreground="Gray" TextWrapping="Wrap" Margin="0,6,0,0"/>
   </StackPanel>
+  </ScrollViewer>
 </Window>

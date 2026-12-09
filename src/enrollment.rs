@@ -241,24 +241,39 @@ pub fn save_policy(policy: Value) -> Result<std::path::PathBuf, String> {
         .map_err(|e| format!("{}: {e}", path.display()))?;
     Ok(path)
 }
-/// Records where the Windows background service's stop file is, and the projects root the
-/// service should use, in worker.json, keeping the rest of the file. Scheduled Tasks start
-/// the worker without the environment a terminal has, so these settings live in the file.
+/// Records the Windows background service's stop file, the projects root and the effective
+/// local policy in worker.json, keeping the rest of the file. Scheduled Tasks start the worker
+/// without the environment a terminal has, so anything this process's environment sets
+/// (XENIA_ALLOWED_PROJECTS, XENIA_ALLOW_*, XENIA_CAPACITY, XENIA_PROJECTS_ROOT) must be saved,
+/// or the service would run with fewer limits than the foreground worker.
 pub fn save_service_settings(stop_file: &std::path::Path) -> Result<std::path::PathBuf, String> {
     let home = worker_home().ok_or("Set USERPROFILE or XENIA_WORKER_HOME")?;
     let path = home.join("worker.json");
-    let mut saved = saved_worker()?
+    let saved = saved_worker()?
         .map(|(_, v)| v)
         .unwrap_or_else(|| serde_json::json!({}));
-    saved["stop_file"] = serde_json::json!(stop_file.display().to_string());
-    if let Some(root) = std::env::var_os("XENIA_PROJECTS_ROOT").filter(|r| !r.is_empty()) {
-        saved["projects_root"] =
-            serde_json::json!(std::path::Path::new(&root).display().to_string());
-    }
+    let saved = service_settings(saved, stop_file, &|k| {
+        std::env::var(k).ok().filter(|v| !v.is_empty())
+    })?;
     std::fs::create_dir_all(&home).map_err(|e| format!("{}: {e}", home.display()))?;
     std::fs::write(&path, format!("{saved:#}\n"))
         .map_err(|e| format!("{}: {e}", path.display()))?;
     Ok(path)
+}
+fn service_settings(
+    mut saved: Value,
+    stop_file: &std::path::Path,
+    env: &dyn Fn(&str) -> Option<String>,
+) -> Result<Value, String> {
+    if !saved.is_object() {
+        saved = serde_json::json!({});
+    }
+    saved["policy"] = crate::policy::Policy::from_sources(env, &saved["policy"])?.to_saved();
+    saved["stop_file"] = serde_json::json!(stop_file.display().to_string());
+    if let Some(root) = env("XENIA_PROJECTS_ROOT") {
+        saved["projects_root"] = serde_json::json!(root);
+    }
+    Ok(saved)
 }
 /// A path setting from worker.json (`stop_file`, `projects_root`), if there is one.
 pub fn saved_worker_path(key: &str) -> Option<std::path::PathBuf> {
@@ -347,15 +362,7 @@ pub fn adopt(
         name.trim()
     });
     saved["credential_file"] = json!(credential.display().to_string());
-    saved["policy"] = json!({
-        "allowed_projects": policy.projects,
-        "allow_project_checkout": policy.project_checkout,
-        "allow_setup_scripts": policy.setup_scripts,
-        "allow_containers": policy.containers,
-        "allow_codex": policy.runners.iter().any(|r| r == "codex"),
-        "allow_claude": policy.runners.iter().any(|r| r == "claude"),
-        "max_workers": policy.max_workers,
-    });
+    saved["policy"] = policy.to_saved();
     std::fs::write(&path, format!("{saved:#}\n"))
         .map_err(|e| format!("{}: {e}", path.display()))?;
     Ok(path)
@@ -670,6 +677,25 @@ fn pair(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn service_settings_keep_the_terminals_limits_for_the_scheduled_worker() {
+        let saved = json!({"node_id": "pc", "policy": {"allow_codex": true, "max_workers": 3}});
+        let env = |k: &str| match k {
+            "XENIA_ALLOWED_PROJECTS" => Some("monti".to_owned()),
+            "XENIA_ALLOW_CODEX" => Some("0".to_owned()),
+            "XENIA_PROJECTS_ROOT" => Some(r"D:\code".to_owned()),
+            _ => None,
+        };
+        let out = service_settings(saved, std::path::Path::new("stop"), &env).unwrap();
+        assert_eq!(out["node_id"], "pc");
+        assert_eq!(out["policy"]["allowed_projects"], json!(["monti"]));
+        assert_eq!(out["policy"]["allow_codex"], false);
+        assert_eq!(out["policy"]["max_workers"], 3);
+        assert_eq!(out["stop_file"], "stop");
+        assert_eq!(out["projects_root"], r"D:\code");
+        let bad = |k: &str| (k == "XENIA_ALLOW_CODEX").then(|| "yes".to_owned());
+        assert!(service_settings(json!({}), std::path::Path::new("stop"), &bad).is_err());
+    }
     use super::*;
 
     fn adopt_home() -> std::path::PathBuf {

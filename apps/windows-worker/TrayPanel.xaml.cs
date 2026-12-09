@@ -99,6 +99,7 @@ public partial class TrayPanel : Window
     void Place()
     {
         var area = SystemParameters.WorkArea;
+        MaxHeight = Math.Max(200, area.Height - 16);
         Left = area.Right - ActualWidth - 8;
         Top = area.Bottom - ActualHeight - 8;
     }

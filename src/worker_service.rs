@@ -514,6 +514,14 @@ pub fn cli(args: &[String]) -> Result<(), String> {
     let flag = |name: &str| args.iter().any(|a| a == name);
     let outcome = match args.first().map(String::as_str) {
         Some("install") => {
+            // Why: Scheduled Tasks start without this process's environment, so a worker or
+            // updater started by them would use the default folders, not these.
+            if let Some(name) = ["XENIA_WORKER_HOME", "XENIA_SERVICE_HOME"]
+                .into_iter()
+                .find(|k| std::env::var_os(k).is_some_and(|v| !v.is_empty()))
+            {
+                return Err(format!("{name} is set, but the background service always uses the default folder (%USERPROFILE%\\.xenia-worker and %LOCALAPPDATA%\\Xenia\\worker-service). Unset it to install the service."));
+            }
             if crate::enrollment::worker_identity().is_err() {
                 return Err(format!("No paired worker in {}. Pair it in the Xenia Worker app (or `xenia pair SERVER`) first.", worker_home.display()));
             }
