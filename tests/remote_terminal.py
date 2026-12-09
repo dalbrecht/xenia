@@ -97,8 +97,11 @@ with tempfile.TemporaryDirectory(prefix="xrt-") as tmp:
                 seen += out["data"]
                 after = out["next"]
                 # Windows' ConPTY asks where the cursor is and waits; a browser's terminal answers.
-                for _ in range(out["data"].count("\x1b[6n")):
-                    write(session, "\x1b[1;1R")
+                # (Not once the session has ended: there is nothing left to answer.)
+                for _ in range(0 if out["ended"] else out["data"].count("\x1b[6n")):
+                    # The session may end between this read and the answer; that is fine here.
+                    code, answer = call("terminal/write", {"id": session, "data": "\x1b[1;1R"}, browser, tailnet)
+                    assert code == 200 or answer.get("reason") == "terminal_not_found", answer
                 if all(t in seen for t in texts) or out["ended"]:
                     return seen, after, out["ended"]
             raise AssertionError(f"{texts!r} never appeared in {seen!r}")
