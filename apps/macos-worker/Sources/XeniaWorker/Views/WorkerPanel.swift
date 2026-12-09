@@ -127,36 +127,3 @@ struct QueueRow: View {
         .opacity(queue["pending"] as? Bool == true ? 0.6 : 1)
     }
 }
-
-/// One project's queue on this Mac: a single Off / On / Auto control, or why it cannot be set.
-struct QueueRow: View {
-    let queue: [String: Any]
-    let change: (String) -> Void
-
-    var body: some View {
-        let name = queue["name"] as? String ?? "Project"
-        let state = queue["state"] as? String ?? "ready"
-        HStack {
-            Text(name).font(.caption).lineLimit(1)
-            Spacer()
-            if state == "ready" {
-                Picker(name, selection: Binding(
-                    get: { queue["mode"] as? String ?? "on" },
-                    set: { change($0) }
-                )) {
-                    Text("Off").tag("off")
-                    Text("On").tag("on")
-                    Text("Auto").tag("auto")
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .frame(width: 150)
-                .help("Off: no shared work. On: takes work sent to the project. Auto: also picks up ready Monti tickets.")
-            } else {
-                Text(state == "blocked" ? "Blocked here" : "Not checked out")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-        }
-        .opacity(queue["pending"] as? Bool == true ? 0.6 : 1)
-    }
-}
