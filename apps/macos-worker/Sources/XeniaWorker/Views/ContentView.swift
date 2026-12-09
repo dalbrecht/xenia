@@ -24,16 +24,25 @@ struct ContentView: View {
     @State private var message = ""
     @State private var loadingToken = true
     @State private var savingToken = false
+    /// The background service already runs this Mac's worker; this form only configures a
+    /// worker the app runs itself, so starting one here would be a second worker.
+    @State private var backgroundInstalled = BackgroundService.agentInstalled()
     var body: some View {
-        ScrollView { VStack(alignment: .leading, spacing: DesignTokens.workerGap) {
-            HStack { Image(systemName: worker.running ? "circle.fill" : "circle").foregroundStyle(worker.running ? .green : .secondary); Text(worker.status); Spacer(); Button(worker.running ? "Stop worker" : "Start worker") { worker.running ? worker.stop() : saveAndStart() }.disabled(worker.stopping || worker.pairing || worker.accessingKeychain || loadingToken || savingToken) }
+        // Why: the form's ideal width is wider than the window, and inside a ScrollView it
+        // would overflow and be cut off on both sides; pin the content to the window's width.
+        GeometryReader { geometry in ScrollView { VStack(alignment: .leading, spacing: DesignTokens.workerGap) {
+            if backgroundInstalled && !worker.running {
+                Text("This Mac's worker runs in the background and updates itself; use the menu bar panel to pause, rescan or set queues. The settings below are only for a worker this app runs itself.")
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            HStack { Image(systemName: worker.running ? "circle.fill" : "circle").foregroundStyle(worker.running ? .green : .secondary); Text(worker.status); Spacer(); Button(worker.running ? "Stop worker" : "Start worker") { worker.running ? worker.stop() : saveAndStart() }.disabled(worker.stopping || worker.pairing || worker.accessingKeychain || loadingToken || savingToken || (backgroundInstalled && !worker.running)) }
             Text("Stopping waits for active jobs to finish.").font(.caption).foregroundStyle(.secondary)
             Form {
                 TextField("Node ID", text: $node)
                 TextField("Node name", text: $name)
                 TextField("Projects directory", text: $root)
                 Stepper("Maximum concurrent workers: \(capacity)", value: $capacity, in: 1...64)
-                TextField("Controller HTTPS URL (blank uses local or legacy SSH)", text: $controllerURL)
+                TextField("Controller HTTPS URL", text: $controllerURL, prompt: Text("Blank uses a local controller or legacy SSH"))
                 if controllerURL.isEmpty {
                 TextField("Local controller port", text: $port)
                 TextField("SSH host (blank for local controller)", text: $sshHost)
@@ -46,8 +55,8 @@ struct ContentView: View {
                     Toggle("Allow automatic project checkouts", isOn: $allowCheckout)
                     Toggle("Allow repository setup scripts", isOn: $allowSetup)
                     Toggle("Allow Docker environments and services", isOn: $allowContainers)
-                    TextField("Allowed project directories (comma-separated; blank allows all)", text: $allowedProjects)
-                    Text("The controller cannot raise these permissions or the local concurrency limit. Agent file and network access still follow its runner and OS settings.").font(.caption).foregroundStyle(.secondary)
+                    TextField("Allowed project directories", text: $allowedProjects, prompt: Text("Comma-separated; blank allows all"))
+                    Text("The controller cannot raise these permissions or the local concurrency limit. Agent file and network access still follow its runner and OS settings.").font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 Toggle("Interactive Codex approvals (experimental)", isOn: $codexInteractive)
                 Toggle("Interactive Claude questions and approvals (experimental)", isOn: $claudeInteractive)
@@ -60,7 +69,9 @@ struct ContentView: View {
             if !worker.pairingStatus.isEmpty { Text(worker.pairingStatus).font(.callout).textSelection(.enabled) }
             if loadingToken || savingToken { Text("Waiting for Keychain…").font(.caption).foregroundStyle(.secondary) }
             if !message.isEmpty { Text(message).foregroundStyle(.red) }
-        }.padding(DesignTokens.workerPadding) }.task {
+        }.padding(DesignTokens.workerPadding).frame(width: geometry.size.width, alignment: .leading) } }
+        .onAppear { backgroundInstalled = BackgroundService.agentInstalled() }
+        .task {
             worker.accessingKeychain = true
             do {
                 let stored = try await Task.detached { try SecretStore.load() }.value
