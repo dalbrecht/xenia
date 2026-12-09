@@ -16,6 +16,13 @@
     <StackPanel x:Name="AppWorker" Visibility="Collapsed">
       <Button x:Name="StartAppWorker" Content="Start worker" Padding="10,4" HorizontalAlignment="Left" Click="OnStartAppWorker"/>
     </StackPanel>
+    <StackPanel x:Name="Service" Margin="0,8,0,0">
+      <Button x:Name="InstallService" Content="Install background worker" Padding="10,4" HorizontalAlignment="Left" Click="OnInstallService" ToolTip="Runs the worker as a background task that starts when you sign in and updates itself; quitting this app no longer stops it."/>
+      <DockPanel x:Name="ServiceInstalled" Visibility="Collapsed">
+        <Button x:Name="CheckUpdates" Content="Check for updates" DockPanel.Dock="Right" Padding="10,4" Click="OnCheckUpdates"/>
+        <TextBlock x:Name="ServiceVersion" VerticalAlignment="Center" Foreground="Gray"/>
+      </DockPanel>
+    </StackPanel>
     <TextBlock x:Name="Message" Foreground="Gray" TextWrapping="Wrap" Margin="0,6,0,0" Visibility="Collapsed"/>
     <Separator Margin="0,10,0,8"/>
     <DockPanel>

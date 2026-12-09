@@ -159,6 +159,9 @@ jobs:
       - name: Windows tray control client against a real worker
         if: runner.os == 'Windows'
         run: python tests/windows_control_client.py
+      - name: Windows background service from Task Scheduler
+        if: runner.os == 'Windows'
+        run: python tests/windows_service.py
 
   browser:
     runs-on: ubuntu-24.04
