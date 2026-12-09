@@ -61,6 +61,8 @@ jobs:
         run: python tests/node_inventory_api.py
       - name: Worker control channel and CLI
         run: python tests/worker_control_cli.py
+      - name: Remote terminal relay, access and audit
+        run: python tests/remote_terminal.py
       - name: GitHub runner start and stop
         run: python tests/github_runners_api.py
       - name: Monti ticket link

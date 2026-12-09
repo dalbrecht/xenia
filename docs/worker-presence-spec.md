@@ -64,8 +64,9 @@ controller can open a terminal on any worker.
   since, so a retried heartbeat never overwrites a newer edit. The controller applies
   it within the same ceiling, records it as changed "On the machine", and the last
   change from either side wins.
-- **Terminal.** Browser and worker both open WebSockets to the controller, which
-  relays a PTY session. Off until allowed on the machine; Tailscale only; a
+- **Terminal.** Browser and worker both connect out to the controller, which relays a
+  PTY session over long-polled HTTPS requests (no WebSocket stack needed; see
+  [remote terminal](remote-terminal.md)). Off until allowed on the machine; Tailscale only; a
   sign-in no older than the terminal sign-in limit (a controller setting, 1 hour
   to 90 days or no limit, default 30 days, for long trips away); worker OS user; 30-minute idle limit; two per
   node; visible ring and banner on the machine; metadata-only audit log.

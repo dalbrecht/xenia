@@ -137,6 +137,9 @@ Nodes and its Monti workers wait. A queue set here shows in the controller's Que
 tab as changed "On the machine", and one set there shows here; the last change wins. If two workers share one home, only the first
 answers; set `XENIA_WORKER_HOME` per worker.
 
+`xenia worker terminal on|off|end` allows remote terminals on this machine (off by
+default), turns them off, or ends the open ones; see [remote terminal](remote-terminal.md).
+
 ## 4. Keep it running
 
 On a Mac, `python3 scripts/xenia-host.py install worker` runs the worker as a launch agent
