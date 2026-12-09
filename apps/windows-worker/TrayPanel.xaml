@@ -1,4 +1,6 @@
 <Window x:Class="XeniaWorker.TrayPanel" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Xenia Worker" Width="340" SizeToContent="Height" WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False" Topmost="True" BorderThickness="1" BorderBrush="#40000000" Deactivated="OnDeactivated" SizeChanged="OnSizeChanged">
+  <!-- Why: many projects can outgrow the work area; the window is capped to it and scrolls. -->
+  <ScrollViewer VerticalScrollBarVisibility="Auto">
   <StackPanel Margin="16">
     <TextBlock x:Name="NodeName" Text="Xenia Worker" FontWeight="Bold" FontSize="14"/>
     <TextBlock x:Name="Summary" Text="No worker is running on this PC" Foreground="Gray" TextWrapping="Wrap" Margin="0,2,0,8"/>
@@ -16,6 +18,13 @@
     <StackPanel x:Name="AppWorker" Visibility="Collapsed">
       <Button x:Name="StartAppWorker" Content="Start worker" Padding="10,4" HorizontalAlignment="Left" Click="OnStartAppWorker"/>
     </StackPanel>
+    <StackPanel x:Name="Service" Margin="0,8,0,0">
+      <Button x:Name="InstallService" Content="Install background worker" Padding="10,4" HorizontalAlignment="Left" Click="OnInstallService" ToolTip="Runs the worker as a background task that starts when you sign in and updates itself; quitting this app no longer stops it."/>
+      <DockPanel x:Name="ServiceInstalled" Visibility="Collapsed">
+        <Button x:Name="CheckUpdates" Content="Check for updates" DockPanel.Dock="Right" Padding="10,4" Click="OnCheckUpdates"/>
+        <TextBlock x:Name="ServiceVersion" VerticalAlignment="Center" Foreground="Gray"/>
+      </DockPanel>
+    </StackPanel>
     <TextBlock x:Name="Message" Foreground="Gray" TextWrapping="Wrap" Margin="0,6,0,0" Visibility="Collapsed"/>
     <Separator Margin="0,10,0,8"/>
     <DockPanel>
@@ -24,4 +33,5 @@
     </DockPanel>
     <TextBlock x:Name="QuitNote" FontSize="11" Foreground="Gray" TextWrapping="Wrap" Margin="0,6,0,0"/>
   </StackPanel>
+  </ScrollViewer>
 </Window>

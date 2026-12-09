@@ -433,7 +433,7 @@ screens:
       - region: service
         kind: section
         label: Background worker
-        platformNote: macOS first; shown when the app can hand its pairing to the background service.
+        platformNote: 'macOS runs xenia-host.py (launchd); Windows runs `xenia service` (Task Scheduler). Shown when the app can hand its pairing to the background service.'
         children:
           - {region: install-service, kind: primary-action, label: Install background worker}
           - {region: service-version, kind: field, label: Installed version}

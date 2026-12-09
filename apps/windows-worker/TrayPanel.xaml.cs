@@ -29,7 +29,48 @@ public partial class TrayPanel : Window
         timer.Tick += (_, _) => Refresh();
     }
 
-    public void Start() { timer.Start(); Refresh(); }
+    public void Start() { timer.Start(); Refresh(); RefreshService(); }
+
+    /// The installed service release, or null when the background service is not installed.
+    string? serviceVersion;
+    bool serviceBusy;
+
+    async void RefreshService()
+    {
+        try { serviceVersion = await Task.Run(() => BackgroundService.InstalledVersion()); }
+        catch (Exception) { serviceVersion = null; }
+        Render();
+    }
+
+    async void OnInstallService(object sender, RoutedEventArgs e)
+    {
+        if (main.WorkerRunning) { ShowMessage("Stop the worker this app started first; the background worker takes over as the same machine."); return; }
+        await RunService("Installing the background worker…", () =>
+        {
+            var version = BackgroundService.Install();
+            return $"Installed {version}. The worker now runs in the background and updates itself; quitting this app no longer stops it.";
+        });
+        RefreshService();
+        Refresh();
+    }
+
+    async void OnCheckUpdates(object sender, RoutedEventArgs e)
+    {
+        await RunService("Checking for updates…", BackgroundService.Update);
+        RefreshService();
+    }
+
+    async Task RunService(string busyMessage, Func<string> action)
+    {
+        if (serviceBusy) return;
+        serviceBusy = true;
+        ShowMessage(busyMessage);
+        Render();
+        try { ShowMessage(await Task.Run(action)); }
+        catch (Exception error) { ShowMessage("Could not finish: " + error.Message); }
+        finally { serviceBusy = false; }
+        Render();
+    }
 
     public string SummaryText => State switch
     {
@@ -58,6 +99,7 @@ public partial class TrayPanel : Window
     void Place()
     {
         var area = SystemParameters.WorkArea;
+        MaxHeight = Math.Max(200, area.Height - 16);
         Left = area.Right - ActualWidth - 8;
         Top = area.Bottom - ActualHeight - 8;
     }
@@ -116,8 +158,13 @@ public partial class TrayPanel : Window
         NodeName.Text = Text("name") is { Length: > 0 } name ? name : Text("node") is { Length: > 0 } node ? node : "Xenia Worker";
         Summary.Text = SummaryText;
         Details.Visibility = running ? Visibility.Visible : Visibility.Collapsed;
-        AppWorker.Visibility = running ? Visibility.Collapsed : Visibility.Visible;
         StartAppWorker.Content = main.WorkerRunning ? "Stop worker" : "Start worker";
+        // Why: with the service installed, a second worker started by the app would be the same machine twice.
+        AppWorker.Visibility = running || serviceVersion is not null ? Visibility.Collapsed : Visibility.Visible;
+        InstallService.Visibility = serviceVersion is null ? Visibility.Visible : Visibility.Collapsed;
+        ServiceInstalled.Visibility = serviceVersion is null ? Visibility.Collapsed : Visibility.Visible;
+        ServiceVersion.Text = serviceVersion is null ? "" : "Background worker " + serviceVersion;
+        InstallService.IsEnabled = CheckUpdates.IsEnabled = !serviceBusy;
         PauseResume.Content = State == WorkerState.Paused ? "Resume" : "Pause";
         var projects = (reply["policy"]?["projects"] as JsonArray)?.Select(p => p?.GetValue<string>()).Where(p => !string.IsNullOrEmpty(p)).ToList() ?? new();
         Allowed.Text = "Allowed here: " + (projects.Count == 0 ? "Every project" : string.Join(", ", projects));
