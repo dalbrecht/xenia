@@ -6,6 +6,8 @@ pub struct Policy {
     pub project_checkout: bool,
     pub setup_scripts: bool,
     pub containers: bool,
+    /// Remote terminal sessions from the controller; off unless the machine's owner allows it.
+    pub terminal: bool,
     pub runners: Vec<String>,
     pub projects: Vec<String>,
     pub max_workers: u64,
@@ -26,6 +28,7 @@ impl Policy {
             "allow_project_checkout": self.project_checkout,
             "allow_setup_scripts": self.setup_scripts,
             "allow_containers": self.containers,
+            "allow_terminal": self.terminal,
             "allow_codex": self.runners.iter().any(|r| r == "codex"),
             "allow_claude": self.runners.iter().any(|r| r == "claude"),
             "max_workers": self.max_workers,
@@ -104,6 +107,7 @@ impl Policy {
             )?,
             setup_scripts: enabled("XENIA_ALLOW_SETUP_SCRIPTS", "allow_setup_scripts", false)?,
             containers: enabled("XENIA_ALLOW_CONTAINERS", "allow_containers", false)?,
+            terminal: enabled("XENIA_ALLOW_TERMINAL", "allow_terminal", false)?,
             runners,
             projects,
             max_workers,
@@ -169,6 +173,7 @@ mod tests {
             project_checkout: false,
             setup_scripts: false,
             containers: false,
+            terminal: false,
             runners: vec!["codex".into()],
             projects: vec!["example".into()],
             max_workers: 1,
@@ -229,6 +234,10 @@ pub fn validate_reported(value: &Value) -> Result<(), String> {
         if !value[key].is_boolean() {
             return Err("Invalid local permission report".into());
         }
+    }
+    // Older workers do not report it; they never allow a terminal.
+    if !(value["terminal"].is_null() || value["terminal"].is_boolean()) {
+        return Err("Invalid local permission report".into());
     }
     if !matches!(
         value["platform"].as_str(),

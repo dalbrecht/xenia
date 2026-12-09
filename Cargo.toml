@@ -19,6 +19,7 @@ qrcode = { version = "0.14", default-features = false, features = ["svg"] }
 
 ureq = { version = "3.4", default-features = false, features = ["rustls"] }
 sysinfo = { version = "0.40.5", default-features = false, features = ["system", "disk"] }
+portable-pty = "0.9"
 
 [target.'cfg(windows)'.dependencies]
 dunce = "1.0"

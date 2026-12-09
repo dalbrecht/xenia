@@ -47,6 +47,8 @@ mod pairing;
 mod policy;
 mod provider_broker;
 mod provisioning;
+mod remote_terminal;
+mod terminal_worker;
 mod transport;
 mod worker_agents;
 mod worker_control;
@@ -174,6 +176,7 @@ fn bind_outbox(db: &Connection, node: &str) -> Result<(), String> {
 fn setup(path: &str) -> Result<Connection, String> {
     let db = open_private_database(path)?;
     pairing::setup(&db)?;
+    remote_terminal::setup(&db)?;
     db.execute_batch("PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS projects(id TEXT PRIMARY KEY, name TEXT NOT NULL, repository TEXT NOT NULL); CREATE TABLE IF NOT EXISTS nodes(id TEXT PRIMARY KEY, name TEXT NOT NULL, capacity INTEGER NOT NULL, last_seen INTEGER NOT NULL, runners TEXT NOT NULL); CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY, project_id TEXT NOT NULL, prompt TEXT NOT NULL, runner TEXT NOT NULL, node_id TEXT, state TEXT NOT NULL, output TEXT NOT NULL DEFAULT '', worktree TEXT, branch TEXT, created INTEGER NOT NULL, error TEXT);").map_err(|e| e.to_string())?;
     db.execute_batch("CREATE TABLE IF NOT EXISTS received_reports(id TEXT PRIMARY KEY); CREATE TABLE IF NOT EXISTS worker_credentials(node_id TEXT PRIMARY KEY, digest TEXT NOT NULL); CREATE TABLE IF NOT EXISTS cleanups(id TEXT PRIMARY KEY, job_id TEXT NOT NULL, node_id TEXT NOT NULL, worktree TEXT NOT NULL, state TEXT NOT NULL, error TEXT); CREATE TABLE IF NOT EXISTS claim_attempts(id TEXT PRIMARY KEY, node_id TEXT NOT NULL, kind TEXT NOT NULL, work_id TEXT NOT NULL, response TEXT NOT NULL);")
         .map_err(|e| e.to_string())?;
@@ -1678,6 +1681,11 @@ async fn handle_request(
         };
         return Ok(with_cors(result, origin.as_deref()));
     }
+    let tailscale_login = req
+        .headers()
+        .get("tailscale-user-login")
+        .and_then(|value| value.to_str().ok())
+        .map(str::to_owned);
     let supplied = req
         .headers()
         .get(hyper::header::AUTHORIZATION)
@@ -1697,6 +1705,22 @@ async fn handle_request(
         Ok(Err(_)) => return Ok(response(400, "Invalid request body", "text/plain")),
         Err(_) => return Ok(response(408, "Request body timed out", "text/plain")),
     };
+    // Terminal long polls wait on the relay, not on the four request workers.
+    if method == Method::POST {
+        let caller = remote_terminal::Caller {
+            supplied: &supplied,
+            root: &token,
+            tailscale_refusal: pairing::tailscale_refusal(
+                peer.ip().is_loopback(),
+                tailscale_login.as_deref(),
+                tailscale_logins(),
+            ),
+            login: tailscale_login.as_deref(),
+        };
+        if let Some(result) = remote_terminal::handle(&db, &path, &body, caller).await {
+            return Ok(with_cors(result, origin.as_deref()));
+        }
+    }
     let permit = match requests.acquire_owned().await {
         Ok(permit) => permit,
         Err(_) => return Ok(response(503, "Controller is busy", "text/plain")),
@@ -2929,6 +2953,9 @@ fn worker() -> Result<(), String> {
     let inventory = machine_inventory::spawn(&root);
     let mut controller_inventory_hash: Option<String> = None;
     let control = worker_control::start(enrollment::worker_home().as_deref());
+    let terminals =
+        terminal_worker::spawn(url.clone(), token.clone(), node.clone(), policy.terminal);
+    control.set_terminals(std::sync::Arc::new(terminals.clone()));
     let mut connected = false;
     let github_runners = github_runners::Agent::spawn(github_runners::configured_dirs());
     let mut tasks: Vec<thread::JoinHandle<()>> = Vec::new();
@@ -2941,7 +2968,10 @@ fn worker() -> Result<(), String> {
         }
         if control.take_reload() {
             match policy::Policy::load() {
-                Ok(updated) => policy = updated,
+                Ok(updated) => {
+                    terminals.set_allowed(updated.terminal);
+                    policy = updated
+                }
                 Err(error) => eprintln!("Kept the previous local policy: {error}"),
             }
         }

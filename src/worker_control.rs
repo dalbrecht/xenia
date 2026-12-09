@@ -29,7 +29,16 @@ pub struct Shared {
     queues: Mutex<Vec<Value>>,
     /// Queue changes made here that the controller has not acknowledged yet.
     queue_changes: Mutex<Vec<Value>>,
+    /// Answers `end_terminal` and lists open terminal sessions for `status`.
+    terminals: Mutex<Option<TerminalHook>>,
 }
+
+/// The worker's terminal sessions, as the control channel sees them.
+pub trait TerminalControl: Send + Sync {
+    fn list(&self) -> Value;
+    fn answer(&self, request: &Value) -> Value;
+}
+type TerminalHook = Arc<dyn TerminalControl>;
 
 #[derive(Clone, Default)]
 pub struct Control(Arc<Shared>);
@@ -70,6 +79,14 @@ impl Control {
     /// True once after the local policy changed on disk.
     pub fn take_reload(&self) -> bool {
         self.0.reload.swap(false, Ordering::SeqCst)
+    }
+    pub fn set_terminals(&self, terminals: TerminalHook) {
+        if let Ok(mut slot) = self.0.terminals.lock() {
+            *slot = Some(terminals);
+        }
+    }
+    fn terminals(&self) -> Option<TerminalHook> {
+        self.0.terminals.lock().ok().and_then(|t| t.clone())
     }
     /// What `status` reports; the worker loop refreshes it every pass.
     pub fn publish(&self, status: Value) {
@@ -177,6 +194,7 @@ impl Control {
             }
             status["paused"] = json!(self.paused());
             status["queues"] = json!(self.0.queues.lock().map(|q| q.clone()).unwrap_or_default());
+            status["terminals"] = self.terminals().map_or(json!([]), |t| t.list());
             status["ok"] = json!(true);
             status
         };
@@ -195,8 +213,12 @@ impl Control {
                 json!({"ok": true})
             }
             Some("queue") => self.set_queue(request),
+            Some("end_terminal") => match self.terminals() {
+                Some(terminals) => terminals.answer(request),
+                None => json!({"ok": false, "error": "No terminal sessions on this machine"}),
+            },
             _ => {
-                json!({"ok": false, "error": "Unknown command; use status, pause, resume, rescan, reload or queue"})
+                json!({"ok": false, "error": "Unknown command; use status, pause, resume, rescan, reload, queue or end_terminal"})
             }
         }
     }
@@ -389,6 +411,15 @@ fn print_status(reply: &Value) {
         })
         .unwrap_or_else(|| "every project".into());
     println!("Allowed:     {allowed}");
+    let open = reply["terminals"].as_array().map_or(0, Vec::len);
+    println!(
+        "Terminal:    {}",
+        match (reply["policy"]["terminal"] == true, open) {
+            (false, _) => "off (`xenia worker terminal on` allows it)".to_owned(),
+            (true, 0) => "allowed, none open".to_owned(),
+            (true, n) => format!("allowed, {n} open (`xenia worker terminal end` ends them)"),
+        }
+    );
     println!("Version:     {}", text("version"));
     let queues = reply["queues"].as_array().cloned().unwrap_or_default();
     if !queues.is_empty() {
@@ -497,6 +528,42 @@ pub fn cli(args: &[String]) -> Result<(), String> {
             }
             Ok(())
         }
+        "terminal" => {
+            let allow = match args.get(1).map(String::as_str) {
+                Some("on") => true,
+                Some("off") => false,
+                Some("end") => {
+                    let reply = request(&home, json!({"command": "end_terminal"}))?;
+                    println!("{}", reply["message"].as_str().unwrap_or("Ended"));
+                    return Ok(());
+                }
+                _ => {
+                    return Err(
+                        "Use `xenia worker terminal on`, `off`, or `end` (ends open sessions)"
+                            .into(),
+                    )
+                }
+            };
+            let mut policy = crate::enrollment::saved_policy()?;
+            if !policy.is_object() {
+                policy = json!({});
+            }
+            policy["allow_terminal"] = json!(allow);
+            crate::enrollment::save_policy(policy)?;
+            println!(
+                "{}",
+                if allow {
+                    "Remote terminals allowed: the controller can open a shell here as this user, through Tailscale, after a recent sign-in."
+                } else {
+                    "Remote terminals off; open sessions end."
+                }
+            );
+            match request(&home, json!({"command": "reload"})) {
+                Ok(_) => println!("The running worker picked up the change."),
+                Err(_) => println!("Saved; the worker uses it when it next starts."),
+            }
+            Ok(())
+        }
         "queue" => {
             let (Some(project), Some(mode)) = (args.get(1), args.get(2)) else {
                 return Err("Name a project and a setting, like `xenia worker queue monti auto` (off, on or auto)".into());
@@ -550,7 +617,7 @@ pub fn cli(args: &[String]) -> Result<(), String> {
 const ADOPT_USAGE: &str =
     "Usage: xenia worker adopt --controller URL --node-id ID [--name NAME] [--database APP_WORKER_DB] (credential on stdin)";
 
-pub const USAGE: &str = "Usage: xenia worker [status | pause | resume | rescan | allow PROJECT | block PROJECT | queue PROJECT off|on|auto]\nWith no command, runs the worker.";
+pub const USAGE: &str = "Usage: xenia worker [status | pause | resume | rescan | allow PROJECT | block PROJECT | queue PROJECT off|on|auto | terminal on|off|end]\nWith no command, runs the worker.";
 
 #[cfg(test)]
 mod tests {
