@@ -241,6 +241,34 @@ pub fn save_policy(policy: Value) -> Result<std::path::PathBuf, String> {
         .map_err(|e| format!("{}: {e}", path.display()))?;
     Ok(path)
 }
+/// Records where the Windows background service's stop file is, and the projects root the
+/// service should use, in worker.json, keeping the rest of the file. Scheduled Tasks start
+/// the worker without the environment a terminal has, so these settings live in the file.
+pub fn save_service_settings(stop_file: &std::path::Path) -> Result<std::path::PathBuf, String> {
+    let home = worker_home().ok_or("Set USERPROFILE or XENIA_WORKER_HOME")?;
+    let path = home.join("worker.json");
+    let mut saved = saved_worker()?
+        .map(|(_, v)| v)
+        .unwrap_or_else(|| serde_json::json!({}));
+    saved["stop_file"] = serde_json::json!(stop_file.display().to_string());
+    if let Some(root) = std::env::var_os("XENIA_PROJECTS_ROOT").filter(|r| !r.is_empty()) {
+        saved["projects_root"] =
+            serde_json::json!(std::path::Path::new(&root).display().to_string());
+    }
+    std::fs::create_dir_all(&home).map_err(|e| format!("{}: {e}", home.display()))?;
+    std::fs::write(&path, format!("{saved:#}\n"))
+        .map_err(|e| format!("{}: {e}", path.display()))?;
+    Ok(path)
+}
+/// A path setting from worker.json (`stop_file`, `projects_root`), if there is one.
+pub fn saved_worker_path(key: &str) -> Option<std::path::PathBuf> {
+    saved_worker().ok().flatten().and_then(|(_, v)| {
+        v[key]
+            .as_str()
+            .filter(|s| !s.is_empty())
+            .map(std::path::PathBuf::from)
+    })
+}
 /// Hands a desktop app's pairing to the background worker service: writes `credential`
 /// (owner-only) and `worker.json` in `home` for an app that already holds an approved token,
 /// so the service runs as the same node without pairing again. The app's local permissions

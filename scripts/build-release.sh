@@ -26,8 +26,10 @@ append_remap "$ROOT" /xenia-build/source
 export CARGO_ENCODED_RUSTFLAGS="$flags"
 cargo build --release "$@"
 # Fail rather than publish a binary that still contains these local paths.
+engine=target/release/xenia
+if [ -f "$engine.exe" ]; then engine="$engine.exe"; fi
 for path in "${HOME-}" "${CARGO_HOME-}" "$ROOT"; do
-  if [ -n "$path" ] && [ "$path" != / ] && LC_ALL=C grep -a -F -q "$path" target/release/xenia; then
+  if [ -n "$path" ] && [ "$path" != / ] && LC_ALL=C grep -a -F -q "$path" "$engine"; then
     echo 'Release engine contains a local build path; inspect before sharing.' >&2
     exit 1
   fi
