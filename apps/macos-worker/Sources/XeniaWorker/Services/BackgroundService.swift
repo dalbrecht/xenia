@@ -8,11 +8,22 @@ import Foundation
 /// type only runs them and reports what they said.
 @MainActor final class BackgroundService: ObservableObject {
     @Published private(set) var busy = false
-    @Published private(set) var installed = BackgroundService.agentInstalled()
+    /// True only when the agent exists and the host reports an installed release; a failed
+    /// first start leaves the agent file but no release, and must still offer Install.
+    @Published private(set) var installed = false
     @Published private(set) var version: String?
     @Published var message = ""
 
     static let agentLabel = "org.xenia.host.worker"
+
+    /// Where the app's own engine keeps its database (and so its undelivered reports).
+    static func appDatabase() -> URL? {
+        if let override = ProcessInfo.processInfo.environment["XENIA_WORKER_DATA_DIR"], !override.isEmpty {
+            return URL(fileURLWithPath: override, isDirectory: true).appendingPathComponent("worker.db")
+        }
+        return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("XeniaWorker", isDirectory: true).appendingPathComponent("worker.db")
+    }
 
     static func agentInstalled() -> Bool {
         FileManager.default.fileExists(atPath: NSHomeDirectory() + "/Library/LaunchAgents/\(agentLabel).plist")
@@ -111,18 +122,22 @@ import Foundation
         message = "Installing the background worker…"
         let service = Self.serviceEnvironment(defaults: defaults)
         let permissions = Self.permissionEnvironment(defaults: defaults)
+        let database = Self.appDatabase()?.path
         Task {
             let result: Result<String, Error> = await Task.detached {
                 Result {
                     var name = name
                     if name.isEmpty { name = node }
-                    _ = try Self.run(engine, ["worker", "adopt", "--controller", controller, "--node-id", node, "--name", name],
+                    var adopt = ["worker", "adopt", "--controller", controller, "--node-id", node, "--name", name]
+                    // Carries the app's undelivered reports over to the service.
+                    if let database { adopt += ["--database", database] }
+                    _ = try Self.run(engine, adopt,
                                      environment: service.merging(permissions) { $1 }, input: token)
                     return try Self.run(URL(fileURLWithPath: "/usr/bin/python3"), [script.path, "install", "worker"], environment: service)
                 }
             }.value
             busy = false
-            installed = Self.agentInstalled()
+            refresh()
             switch result {
             case .success(let output):
                 version = Self.parse(output)["to"] as? String
@@ -147,10 +162,11 @@ import Foundation
 
     /// Reads the installed version.
     func refresh() {
-        installed = Self.agentInstalled()
-        guard installed else { version = nil; return }
+        guard Self.agentInstalled() else { installed = false; version = nil; return }
         runHost(["status"], busyMessage: nil) { [weak self] outcome in
-            self?.version = outcome["installed"] as? String
+            let release = outcome["installed"] as? String
+            self?.version = release
+            self?.installed = release != nil
             return nil
         }
     }

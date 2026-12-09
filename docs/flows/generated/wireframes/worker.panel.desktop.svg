@@ -27,7 +27,7 @@
 <rect class="region" x="32" y="312" width="1264" height="56" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
 <text class="label" x="40" y="344" font-size="12" font-family="system-ui, -apple-system, Segoe UI, sans-serif" fill="#2E3135">Update waiting</text>
 <text class="name" x="1290" y="322" text-anchor="end" font-size="9" font-family="ui-monospace, Menlo, Consolas, monospace" fill="#5B5F66">update-banner</text>
-<rect class="region" x="32" y="376" width="1264" height="105.5" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
+<rect class="region" x="32" y="376" width="1264" height="77" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
 <text class="label" x="40" y="389" font-size="12" font-family="system-ui, -apple-system, Segoe UI, sans-serif" fill="#2E3135">Runs in progress</text>
 <text class="name" x="1290" y="386" text-anchor="end" font-size="9" font-family="ui-monospace, Menlo, Consolas, monospace" fill="#5B5F66">running</text>
 <rect class="region" x="36" y="392" width="1256" height="40" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
@@ -37,22 +37,34 @@
 <text class="label" x="44" y="453" font-size="12" font-family="system-ui, -apple-system, Segoe UI, sans-serif" fill="#2E3135">Run</text>
 <rect class="region" x="36" y="488" width="1256" height="40" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
 <text class="label" x="44" y="501" font-size="12" font-family="system-ui, -apple-system, Segoe UI, sans-serif" fill="#2E3135">Run</text>
-<rect class="region" x="32" y="489.5" width="1264" height="105.5" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
-<text class="label" x="40" y="502.5" font-size="12" font-family="system-ui, -apple-system, Segoe UI, sans-serif" fill="#2E3135">Queues</text>
-<text class="name" x="1290" y="499.5" text-anchor="end" font-size="9" font-family="ui-monospace, Menlo, Consolas, monospace" fill="#5B5F66">queues</text>
-<rect class="region" x="36" y="505.5" width="1256" height="40" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
-<text class="label" x="44" y="518.5" font-size="12" font-family="system-ui, -apple-system, Segoe UI, sans-serif" fill="#2E3135">Project and its queue setting</text>
-<text class="name" x="1286" y="515.5" text-anchor="end" font-size="9" font-family="ui-monospace, Menlo, Consolas, monospace" fill="#5B5F66">queue</text>
-<rect class="region" x="36" y="553.5" width="1256" height="40" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
-<text class="label" x="44" y="566.5" font-size="12" font-family="system-ui, -apple-system, Segoe UI, sans-serif" fill="#2E3135">Project and its queue setting</text>
-<rect class="region" x="36" y="601.5" width="1256" height="40" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
-<text class="label" x="44" y="614.5" font-size="12" font-family="system-ui, -apple-system, Segoe UI, sans-serif" fill="#2E3135">Project and its queue setting</text>
-<rect class="region" x="32" y="602.5" width="1264" height="44" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
-<text class="label" x="40" y="628.5" font-size="12" font-family="system-ui, -apple-system, Segoe UI, sans-serif" fill="#2E3135">Runs at a time</text>
-<text class="name" x="1290" y="612.5" text-anchor="end" font-size="9" font-family="ui-monospace, Menlo, Consolas, monospace" fill="#5B5F66">capacity</text>
-<rect class="region" x="32" y="654.5" width="1264" height="105.5" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
-<text class="label" x="40" y="667.5" font-size="12" font-family="system-ui, -apple-system, Segoe UI, sans-serif" fill="#2E3135">This machine</text>
-<text class="name" x="1290" y="664.5" text-anchor="end" font-size="9" font-family="ui-monospace, Menlo, Consolas, monospace" fill="#5B5F66">machine</text>
+<rect class="region" x="32" y="461" width="1264" height="77" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
+<text class="label" x="40" y="474" font-size="12" font-family="system-ui, -apple-system, Segoe UI, sans-serif" fill="#2E3135">Queues</text>
+<text class="name" x="1290" y="471" text-anchor="end" font-size="9" font-family="ui-monospace, Menlo, Consolas, monospace" fill="#5B5F66">queues</text>
+<rect class="region" x="36" y="477" width="1256" height="40" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
+<text class="label" x="44" y="490" font-size="12" font-family="system-ui, -apple-system, Segoe UI, sans-serif" fill="#2E3135">Project and its queue setting</text>
+<text class="name" x="1286" y="487" text-anchor="end" font-size="9" font-family="ui-monospace, Menlo, Consolas, monospace" fill="#5B5F66">queue</text>
+<rect class="region" x="36" y="525" width="1256" height="40" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
+<text class="label" x="44" y="538" font-size="12" font-family="system-ui, -apple-system, Segoe UI, sans-serif" fill="#2E3135">Project and its queue setting</text>
+<rect class="region" x="36" y="573" width="1256" height="40" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
+<text class="label" x="44" y="586" font-size="12" font-family="system-ui, -apple-system, Segoe UI, sans-serif" fill="#2E3135">Project and its queue setting</text>
+<rect class="region" x="32" y="546" width="1264" height="44" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
+<text class="label" x="40" y="572" font-size="12" font-family="system-ui, -apple-system, Segoe UI, sans-serif" fill="#2E3135">Runs at a time</text>
+<text class="name" x="1290" y="556" text-anchor="end" font-size="9" font-family="ui-monospace, Menlo, Consolas, monospace" fill="#5B5F66">capacity</text>
+<rect class="region" x="32" y="598" width="1264" height="77" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
+<text class="label" x="40" y="611" font-size="12" font-family="system-ui, -apple-system, Segoe UI, sans-serif" fill="#2E3135">This machine</text>
+<text class="name" x="1290" y="608" text-anchor="end" font-size="9" font-family="ui-monospace, Menlo, Consolas, monospace" fill="#5B5F66">machine</text>
+<rect class="region" x="32" y="683" width="1264" height="77" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
+<text class="label" x="40" y="696" font-size="12" font-family="system-ui, -apple-system, Segoe UI, sans-serif" fill="#2E3135">Background worker</text>
+<text class="name" x="1290" y="693" text-anchor="end" font-size="9" font-family="ui-monospace, Menlo, Consolas, monospace" fill="#5B5F66">service</text>
+<rect class="region" x="36" y="699" width="1256" height="48" rx="4" fill="#C9C9C1" stroke="#9A9A92" stroke-width="1"/>
+<text class="label" x="44" y="727" font-size="12" font-family="system-ui, -apple-system, Segoe UI, sans-serif" fill="#2E3135">Install background worker</text>
+<text class="name" x="1286" y="709" text-anchor="end" font-size="9" font-family="ui-monospace, Menlo, Consolas, monospace" fill="#5B5F66">install-service</text>
+<rect class="region" x="36" y="755" width="1256" height="44" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
+<text class="label" x="44" y="781" font-size="12" font-family="system-ui, -apple-system, Segoe UI, sans-serif" fill="#2E3135">Installed version</text>
+<text class="name" x="1286" y="765" text-anchor="end" font-size="9" font-family="ui-monospace, Menlo, Consolas, monospace" fill="#5B5F66">service-version</text>
+<rect class="region" x="36" y="807" width="1256" height="40" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
+<text class="label" x="44" y="831" font-size="12" font-family="system-ui, -apple-system, Segoe UI, sans-serif" fill="#2E3135">Check for updates</text>
+<text class="name" x="1286" y="817" text-anchor="end" font-size="9" font-family="ui-monospace, Menlo, Consolas, monospace" fill="#5B5F66">check-updates</text>
 <rect class="region" x="32" y="768" width="1264" height="48" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
 <text class="label" x="40" y="781" font-size="12" font-family="system-ui, -apple-system, Segoe UI, sans-serif" fill="#2E3135">footer</text>
 <text class="name" x="1290" y="778" text-anchor="end" font-size="9" font-family="ui-monospace, Menlo, Consolas, monospace" fill="#5B5F66">footer</text>
@@ -67,4 +79,6 @@
 <text class="name" x="1286" y="794" text-anchor="end" font-size="9" font-family="ui-monospace, Menlo, Consolas, monospace" fill="#5B5F66">quit</text>
 </g>
 <rect class="frame" x="24" y="24" width="1280" height="800" rx="8" fill="none" stroke="#9A9A92" stroke-width="2"/>
+<rect class="overflow" x="650" y="817" width="28" height="14" rx="7" fill="#FFFFFF" stroke="#9A9A92" stroke-width="1"/>
+<text class="overflow" x="664" y="828" text-anchor="middle" font-size="12" font-family="system-ui, -apple-system, Segoe UI, sans-serif" fill="#2E3135">…</text>
 </svg>

@@ -37,7 +37,7 @@ controller can open a terminal on any worker.
   Settings and Quit. It works for the app's own engine and for a background service.
   Each project has an Off / On / Auto control. **Install background worker** hands the
   app's pairing to the service (`xenia worker adopt --controller URL --node-id ID
-  [--name NAME]`, credential on stdin: writes `credential` and `worker.json` with the app's
+  [--name NAME] [--database APP_DB]`, credential on stdin; it copies the app's database, and with it any undelivered reports, unless the service already has one: writes `credential` and `worker.json` with the app's
   permissions as `policy`, refuses a home paired as another node) and runs the bundled
   `xenia-host.py install worker`; once installed the panel shows the version and
   **Check for updates** (`xenia-host.py update`). The terminal ring comes with the terminal.

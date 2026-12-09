@@ -252,6 +252,7 @@ pub fn adopt(
     node: &str,
     name: &str,
     token: &str,
+    database: Option<&std::path::Path>,
     env: &dyn Fn(&str) -> Option<String>,
 ) -> Result<std::path::PathBuf, String> {
     let url = controller_origin(controller);
@@ -282,6 +283,23 @@ pub fn adopt(
     }
     let policy = crate::policy::Policy::from_sources(env, &saved["policy"])?;
     private_dir(home)?;
+    // Why: the app's database holds its durable outbox (results and reports not yet delivered);
+    // the service must start from it, or those are stranded. A copy that already exists from an
+    // earlier hand-over is kept, since the service may have queued more there since.
+    if let Some(source) = database.filter(|d| d.exists()) {
+        let target = home.join("worker.db");
+        if !target.exists() {
+            let db = rusqlite::Connection::open_with_flags(
+                source,
+                rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
+            )
+            .map_err(|e| format!("{}: {e}", source.display()))?;
+            db.execute("VACUUM INTO ?1", [target.display().to_string()])
+                .map_err(|e| {
+                    format!("Copying {} to {}: {e}", source.display(), target.display())
+                })?;
+        }
+    }
     let credential = home.join("credential");
     let staged = home.join(".credential.new");
     let _ = std::fs::remove_file(&staged);
@@ -647,6 +665,7 @@ mod tests {
             "mini",
             "Mac mini",
             &token,
+            None,
             &env,
         )
         .unwrap();
@@ -672,6 +691,7 @@ mod tests {
             "mini",
             "",
             &newer,
+            None,
             &|_| None,
         )
         .unwrap();
@@ -683,8 +703,78 @@ mod tests {
             saved["policy"]["max_workers"], 2,
             "saved permissions are kept"
         );
-        let other = adopt(&home, "hub.example.ts.net", "book", "", &newer, &|_| None).unwrap_err();
+        let other = adopt(
+            &home,
+            "hub.example.ts.net",
+            "book",
+            "",
+            &newer,
+            None,
+            &|_| None,
+        )
+        .unwrap_err();
         assert!(other.contains("already paired as mini"), "{other}");
+    }
+
+    #[test]
+    fn adopt_carries_the_apps_undelivered_reports_over() {
+        let home = adopt_home();
+        let app = adopt_home();
+        std::fs::create_dir_all(&app).unwrap();
+        let source = app.join("worker.db");
+        {
+            let db = rusqlite::Connection::open(&source).unwrap();
+            db.execute_batch("PRAGMA journal_mode=WAL; CREATE TABLE outbox(body TEXT); INSERT INTO outbox VALUES('pending result');")
+                .unwrap();
+            let token = "c".repeat(64);
+            // Copied while the WAL still holds the row: VACUUM INTO reads through it.
+            adopt(
+                &home,
+                "hub.example.ts.net",
+                "mini",
+                "",
+                &token,
+                Some(&source),
+                &|_| None,
+            )
+            .unwrap();
+        }
+        let copied = rusqlite::Connection::open(home.join("worker.db")).unwrap();
+        let body: String = copied
+            .query_row("SELECT body FROM outbox", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(body, "pending result");
+        // A second hand-over keeps the service's own copy.
+        copied
+            .execute("INSERT INTO outbox VALUES('queued by the service')", [])
+            .unwrap();
+        drop(copied);
+        adopt(
+            &home,
+            "hub.example.ts.net",
+            "mini",
+            "",
+            &"c".repeat(64),
+            Some(&source),
+            &|_| None,
+        )
+        .unwrap();
+        let rows: i64 = rusqlite::Connection::open(home.join("worker.db"))
+            .unwrap()
+            .query_row("SELECT COUNT(*) FROM outbox", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(rows, 2);
+        // No database (or a missing one) is fine.
+        adopt(
+            &adopt_home(),
+            "hub.example.ts.net",
+            "mini",
+            "",
+            &"c".repeat(64),
+            Some(&app.join("missing.db")),
+            &|_| None,
+        )
+        .unwrap();
     }
 
     #[test]
@@ -696,11 +786,20 @@ mod tests {
             ("hub.example.ts.net", "../x", token.as_str(), "Node ID"),
             ("hub.example.ts.net", "mini", "short", "pair the app again"),
         ] {
-            let error = adopt(&home, controller, node, "", token, &|_| None).unwrap_err();
+            let error = adopt(&home, controller, node, "", token, None, &|_| None).unwrap_err();
             assert!(error.contains(needle), "{error}");
         }
         let bad_policy = |k: &str| (k == "XENIA_CAPACITY").then(|| "0".to_owned());
-        assert!(adopt(&home, "hub.example.ts.net", "mini", "", &token, &bad_policy).is_err());
+        assert!(adopt(
+            &home,
+            "hub.example.ts.net",
+            "mini",
+            "",
+            &token,
+            None,
+            &bad_policy
+        )
+        .is_err());
         assert!(!home.join("credential").exists());
     }
 

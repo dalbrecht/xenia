@@ -533,6 +533,7 @@ pub fn cli(args: &[String]) -> Result<(), String> {
                 node,
                 flags.get("--name").copied().unwrap_or(""),
                 &token,
+                flags.get("--database").map(std::path::Path::new),
                 &|name| std::env::var(name).ok(),
             )?;
             println!(
@@ -547,7 +548,7 @@ pub fn cli(args: &[String]) -> Result<(), String> {
 }
 
 const ADOPT_USAGE: &str =
-    "Usage: xenia worker adopt --controller URL --node-id ID [--name NAME] (credential on stdin)";
+    "Usage: xenia worker adopt --controller URL --node-id ID [--name NAME] [--database APP_WORKER_DB] (credential on stdin)";
 
 pub const USAGE: &str = "Usage: xenia worker [status | pause | resume | rescan | allow PROJECT | block PROJECT | queue PROJECT off|on|auto]\nWith no command, runs the worker.";
 

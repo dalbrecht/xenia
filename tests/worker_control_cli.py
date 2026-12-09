@@ -1,5 +1,5 @@
 """`xenia worker status|pause|resume|rescan|allow|block|queue|adopt` against a real worker; run after `cargo build`."""
-import json, os, pathlib, socket, subprocess, tempfile, time, urllib.request
+import json, os, pathlib, socket, sqlite3, subprocess, tempfile, time, urllib.request
 
 with tempfile.TemporaryDirectory(prefix="xwc-") as tmp:
     root = pathlib.Path(tmp)
@@ -114,10 +114,18 @@ with tempfile.TemporaryDirectory(prefix="xwc-") as tmp:
         adopted_home = root / "adopted"
         adopted_token = request("workers/enroll", {"id": "adopted"})["token"]
         adopt_env = {k: v for k, v in env.items() if not k.startswith("XENIA_")} | {"XENIA_WORKER_HOME": str(adopted_home), "XENIA_ALLOWED_PROJECTS": "monti", "XENIA_CAPACITY": "2"}
-        adopt = subprocess.run([binary, "worker", "adopt", "--controller", url, "--node-id", "adopted", "--name", "Adopted Mac"], env=adopt_env, input=adopted_token + "\n", capture_output=True, text=True, timeout=30)
+        app_db = root / "app-worker.db"
+        db = sqlite3.connect(app_db)
+        db.execute("CREATE TABLE handover_marker(note TEXT)")
+        db.execute("INSERT INTO handover_marker VALUES('from the app')")
+        db.commit(); db.close()
+        adopt = subprocess.run([binary, "worker", "adopt", "--controller", url, "--node-id", "adopted", "--name", "Adopted Mac", "--database", str(app_db)], env=adopt_env, input=adopted_token + "\n", capture_output=True, text=True, timeout=30)
         assert adopt.returncode == 0, adopt
         saved_adopted = json.loads((adopted_home / "worker.json").read_text())
         assert saved_adopted["node_id"] == "adopted" and saved_adopted["policy"]["allowed_projects"] == ["monti"], saved_adopted
+        db = sqlite3.connect(adopted_home / "worker.db")
+        assert db.execute("SELECT note FROM handover_marker").fetchone() == ("from the app",)
+        db.close()
         if os.name != "nt":
             assert oct((adopted_home / "credential").stat().st_mode & 0o777) == "0o600"
         service_env = {k: v for k, v in env.items() if not k.startswith("XENIA_")} | {"XENIA_WORKER_HOME": str(adopted_home), "XENIA_PROJECTS_ROOT": str(root / "projects"), "XENIA_STOP_FILE": str(root / "stop-adopted")}
