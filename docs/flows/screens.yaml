@@ -399,7 +399,17 @@ screens:
     status: proposed
     platforms: [macos, windows]
     platformNote: A menu bar extra on macOS and a notification-area flyout on Windows; Linux comes later.
-    states: [idle, working, paused, offline, not-paired, terminal-open, update-waiting]
+    states:
+      - idle
+      - working
+      - paused
+      - offline
+      - not-paired
+      - terminal-open
+      - update-waiting
+      - service-not-installed
+      - service-installing
+      - service-install-failed
     layout:
       - {region: identity, kind: header, label: Node name and status}
       - {region: pause, kind: action, label: Pause or Resume}
@@ -417,6 +427,15 @@ screens:
         item: {region: queue, kind: row, label: Project and its queue setting}
       - {region: capacity, kind: field, label: Runs at a time}
       - {region: machine, kind: section, label: This machine}
+      - region: service
+        kind: section
+        label: Background worker
+        platformNote: macOS first; shown when the app can hand its pairing to the background service.
+        children:
+          - {region: install-service, kind: primary-action, label: Install background worker}
+          - {region: service-version, kind: field, label: Installed version}
+          - {region: check-updates, kind: action, label: Check for updates}
+          - {region: service-message, kind: banner, label: What the installer or updater said}
       - region: footer
         kind: bar
         children:
@@ -449,4 +468,8 @@ screens:
         label: Projects this machine allows
         status: proposed
       - {region: remote-terminal, kind: field, label: Allow remote terminal, status: proposed}
-      - {region: service, kind: section, label: Background worker service, status: proposed}
+      - region: service
+        kind: section
+        label: Background worker service
+        status: proposed
+        platformNote: 'Installing and updating moved to worker.panel (service region); this section will show where the service runs and its logs.'

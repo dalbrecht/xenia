@@ -154,5 +154,7 @@ Latest amendment 2026-12-08: Waiting workers show their code and are approved wi
 ### Worker panel
 
 - Web controller: n/a: the controller runs in the browser; it shows whether a node's desktop app is connected in the node header
-- macOS worker: A menu bar extra with five icon states (idle, working with a run count, paused, offline, terminal open as an orange ring). Its window-style panel shows the node and controller, Pause or Resume, runs in progress with Open, one Off/On/Auto control per queue, runs at a time, a machine summary, and Open controller, Settings and Quit. Quit closes the app only; the background worker keeps running.
+- macOS worker: A menu bar extra with five icon states (idle, working with a run count, paused, offline, terminal open as an orange ring). Its window-style panel shows the node and controller, Pause or Resume, runs in progress with Open, one Off/On/Auto control per queue, runs at a time, a machine summary, a Background worker section (Install background worker until the service is installed and running a release, disabled while the app's own worker runs; then the installed version and Check for updates; the installer's or updater's answer in plain words below it), and Open controller, Settings and Quit. Quit closes the app only; the background worker keeps running.
 - Windows worker: The same panel as a notification-area flyout opened by left click; right click gives Pause, Open controller, Settings and Quit.
+
+Latest amendment 2026-12-09: Adds the Background worker section on macOS: Install background worker hands the app's pairing to the service; once installed, the version and Check for updates

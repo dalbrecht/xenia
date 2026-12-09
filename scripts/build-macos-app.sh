@@ -40,6 +40,8 @@ for path in "${HOME-}" "$PWD"; do
 done
 cp target/release/xenia "$APP/Contents/MacOS/xenia-engine"
 cp LICENSE "$APP/Contents/Resources/LICENSE"
+# The panel installs and updates the background worker service with the same script releases use.
+cp scripts/xenia-host.py "$APP/Contents/Resources/xenia-host.py"
 cp assets/xenia.icns "$APP/Contents/Resources/Xenia.icns"
 cat > "$APP/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>

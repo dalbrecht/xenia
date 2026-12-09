@@ -78,7 +78,7 @@ n/a: the worker app only shows the code after Request access; approval happens i
 
 Status: proposed.
 
-A menu bar extra with five icon states (idle, working with a run count, paused, offline, terminal open as an orange ring). Its window-style panel shows the node and controller, Pause or Resume, runs in progress with Open, one Off/On/Auto control per queue, runs at a time, a machine summary, and Open controller, Settings and Quit. Quit closes the app only; the background worker keeps running.
+A menu bar extra with five icon states (idle, working with a run count, paused, offline, terminal open as an orange ring). Its window-style panel shows the node and controller, Pause or Resume, runs in progress with Open, one Off/On/Auto control per queue, runs at a time, a machine summary, a Background worker section (Install background worker until the service is installed and running a release, disabled while the app's own worker runs; then the installed version and Check for updates; the installer's or updater's answer in plain words below it), and Open controller, Settings and Quit. Quit closes the app only; the background worker keeps running.
 
 ### [Worker settings](../../rulings/worker-settings.md)
 

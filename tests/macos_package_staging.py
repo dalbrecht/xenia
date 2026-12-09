@@ -8,7 +8,7 @@ import tempfile
 with tempfile.TemporaryDirectory(prefix="xenia-package-test-") as tmp:
     root = pathlib.Path(tmp)
     (root / "scripts").mkdir()
-    for name in ("build-macos-app.sh", "build-release.sh", "check-macos-worker-stopped.sh"):
+    for name in ("build-macos-app.sh", "build-release.sh", "check-macos-worker-stopped.sh", "xenia-host.py"):
         shutil.copy2(pathlib.Path("scripts") / name, root / "scripts" / name)
     (root / "LICENSE").write_text("test license")
     (root / "assets").mkdir()
@@ -77,6 +77,8 @@ exec /bin/mv "$@"
     assert signing_args[signing_args.index("--sign") + 1] == "Synthetic Local Signing Identity"
     assert (target / "Contents" / "MacOS" / "XeniaWorker").read_text() == "synthetic app"
     assert (target / "Contents" / "MacOS" / "xenia-engine").read_text() == "synthetic engine"
+    # The panel installs the background service with the same script releases use.
+    assert (target / "Contents" / "Resources" / "xenia-host.py").read_bytes() == pathlib.Path("scripts/xenia-host.py").read_bytes()
     assert not sentinel.exists()
     assert not list((root / "dist").glob(".xenia-build.*"))
     print("macOS staging preserves the previous app on signing, publishing, and late-start failures: PASS")
