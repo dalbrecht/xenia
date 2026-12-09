@@ -784,6 +784,13 @@ fn api_locked(db: &Db, method: &Method, path: &str, v: Value) -> Result<Value, S
                 reply["inventory_error"] = json!(error);
             }
             machine_inventory::reply_fields(&db, node, &mut reply)?;
+            // Queue changes made on the machine (its panel or `xenia worker queue`); best-effort,
+            // so a refused change never fails the heartbeat.
+            let refused = node_queues::apply_from_machine(&db, node, &v["queue_changes"], now());
+            if !refused.is_empty() {
+                reply["queue_errors"] = json!(refused);
+            }
+            reply["queues"] = node_queues::for_node(&db, node)?;
             if runner_commands.as_array().is_some_and(|c| !c.is_empty()) {
                 reply["runner_commands"] = runner_commands;
             }
@@ -2937,11 +2944,12 @@ fn worker() -> Result<(), String> {
             .filter(|s| executable(s) && policy.runners.iter().any(|r| r == s))
             .collect();
         let runner_results = github_runners.take_results();
+        let queue_changes = control.take_queue_changes();
         let hb = post(
             &url,
             &token,
             "/api/heartbeat",
-            json!({"id":node,"name":name,"capacity":capacity,"runners":runners,"instance_id":instance_id,"policy":policy,"paused":paused,"agent_runtime":1,"interactive":job_messages::interactive_runners(),"metrics":metrics.take(),"inventory":inventory.for_heartbeat(controller_inventory_hash.as_deref()),"github_runners":github_runners.take_report(),"runner_results":runner_results}),
+            json!({"id":node,"name":name,"capacity":capacity,"runners":runners,"instance_id":instance_id,"policy":policy,"paused":paused,"agent_runtime":1,"interactive":job_messages::interactive_runners(),"metrics":metrics.take(),"inventory":inventory.for_heartbeat(controller_inventory_hash.as_deref()),"github_runners":github_runners.take_report(),"runner_results":runner_results,"queue_changes":queue_changes}),
         );
         connected = hb.is_ok();
         let hb = match hb {
@@ -2958,9 +2966,20 @@ fn worker() -> Result<(), String> {
                     eprintln!("GitHub runner report rejected: {error}");
                 }
                 github_runners.execute(&hb["runner_commands"]);
+                for error in hb["queue_errors"].as_array().into_iter().flatten() {
+                    eprintln!("Queue change refused: {}", error.as_str().unwrap_or(""));
+                }
+                if hb["queues"].is_array() {
+                    control.set_queues(&hb["queues"]);
+                } else if !queue_changes.is_empty() {
+                    eprintln!(
+                        "This controller does not take queue changes from the machine; upgrade it"
+                    );
+                }
                 hb
             }
             Err(e) => {
+                control.return_queue_changes(queue_changes);
                 github_runners.return_results(runner_results);
                 inventory.resend_after_failure();
                 eprintln!("Heartbeat: {e}");

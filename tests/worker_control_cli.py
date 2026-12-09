@@ -1,4 +1,4 @@
-"""`xenia worker status|pause|resume|rescan|allow|block` against a real worker; run after `cargo build`."""
+"""`xenia worker status|pause|resume|rescan|allow|block|queue` against a real worker; run after `cargo build`."""
 import json, os, pathlib, socket, subprocess, tempfile, time, urllib.request
 
 with tempfile.TemporaryDirectory(prefix="xwc-") as tmp:
@@ -83,10 +83,37 @@ with tempfile.TemporaryDirectory(prefix="xwc-") as tmp:
         assert "Resumed" in resumed.stdout, resumed
         until(lambda: node()["paused"] == 0)
 
+        # Queues: set from the machine, shown on the controller, refused past the machine's ceiling.
+        checkout = root / "projects" / "monti" / "app"
+        checkout.mkdir(parents=True)
+        git = {"cwd": checkout, "check": True, "capture_output": True}
+        subprocess.run(["git", "init", "-q"], **git)
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "--allow-empty", "-m", "init"], **git)
+        monti = request("projects", {"name": "monti", "repository": "app"})["id"]
+        request("projects", {"name": "jesinia", "repository": "app"})
+        def queue_line(name):
+            out = cli("status").stdout
+            return next((line for line in out.splitlines() if line.startswith(f"  {name} ")), "")
+        until(lambda: queue_line("monti") and "not checked out" not in queue_line("monti"))
+        assert "blocked on this machine" in queue_line("jesinia"), queue_line("jesinia")
+        queued = cli("queue", "monti", "auto")
+        assert queued.returncode == 0 and "Auto" in queued.stdout, queued
+        def cell():
+            grid = request("nodes/queues", {})
+            return next(c for c in grid["cells"] if c["node_id"] == "ctl" and c["project_id"] == monti)
+        until(lambda: cell()["mode"] == "auto" and cell()["updated_by"] == "machine")
+        until(lambda: queue_line("monti").endswith("(picks up ready tickets)"))
+        refused = cli("queue", "jesinia", "on")
+        assert refused.returncode != 0 and "xenia worker allow jesinia" in refused.stderr, refused
+        # A change made on the controller shows on the machine.
+        request("nodes/queue", {"node_id": "ctl", "project_id": monti, "mode": "off"})
+        until(lambda: queue_line("monti").endswith("Off"))
+        assert cli("queue", "monti").returncode != 0
+
         rescan = cli("rescan")
         assert rescan.returncode == 0, rescan
         assert cli("bogus").returncode != 0
-        print("Worker control: status, pause across restart, resume, rescan, allow and block: PASS")
+        print("Worker control: status, pause across restart, resume, rescan, allow, block and queue: PASS")
     finally:
         for proc in reversed(procs):
             proc.terminate()
