@@ -47,7 +47,8 @@ struct WorkerPanel: View {
             } else {
                 Text(worker.status).font(.caption)
                 Button(worker.running ? "Stop worker" : "Start worker") { worker.running ? worker.stop() : worker.start() }
-                    .disabled(worker.stopping || worker.pairing || worker.accessingKeychain)
+                    .disabled(worker.stopping || worker.pairing || worker.accessingKeychain || (service.installed && !worker.running))
+                    .help(service.installed ? "The background worker is installed; it restarts by itself." : "")
             }
             if service.installed {
                 HStack {
@@ -64,7 +65,7 @@ struct WorkerPanel: View {
                 Text(service.message).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             if !presence.message.isEmpty {
-                Text(presence.message).font(.caption).foregroundStyle(.secondary)
+                Text(presence.message).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             Divider()
             HStack {
@@ -77,6 +78,7 @@ struct WorkerPanel: View {
             }
             Text(worker.running ? "Quitting stops the worker this app started, after its runs finish." : "Quitting closes this app only; a background worker keeps running.")
                 .font(.caption2).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .padding(DesignTokens.workerGap)
         .frame(width: 320)
