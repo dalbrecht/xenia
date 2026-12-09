@@ -70,7 +70,7 @@ const NodeUI = (() => {
   function cellFor(nodeId, projectId) { return (queues?.cells || []).find(c => c.node_id === nodeId && c.project_id === projectId); }
   function lastChange(c) {
     if (!c.updated) return '<span class="form-help">Default for the project</span>';
-    return `${e(c.updated_by === 'controller' ? 'Controller' : c.updated_by)} · ${e(ago(c.updated, queues.now))}`;
+    return `${e(c.updated_by === 'controller' ? 'Controller' : c.updated_by === 'machine' ? 'On the machine' : c.updated_by)} · ${e(ago(c.updated, queues.now))}`;
   }
   function queuesHtml(node) {
     if (queueFailure && !queues) return `<p class="error" role="alert">${e(queueFailure)}</p>`;

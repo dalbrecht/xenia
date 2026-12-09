@@ -119,12 +119,13 @@ While it runs, the worker answers on a private local channel (`~/.xenia-worker/c
 readable only by you; on Windows a loopback port and secret in `control.json`):
 
 ```sh
-xenia worker status        # node, controller, paused or taking work, runs, allowed projects
+xenia worker status        # node, controller, paused or taking work, runs, allowed projects, queues
 xenia worker pause         # runs in progress finish; nothing new starts (kept across restarts)
 xenia worker resume
 xenia worker rescan        # report the machine inventory again now
 xenia worker allow monti   # the first allow starts a list: only listed projects are allowed
 xenia worker block monti   # take a project off that list
+xenia worker queue monti auto   # this machine's queue for a project: off, on or auto
 ```
 
 Allowed projects and the other local permissions are saved as `policy` in
@@ -132,7 +133,8 @@ Allowed projects and the other local permissions are saved as `policy` in
 `allow_setup_scripts`, `allow_containers`, `allow_codex`, `allow_claude`,
 `max_workers`); a running worker picks up `allow` and `block` at once, and the
 `XENIA_*` variables above still override the file. A paused node shows as paused in
-Nodes and its Monti workers wait. If two workers share one home, only the first
+Nodes and its Monti workers wait. A queue set here shows in the controller's Queues
+tab as changed "On the machine", and one set there shows here; the last change wins. If two workers share one home, only the first
 answers; set `XENIA_WORKER_HOME` per worker.
 
 ## 4. Keep it running

@@ -40,7 +40,7 @@ controller can open a terminal on any worker.
   `apps/windows-worker` a tray companion over the control channel. They install
   and update the service and never host the engine, so quitting them stops no
   run.
-- **Queues (controller side built).** Allowed here (machine only, the ceiling) and one queue control
+- **Queues (controller side and machine CLI built).** Allowed here (machine only, the ceiling) and one queue control
   per project with three values, set from either side: Off, On (takes work sent
   to it) and Auto (its Monti worker also picks up ready tickets, the existing
   opt-in). The controller can set every queue on every machine, one cell, one
@@ -51,7 +51,14 @@ controller can open a terminal on any worker.
   machine (`node_id` null), a machine (`project_id` null) or everything, skipping
   cells the machine blocks or has not checked out. A node with no setting follows the
   project-wide Automatic pickup switch; Off stops new shared work but not follow-ups
-  sent to the node.
+  sent to the node. On the machine, every heartbeat reply carries its `queues`
+  (project, mode, state); `xenia worker status` lists them and `xenia worker queue
+  PROJECT off|on|auto` (or the panel, over the control channel's `queue` command)
+  sends a change with the next heartbeat as `queue_changes`, each carrying the cell's
+  `updated` time it was based on; the controller drops a change whose cell has changed
+  since, so a retried heartbeat never overwrites a newer edit. The controller applies
+  it within the same ceiling, records it as changed "On the machine", and the last
+  change from either side wins.
 - **Terminal.** Browser and worker both open WebSockets to the controller, which
   relays a PTY session. Off until allowed on the machine; Tailscale only; a
   sign-in no older than the terminal sign-in limit (a controller setting, 1 hour

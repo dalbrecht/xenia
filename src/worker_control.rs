@@ -1,4 +1,4 @@
-//! The worker's local control channel, for `xenia worker status|pause|resume|rescan|allow|block`
+//! The worker's local control channel, for `xenia worker status|pause|resume|rescan|allow|block|queue`
 //! and the desktop panel apps.
 //!
 //! On macOS and Linux it is a Unix socket, `control.sock` in the worker home, readable only by
@@ -25,6 +25,10 @@ pub struct Shared {
     reload: AtomicBool,
     status: Mutex<Value>,
     pause_file: Option<PathBuf>,
+    /// This machine's queues as the controller last reported them.
+    queues: Mutex<Vec<Value>>,
+    /// Queue changes made here that the controller has not acknowledged yet.
+    queue_changes: Mutex<Vec<Value>>,
 }
 
 #[derive(Clone, Default)]
@@ -74,6 +78,91 @@ impl Control {
         }
     }
 
+    /// Records the controller's view of this machine's queues, keeping changes made here that
+    /// are still on their way so the panel never flips back while one is in flight.
+    pub fn set_queues(&self, reported: &Value) {
+        let Some(list) = reported.as_array() else {
+            return;
+        };
+        let mut queues = list.clone();
+        if let Ok(pending) = self.0.queue_changes.lock() {
+            for change in pending.iter() {
+                if let Some(q) = queues
+                    .iter_mut()
+                    .find(|q| q["project_id"] == change["project_id"])
+                {
+                    q["mode"] = change["mode"].clone();
+                    q["pending"] = json!(true);
+                }
+            }
+        }
+        if let Ok(mut slot) = self.0.queues.lock() {
+            *slot = queues;
+        }
+    }
+    /// The queue changes to send with the next heartbeat; give them back with
+    /// `return_queue_changes` if it fails.
+    pub fn take_queue_changes(&self) -> Vec<Value> {
+        self.0
+            .queue_changes
+            .lock()
+            .map(|mut c| std::mem::take(&mut *c))
+            .unwrap_or_default()
+    }
+    pub fn return_queue_changes(&self, mut changes: Vec<Value>) {
+        if let Ok(mut pending) = self.0.queue_changes.lock() {
+            // A newer change for the same project, made while the heartbeat was out, wins.
+            changes.retain(|c| !pending.iter().any(|p| p["project_id"] == c["project_id"]));
+            changes.append(&mut pending);
+            *pending = changes;
+        }
+    }
+
+    /// `queue {project, mode}`: `project` is the name or ID the controller reported.
+    fn set_queue(&self, request: &Value) -> Value {
+        let Some(mode) = request["mode"]
+            .as_str()
+            .filter(|m| matches!(*m, "off" | "on" | "auto"))
+        else {
+            return json!({"ok": false, "error": "Choose a queue setting: off, on or auto"});
+        };
+        let wanted = request["project"].as_str().unwrap_or("");
+        let Ok(mut queues) = self.0.queues.lock() else {
+            return json!({"ok": false, "error": "The worker is busy; try again"});
+        };
+        if queues.is_empty() {
+            return json!({"ok": false, "error": "The controller has not sent this machine's queues yet; wait until it connects and try again"});
+        }
+        let Some(queue) = queues
+            .iter_mut()
+            .find(|q| q["project_id"] == wanted || q["name"] == wanted)
+        else {
+            let names: Vec<&str> = queues.iter().filter_map(|q| q["name"].as_str()).collect();
+            return json!({"ok": false, "error": format!("No project {wanted:?} on this controller; choose one of: {}", names.join(", "))});
+        };
+        match queue["state"].as_str() {
+            Some("blocked") => {
+                return json!({"ok": false, "error": format!("This machine blocks {}; allow it first with `xenia worker allow {}`", queue["name"].as_str().unwrap_or(wanted), queue["name"].as_str().unwrap_or(wanted))})
+            }
+            Some("not_checked_out") => {
+                return json!({"ok": false, "error": "This machine has no checkout of the project; assign it to this machine in the controller's Nodes screen first"})
+            }
+            _ => {}
+        }
+        queue["mode"] = json!(mode);
+        queue["pending"] = json!(true);
+        // `based_on` lets the controller drop this change if the cell changed since we saw it.
+        let change =
+            json!({"project_id": queue["project_id"], "mode": mode, "based_on": queue["updated"]});
+        let queue = queue.clone();
+        drop(queues);
+        if let Ok(mut pending) = self.0.queue_changes.lock() {
+            pending.retain(|c| c["project_id"] != change["project_id"]);
+            pending.push(change);
+        }
+        json!({"ok": true, "queue": queue, "message": "Saved; the controller shows it within a few seconds"})
+    }
+
     /// Answers one request.
     pub fn answer(&self, request: &Value) -> Value {
         let status = || {
@@ -87,6 +176,7 @@ impl Control {
                 status = json!({});
             }
             status["paused"] = json!(self.paused());
+            status["queues"] = json!(self.0.queues.lock().map(|q| q.clone()).unwrap_or_default());
             status["ok"] = json!(true);
             status
         };
@@ -104,8 +194,9 @@ impl Control {
                 self.0.reload.store(true, Ordering::SeqCst);
                 json!({"ok": true})
             }
+            Some("queue") => self.set_queue(request),
             _ => {
-                json!({"ok": false, "error": "Unknown command; use status, pause, resume, rescan or reload"})
+                json!({"ok": false, "error": "Unknown command; use status, pause, resume, rescan, reload or queue"})
             }
         }
     }
@@ -299,6 +390,37 @@ fn print_status(reply: &Value) {
         .unwrap_or_else(|| "every project".into());
     println!("Allowed:     {allowed}");
     println!("Version:     {}", text("version"));
+    let queues = reply["queues"].as_array().cloned().unwrap_or_default();
+    if !queues.is_empty() {
+        println!("Queues:");
+        for q in &queues {
+            println!(
+                "  {:<24} {}",
+                q["name"].as_str().unwrap_or("?"),
+                queue_label(q)
+            );
+        }
+    }
+}
+
+/// How one queue reads in `xenia worker status`.
+fn queue_label(queue: &Value) -> String {
+    match queue["state"].as_str() {
+        Some("blocked") => "blocked on this machine".into(),
+        Some("not_checked_out") => "not checked out here".into(),
+        _ => {
+            let mode = match queue["mode"].as_str() {
+                Some("off") => "Off",
+                Some("auto") => "Auto (picks up ready tickets)",
+                _ => "On",
+            };
+            if queue["pending"] == true {
+                format!("{mode}, sending to the controller")
+            } else {
+                mode.into()
+            }
+        }
+    }
 }
 
 /// Changes worker.json's allowed projects; an empty list means every project.
@@ -375,12 +497,28 @@ pub fn cli(args: &[String]) -> Result<(), String> {
             }
             Ok(())
         }
+        "queue" => {
+            let (Some(project), Some(mode)) = (args.get(1), args.get(2)) else {
+                return Err("Name a project and a setting, like `xenia worker queue monti auto` (off, on or auto)".into());
+            };
+            let reply = request(
+                &home,
+                json!({"command": "queue", "project": project, "mode": mode}),
+            )?;
+            println!(
+                "{}: {}. {}",
+                reply["queue"]["name"].as_str().unwrap_or(project),
+                queue_label(&reply["queue"]),
+                reply["message"].as_str().unwrap_or("")
+            );
+            Ok(())
+        }
         "--allow-help" | "help" | "-h" | "--help" => Err(USAGE.into()),
         _ => Err(USAGE.into()),
     }
 }
 
-pub const USAGE: &str = "Usage: xenia worker [status | pause | resume | rescan | allow PROJECT | block PROJECT]\nWith no command, runs the worker.";
+pub const USAGE: &str = "Usage: xenia worker [status | pause | resume | rescan | allow PROJECT | block PROJECT | queue PROJECT off|on|auto]\nWith no command, runs the worker.";
 
 #[cfg(test)]
 mod tests {
@@ -422,6 +560,66 @@ mod tests {
         assert!(!control.take_reload());
         let refused = control.answer(&json!({"command": "format-disk"}));
         assert_eq!(refused["ok"], false);
+    }
+
+    #[test]
+    fn should_queue_a_change_for_the_controller_and_keep_it_until_acknowledged() {
+        let control = Control::new(None);
+        let early =
+            control.answer(&json!({"command": "queue", "project": "monti", "mode": "auto"}));
+        assert!(
+            early["error"].as_str().unwrap().contains("not sent"),
+            "{early}"
+        );
+        control.set_queues(&json!([
+            {"project_id": "p1", "name": "monti", "mode": "on", "state": "ready", "updated": 5},
+            {"project_id": "p2", "name": "xenia", "mode": "on", "state": "blocked"},
+            {"project_id": "p3", "name": "jesinia", "mode": "on", "state": "not_checked_out"}
+        ]));
+        let reply =
+            control.answer(&json!({"command": "queue", "project": "monti", "mode": "auto"}));
+        assert_eq!(reply["queue"]["mode"], "auto", "{reply}");
+        assert_eq!(reply["queue"]["pending"], true);
+        let blocked = control.answer(&json!({"command": "queue", "project": "p2", "mode": "on"}));
+        assert!(blocked["error"]
+            .as_str()
+            .unwrap()
+            .contains("xenia worker allow xenia"));
+        let absent = control.answer(&json!({"command": "queue", "project": "p3", "mode": "on"}));
+        assert!(absent["error"].as_str().unwrap().contains("assign it"));
+        let unknown = control.answer(&json!({"command": "queue", "project": "nope", "mode": "on"}));
+        assert!(unknown["error"]
+            .as_str()
+            .unwrap()
+            .contains("monti, xenia, jesinia"));
+        let bad = control.answer(&json!({"command": "queue", "project": "monti", "mode": "maybe"}));
+        assert_eq!(bad["ok"], false);
+        // A stale report from before the change does not flip the panel back.
+        control.set_queues(
+            &json!([{"project_id": "p1", "name": "monti", "mode": "on", "state": "ready"}]),
+        );
+        assert_eq!(
+            control.answer(&json!({"command": "status"}))["queues"][0]["mode"],
+            "auto"
+        );
+        let sent = control.take_queue_changes();
+        assert_eq!(
+            sent,
+            vec![json!({"project_id": "p1", "mode": "auto", "based_on": 5})]
+        );
+        // The heartbeat failed while a newer change was made: the newer one wins.
+        control.answer(&json!({"command": "queue", "project": "monti", "mode": "off"}));
+        control.return_queue_changes(sent);
+        assert_eq!(
+            control.take_queue_changes(),
+            vec![json!({"project_id": "p1", "mode": "off", "based_on": null})]
+        );
+        control.set_queues(
+            &json!([{"project_id": "p1", "name": "monti", "mode": "off", "state": "ready"}]),
+        );
+        let status = control.answer(&json!({"command": "status"}));
+        assert_eq!(status["queues"][0]["pending"], Value::Null);
+        assert_eq!(queue_label(&status["queues"][0]), "Off");
     }
 
     #[test]

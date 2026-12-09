@@ -212,6 +212,10 @@ fn optional_text<'a>(v: &'a Value, key: &str) -> Result<Option<&'a str>> {
 /// project (`project_id` null), or everything (both null). Cells the machine blocks or has
 /// not checked out are skipped and listed, never forced.
 fn set(db: &Connection, v: &Value, at: i64) -> Result<Value> {
+    save(db, v, at, "controller")
+}
+
+fn save(db: &Connection, v: &Value, at: i64, by: &str) -> Result<Value> {
     let mode = v
         .get("mode")
         .and_then(Value::as_str)
@@ -248,8 +252,8 @@ fn set(db: &Connection, v: &Value, at: i64) -> Result<Value> {
                 continue;
             }
             tx.execute(
-                "INSERT INTO node_queues(node_id,project_id,mode,updated,updated_by) VALUES(?1,?2,?3,?4,'controller') ON CONFLICT(node_id,project_id) DO UPDATE SET mode=excluded.mode,updated=excluded.updated,updated_by=excluded.updated_by",
-                params![node.id, pid, mode.as_str(), at],
+                "INSERT INTO node_queues(node_id,project_id,mode,updated,updated_by) VALUES(?1,?2,?3,?4,?5) ON CONFLICT(node_id,project_id) DO UPDATE SET mode=excluded.mode,updated=excluded.updated,updated_by=excluded.updated_by",
+                params![node.id, pid, mode.as_str(), at, by],
             )
             .map_err(sql)?;
             changed += 1;
@@ -270,6 +274,82 @@ fn set(db: &Connection, v: &Value, at: i64) -> Result<Value> {
         });
     }
     Ok(json!({"ok": true, "changed": changed, "skipped": skipped}))
+}
+
+/// When the cell was last saved, or None if it never was.
+fn saved_at(db: &Connection, node_id: &str, project_id: &str) -> Result<Option<i64>> {
+    db.query_row(
+        "SELECT updated FROM node_queues WHERE node_id=?1 AND project_id=?2",
+        [node_id, project_id],
+        |r| r.get(0),
+    )
+    .optional()
+    .map_err(sql)
+}
+
+/// This machine's queues for its heartbeat reply, so its panel and `xenia worker status`
+/// show the same settings as the controller.
+pub fn for_node(db: &Connection, node_id: &str) -> Result<Value> {
+    let Some(node) = nodes(db)?.into_iter().find(|n| n.id == node_id) else {
+        return Ok(json!([]));
+    };
+    let mut stmt = db
+        .prepare("SELECT id,name FROM projects ORDER BY name,id")
+        .map_err(sql)?;
+    let projects: Vec<(String, String)> = stmt
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+        .map_err(sql)?
+        .collect::<std::result::Result<_, _>>()
+        .map_err(sql)?;
+    let mut out = Vec::new();
+    for (pid, name) in &projects {
+        out.push(json!({
+            "project_id": pid,
+            "name": name,
+            "mode": mode(db, node_id, pid)?.as_str(),
+            "state": blocked(&node, pid, name).unwrap_or("ready"),
+            "updated": saved_at(db, node_id, pid)?,
+        }));
+    }
+    Ok(json!(out))
+}
+
+/// Applies the queue changes a machine sent with its heartbeat (made in its panel or with
+/// `xenia worker queue`). The machine's own ceiling still holds: a project it blocks or has
+/// not checked out is refused. Returns one message per refused change.
+pub fn apply_from_machine(db: &Connection, node_id: &str, changes: &Value, at: i64) -> Vec<String> {
+    let Some(changes) = changes.as_array() else {
+        return Vec::new();
+    };
+    let mut refused = Vec::new();
+    for change in changes.iter().take(256) {
+        // Why: a missing project would mean "every project" to `save`; a machine names one.
+        if !change["project_id"].as_str().is_some_and(|p| !p.is_empty()) {
+            refused.push("A queue change from the machine named no project".into());
+            continue;
+        }
+        // Why: a change carries the cell's `updated` the machine saw when it was made. If the
+        // cell changed since (a newer edit on the controller, or this same change already
+        // applied before a lost reply), the retransmitted change is stale and is dropped.
+        let project_id = change["project_id"].as_str().unwrap_or("");
+        match saved_at(db, node_id, project_id) {
+            Ok(current) if json!(current) != change["based_on"] => continue,
+            Err(error) => {
+                refused.push(error);
+                continue;
+            }
+            Ok(_) => {}
+        }
+        let request = json!({
+            "node_id": node_id,
+            "project_id": change["project_id"],
+            "mode": change["mode"],
+        });
+        if let Err(error) = save(db, &request, at, "machine") {
+            refused.push(error);
+        }
+    }
+    refused
 }
 
 /// `POST /api/nodes/queues` reads the grid; `POST /api/nodes/queue` changes it.
@@ -472,5 +552,63 @@ mod tests {
         reset_project(&db, "p").unwrap();
         assert_eq!(mode(&db, "n1", "p").unwrap(), Mode::Off);
         assert_eq!(mode(&db, "n2", "p").unwrap(), Mode::On);
+    }
+
+    #[test]
+    fn a_machine_sets_its_own_queues_within_its_ceiling() {
+        let db = database();
+        let refused = apply_from_machine(
+            &db,
+            "n1",
+            &json!([
+                {"project_id":"p","mode":"auto","based_on":null},
+                {"project_id":"b","mode":"on","based_on":null},
+                {"project_id":null,"mode":"off","based_on":null},
+                {"project_id":"q","mode":"maybe","based_on":null}
+            ]),
+            1_000,
+        );
+        assert_eq!(refused.len(), 3, "{refused:?}");
+        assert!(refused[0].contains("allow it on the machine"));
+        assert_eq!(mode(&db, "n1", "p").unwrap(), Mode::Auto);
+        assert_eq!(
+            mode(&db, "n1", "q").unwrap(),
+            Mode::On,
+            "no project never means all"
+        );
+        assert_eq!(mode(&db, "n2", "p").unwrap(), Mode::On, "only its own node");
+        let grid = call(&db, "/api/nodes/queues", json!({})).unwrap();
+        assert_eq!(cell(&grid, "n1", "p")["updated_by"], "machine");
+        let mine = for_node(&db, "n1").unwrap();
+        assert_eq!(
+            mine[0],
+            json!({"project_id":"q","name":"monti","mode":"on","state":"ready","updated":null})
+        );
+        assert_eq!(mine[1]["state"], "blocked");
+        assert_eq!(mine[2]["mode"], "auto");
+        assert_eq!(mine[2]["updated"], 1_000);
+        assert_eq!(for_node(&db, "nobody").unwrap(), json!([]));
+        assert!(apply_from_machine(&db, "n1", &Value::Null, 1).is_empty());
+    }
+
+    #[test]
+    fn a_retransmitted_machine_change_never_overwrites_a_newer_edit() {
+        let db = database();
+        let change = json!([{"project_id":"p","mode":"auto","based_on":null}]);
+        assert!(apply_from_machine(&db, "n1", &change, 1_000).is_empty());
+        // The reply was lost; the operator turns it Off; then the same change arrives again.
+        call(
+            &db,
+            "/api/nodes/queue",
+            json!({"node_id":"n1","project_id":"p","mode":"off"}),
+        )
+        .unwrap();
+        assert!(apply_from_machine(&db, "n1", &change, 1_010).is_empty());
+        assert_eq!(mode(&db, "n1", "p").unwrap(), Mode::Off);
+        // A change made after seeing the operator's edit applies.
+        let seen = for_node(&db, "n1").unwrap()[2]["updated"].clone();
+        let newer = json!([{"project_id":"p","mode":"on","based_on":seen}]);
+        apply_from_machine(&db, "n1", &newer, 1_020);
+        assert_eq!(mode(&db, "n1", "p").unwrap(), Mode::On);
     }
 }
