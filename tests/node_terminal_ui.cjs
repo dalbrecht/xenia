@@ -41,8 +41,17 @@ const browserType=require('playwright')[process.env.XENIA_TEST_BROWSER||'chromiu
   await detail.getByLabel('Terminal sign-in limit').selectOption('86400');
   await detail.getByText('Terminal sign-in limit set to 1 day.').waitFor();
   if((await api('terminal/status',{node_id:'shell'})).sign_in_limit!==86400)throw Error('Sign-in limit not saved');
+  // Leaving the node while an open is in flight ends that session rather than attaching it to the next node.
+  let release;const held=new Promise(r=>release=r);
+  await page.route('**/api/terminal/open',async route=>{await held;await route.continue()});
+  await detail.getByRole('button',{name:'Open a new session'}).click();
+  const opened=page.waitForResponse(r=>r.url().endsWith('/api/terminal/open'));
+  await page.evaluate(()=>TerminalUI.leave());release();await opened;
+  const stillOpen=async()=>(await api('terminal/status',{node_id:'shell'})).open.length;
+  for(let i=0;i<100&&await stillOpen();i++)await new Promise(r=>setTimeout(r,100));
+  if(await stillOpen())throw Error('A session that opened after leaving the node was left running');
   if(errors.length)throw Error(errors.join('\n'));
-  console.log(`Node terminal: Tailscale sign-in, open, type, re-render, end, log and sign-in limit at ${width}px: PASS`);
+  console.log(`Node terminal: Tailscale sign-in, open, type, re-render, end, log, sign-in limit and leaving mid-open at ${width}px: PASS`);
  } finally {
   await browser?.close();fs.writeFileSync(path.join(root,'stop'),'');
   for(const p of procs.slice(1).reverse()){if(p.exitCode===null){const exited=new Promise(r=>p.once('exit',r));setTimeout(()=>p.kill(),30000).unref();await exited;}}

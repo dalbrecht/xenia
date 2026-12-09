@@ -2,7 +2,7 @@
 // The xterm.js element is created once and moved into each render, so the page's regular
 // re-renders never reset a running session.
 const TerminalUI = (() => {
-  let nodeId = null, status = null, statusError = '', actionError = '', note = '', busy = false, request = 0;
+  let nodeId = null, status = null, statusError = '', actionError = '', note = '', busy = false, request = 0, life = 0;
   let session = null, ended = null, after = 0, term = null, fit = null, host = null, loading = null;
   let pending = '', sending = false, startedAt = 0;
   const e = value => escapeHtml(value);
@@ -107,13 +107,18 @@ const TerminalUI = (() => {
   }
 
   async function openSession() {
+    // Why: a session that opens after the user left this node must not attach to the next one.
+    const node = nodeId, mine = life;
+    const abandoned = () => mine !== life || node !== nodeId;
     busy = true; actionError = ''; paint();
     try {
       await loadXterm();
+      if (abandoned()) return;
       ensureHost();
       paint();
       fit.fit();
-      const opened = await api('terminal/open', {node_id: nodeId, cols: term.cols, rows: term.rows});
+      const opened = await api('terminal/open', {node_id: node, cols: term.cols, rows: term.rows});
+      if (abandoned()) { api('terminal/end', {id: opened.id}).catch(() => {}); return; }
       term.reset();
       session = opened.id; ended = null; after = 0; pending = ''; startedAt = Math.floor(Date.now() / 1000);
       busy = false;
@@ -122,6 +127,7 @@ const TerminalUI = (() => {
       readLoop(session);
       refresh();
     } catch (error) {
+      if (abandoned()) return;
       busy = false;
       actionError = `The terminal did not open: ${error.message}`;
       refresh();
@@ -219,7 +225,7 @@ const TerminalUI = (() => {
   // Leaving the node ends this page's session, so it does not wait out the idle limit.
   function leave() {
     if (session && !ended) api('terminal/end', {id: session}).catch(() => {});
-    session = null; ended = null; actionError = ''; note = ''; nodeId = null; request++;
+    session = null; ended = null; actionError = ''; note = ''; nodeId = null; busy = false; request++; life++;
     if (term) term.reset();
   }
 
