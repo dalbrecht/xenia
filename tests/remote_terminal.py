@@ -6,7 +6,8 @@ and the metadata-only audit log."""
 import json, os, pathlib, socket, sqlite3, subprocess, tempfile, time, urllib.error, urllib.request
 
 windows = os.name == "nt"
-with tempfile.TemporaryDirectory(prefix="xrt-") as tmp:
+# Why: on Windows the controller's database can stay locked for a moment after it exits.
+with tempfile.TemporaryDirectory(prefix="xrt-", ignore_cleanup_errors=True) as tmp:
     root = pathlib.Path(tmp)
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
