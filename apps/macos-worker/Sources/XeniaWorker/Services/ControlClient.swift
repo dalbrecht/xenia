@@ -3,7 +3,7 @@ import Darwin
 import Foundation
 
 /// Talks to a running `xenia worker` over its private control socket
-/// (`~/.xenia-worker/control.sock`): status, pause, resume and rescan.
+/// (`~/.xenia-worker/control.sock`): status, pause, resume, rescan and queue.
 /// The worker may be this app's own engine or the background service.
 enum ControlClient {
     struct Failure: LocalizedError {
@@ -19,7 +19,7 @@ enum ControlClient {
     }
 
     /// Sends one command and returns the worker's reply. Blocking; call off the main thread.
-    static func request(_ command: String, path: String = socketPath()) throws -> [String: Any] {
+    static func request(_ command: String, fields: [String: String] = [:], path: String = socketPath()) throws -> [String: Any] {
         let fd = Darwin.socket(AF_UNIX, SOCK_STREAM, 0)
         guard fd >= 0 else { throw Failure(message: "Could not open a local socket.", notRunning: false) }
         defer { Darwin.close(fd) }
@@ -40,7 +40,9 @@ enum ControlClient {
         guard connected == 0 else {
             throw Failure(message: "No worker is running on this Mac.", notRunning: true)
         }
-        var line = try JSONSerialization.data(withJSONObject: ["command": command])
+        var body: [String: String] = fields
+        body["command"] = command
+        var line = try JSONSerialization.data(withJSONObject: body)
         line.append(0x0a)
         let sent = line.withUnsafeBytes { Darwin.write(fd, $0.baseAddress, $0.count) }
         guard sent == line.count else { throw Failure(message: "The worker did not take the request.", notRunning: false) }
@@ -91,6 +93,9 @@ enum ControlClient {
     }
     var node: String { reply["name"] as? String ?? reply["node"] as? String ?? "" }
     var controller: URL? { (reply["controller"] as? String).flatMap(URL.init(string:)) }
+    /// One row per project, as the controller last reported it: `project_id`, `name`,
+    /// `mode` (off, on, auto), `state` (ready, blocked, not_checked_out) and `pending`.
+    var queues: [[String: Any]] { reply["queues"] as? [[String: Any]] ?? [] }
     var allowed: String {
         let projects = (reply["policy"] as? [String: Any])?["projects"] as? [String] ?? []
         return projects.isEmpty ? "Every project" : projects.joined(separator: ", ")
@@ -106,17 +111,22 @@ enum ControlClient {
 
     func refresh() { send("status") }
 
-    func send(_ command: String) {
+    /// Sets this Mac's queue for one project; the worker passes it to the controller.
+    func setQueue(project: String, mode: String) {
+        send("queue", fields: ["project": project, "mode": mode])
+    }
+
+    func send(_ command: String, fields: [String: String] = [:]) {
         Task {
             let result: Result<[String: Any], Error> = await Task.detached {
-                Result { try ControlClient.request(command) }
+                Result { try ControlClient.request(command, fields: fields) }
             }.value
             switch result {
             case .success(let value):
                 // Why: only status, pause and resume answer with a status snapshot; a rescan
                 // acknowledgement must not replace the node, controller and pause state.
-                if command == "rescan" {
-                    message = value["message"] as? String ?? "Rescan started"
+                if command == "rescan" || command == "queue" {
+                    message = value["message"] as? String ?? (command == "rescan" ? "Rescan started" : "Saved")
                     refresh()
                     return
                 }
