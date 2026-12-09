@@ -4,14 +4,15 @@ from Task Scheduler, it connects to a controller as the adopted node, `service s
 
 Task Scheduler starts the worker without this script's environment, so it uses the real defaults:
 %USERPROFILE%\\.xenia-worker and %LOCALAPPDATA%\\Xenia\\worker-service. Meant for a disposable CI
-runner; it refuses to run where either already exists."""
+runner; it refuses to run where a pairing or a service already exists."""
 import json, os, pathlib, socket, subprocess, sys, tempfile, time, urllib.request
 
 if os.name != "nt":
     sys.exit("tests/windows_service.py needs Windows (Task Scheduler)")
 worker_home = pathlib.Path(os.environ["USERPROFILE"]) / ".xenia-worker"
 service_home = pathlib.Path(os.environ["LOCALAPPDATA"]) / "Xenia" / "worker-service"
-for existing in (worker_home, service_home):
+# Earlier CI steps leave the worker home's control.json behind; only a pairing or a service counts.
+for existing in (worker_home / "worker.json", worker_home / "credential", service_home):
     if existing.exists():
         sys.exit(f"{existing} exists; run this on a disposable machine only")
 
