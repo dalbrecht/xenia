@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Packages a release engine for the host updater (scripts/xenia-host.py):
 #   package-release.sh <tag> <target> <binary> <out-dir>
-# writes <out-dir>/xenia-<tag>-<target>.tar.gz holding one directory with `xenia`, the controller
+# writes <out-dir>/xenia-<tag>-<target>.tar.gz holding one directory with `xenia` (`xenia.exe` for a
+# Windows target, which `xenia service update` installs), the controller
 # launcher `run-controller.sh`, the updater `xenia-host.py`, LICENSE and a VERSION file. The engine
 # embeds the web app. The updater relies on this layout and updates itself from it.
 set -euo pipefail
@@ -18,8 +19,10 @@ name="xenia-${tag}-${target}"
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 mkdir -p "$stage/$name" "$out"
-cp "$binary" "$stage/$name/xenia"
-chmod 755 "$stage/$name/xenia"
+engine=xenia
+if [[ "$target" == *-windows-* ]]; then engine=xenia.exe; fi
+cp "$binary" "$stage/$name/$engine"
+chmod 755 "$stage/$name/$engine"
 cp "$root/LICENSE" "$stage/$name/LICENSE"
 cp "$root/scripts/run-controller.sh" "$stage/$name/run-controller.sh"
 chmod 755 "$stage/$name/run-controller.sh"

@@ -26,10 +26,19 @@ jobs:
         include:
           - target: aarch64-apple-darwin
             runner: macos-15
+            binary: target/release/xenia
           - target: x86_64-unknown-linux-gnu
             runner: ubuntu-24.04
+            binary: target/release/xenia
+          # `xenia service update` on Windows installs this one.
+          - target: x86_64-pc-windows-msvc
+            runner: windows-2022
+            binary: target/release/xenia.exe
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
     steps:
       # The released source is checked out at the root; packaging scripts and the updater come from
       # this workflow's own commit in .release-tooling/, so a backfill of an older tag still packages.
@@ -42,12 +51,12 @@ jobs:
       - run: rustup default stable
       - run: ./scripts/build-release.sh --locked
       - name: Package
-        run: .release-tooling/scripts/package-release.sh "${{ inputs.tag || 'v0.0.0-ci' }}" "${{ matrix.target }}" target/release/xenia dist
+        run: .release-tooling/scripts/package-release.sh "${{ inputs.tag || 'v0.0.0-ci' }}" "${{ matrix.target }}" "${{ matrix.binary }}" dist
       - name: Smoke test the packaged engine
         shell: bash
         run: |
-          tar -xzf dist/*.tar.gz -C "$RUNNER_TEMP"
-          "$RUNNER_TEMP"/xenia-*/xenia version
+          tar -xzf dist/*.tar.gz -C "$(cygpath -u "$RUNNER_TEMP" 2>/dev/null || echo "$RUNNER_TEMP")"
+          "$(cygpath -u "$RUNNER_TEMP" 2>/dev/null || echo "$RUNNER_TEMP")"/xenia-*/xenia version
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: xenia-${{ matrix.target }}

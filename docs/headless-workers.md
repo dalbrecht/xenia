@@ -140,7 +140,9 @@ answers; set `XENIA_WORKER_HOME` per worker.
 ## 4. Keep it running
 
 On a Mac, `python3 scripts/xenia-host.py install worker` runs the worker as a launch agent
-from a release and keeps it updated; see [host updates](host-updates.md). The recipes below
+from a release and keeps it updated; see [host updates](host-updates.md). On Windows,
+`xenia service install` does the same with Scheduled Tasks; see
+[Windows background service](#windows-background-service) below. The recipes below
 are for Linux or for running a build of your own.
 
 These are starting
@@ -178,6 +180,41 @@ with `ProgramArguments` of `/path/to/xenia` and `worker`, `PATH` under
 A LaunchAgent runs only while that user is logged in; on an unattended Mac mini
 turn on automatic login, or use the desktop [Xenia Worker app](desktop-workers.md),
 which already starts and stops the engine for you.
+
+### Windows background service
+
+On Windows, after pairing (`xenia pair SERVER`, or `xenia worker adopt` from the
+Xenia Worker app), run from PowerShell:
+
+```powershell
+xenia service install            # copies this engine and starts the worker in the background
+xenia service status
+xenia service update --check     # is a newer release available?
+xenia service update [--retry]   # what the hourly updater task runs
+xenia service uninstall          # removes the tasks; releases, settings and data stay
+```
+
+It needs no administrator rights. `install` copies the running engine to
+`%LOCALAPPDATA%\Xenia\worker-service\releases\<version>\xenia.exe` and creates two
+Scheduled Tasks for the signed-in user, both run through `conhost.exe --headless` so no
+console window appears: **Xenia Worker** starts at sign-in and restarts after a failure,
+and **Xenia Worker Updater** checks GitHub releases hourly. Because tasks do not inherit
+a terminal's environment, `install` records the stop file and, if `XENIA_PROJECTS_ROOT`
+is set, the projects root in `worker.json` (`stop_file`, `projects_root`); without one the
+worker uses `%USERPROFILE%\projects`.
+
+An update waits while a job is running, checks the download against the release's
+`SHA256SUMS`, drains the worker through its stop file, switches the task to the new engine
+and waits up to two minutes for it to answer on the control channel with the new version.
+If it does not, the worker goes back to the previous engine and that version is skipped
+until `xenia service update --retry`. `state.json` in the service folder records the
+current, previous and skipped versions and the last run.
+
+Not yet verified on a Windows machine: CI checks that Task Scheduler accepts both task
+definitions and runs the update logic against fakes; a real sign-in start, a restart
+after a crash and an update between two published Windows releases still need checking.
+Releases before the first one with an `x86_64-pc-windows-msvc` archive cannot be
+updated to, so install from that release or later.
 
 ## Security notes
 

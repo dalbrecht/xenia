@@ -50,6 +50,7 @@ mod provisioning;
 mod transport;
 mod worker_agents;
 mod worker_control;
+mod worker_service;
 
 const HTML: &str = include_str!("../web/index.html");
 const JS: &str = include_str!("../web/app.js");
@@ -2888,8 +2889,15 @@ fn worker() -> Result<(), String> {
     // The machine's ceiling: XENIA_CAPACITY, else worker.json policy.max_workers, else 1.
     let capacity = policy.max_workers;
     let root = env::var_os("XENIA_PROJECTS_ROOT")
+        .filter(|r| !r.is_empty())
         .map(PathBuf::from)
-        .or_else(|| env::var_os("HOME").map(|h| Path::new(&h).join("projects")))
+        .or_else(|| enrollment::saved_worker_path("projects_root"))
+        .or_else(|| {
+            env::var_os("HOME")
+                .or_else(|| env::var_os("USERPROFILE"))
+                .filter(|h| !h.is_empty())
+                .map(|h| Path::new(&h).join("projects"))
+        })
         .ok_or("Set XENIA_PROJECTS_ROOT")?;
     let outbox_path = env::var("XENIA_WORKER_DB").unwrap_or_else(|_| {
         database
@@ -2913,7 +2921,10 @@ fn worker() -> Result<(), String> {
         thread::spawn(move || send_outbox(o, u, t));
     }
     let instance_id = id();
-    let stop_file = env::var_os("XENIA_STOP_FILE").map(PathBuf::from);
+    let stop_file = env::var_os("XENIA_STOP_FILE")
+        .filter(|f| !f.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| enrollment::saved_worker_path("stop_file"));
     let metrics = host_metrics::spawn(&root);
     let inventory = machine_inventory::spawn(&root);
     let mut controller_inventory_hash: Option<String> = None;
@@ -3169,12 +3180,16 @@ fn main() {
             }
         }
         Some("pair") => enrollment::pair_cli(),
+        Some("service") => {
+            let rest: Vec<String> = env::args().skip(2).collect();
+            worker_service::cli(&rest)
+        }
         Some("agent-tool") => always_on::cli(),
         Some("version" | "--version" | "-V") => {
             println!("xenia {}", env!("CARGO_PKG_VERSION"));
             Ok(())
         }
-        _ => Err("Usage: xenia controller|worker [status|pause|resume|rescan|allow P|block P]|pair [SERVER]|version".into()),
+        _ => Err("Usage: xenia controller|worker [status|pause|resume|rescan|allow P|block P]|pair [SERVER]|service install|update|status|uninstall|version".into()),
     };
     if let Err(e) = result {
         eprintln!("{e}");
