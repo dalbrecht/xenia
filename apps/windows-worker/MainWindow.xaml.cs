@@ -63,6 +63,18 @@ public partial class MainWindow : Window
         try { var path=Path.Combine(directory,"config.json"); if(File.Exists(path) && JsonSerializer.Deserialize<Config>(File.ReadAllText(path)) is { } c) { Node.Text=c.Node;NodeName.Text=c.Name;Root.Text=c.Root;Capacity.Text=c.Capacity.ToString();Port.Text=c.Port.ToString();SshHost.Text=c.SshHost;RemotePort.Text=(c.RemotePort > 0 ? c.RemotePort : 8080).ToString();ControllerUrl.Text=c.ControllerUrl;AllowCodex.IsChecked=c.AllowCodex;AllowClaude.IsChecked=c.AllowClaude;AllowCheckout.IsChecked=c.AllowCheckout;AllowSetup.IsChecked=c.AllowSetup;AllowContainers.IsChecked=c.AllowContainers;AllowedProjects.Text=c.AllowedProjects;CodexInteractive.IsChecked=c.CodexInteractive;ClaudeInteractive.IsChecked=c.ClaudeInteractive; } Token.Password=Credentials.Load(); }
         catch(Exception e) { Status.Text="Cannot load settings: "+e.Message; }
     }
+    /// For the tray: whether this app started a worker, and the controls it offers.
+    public bool WorkerRunning => worker is not null;
+    public void RequestStop() => Stop();
+    public void StartFromTray() { if(worker is null) Start(); }
+    public void ShowSettings() { Show(); if(WindowState==WindowState.Minimized)WindowState=WindowState.Normal; Activate(); }
+    bool quitting;
+    /// Quits the app. A worker this app started finishes its runs first; a background worker keeps running.
+    public void Quit() {
+        if(pairing is not null){CancelPairing();ShowSettings();return;}
+        if(worker is not null){quitting=true;Stop();Status.Text="Stopping after active work finishes; the app quits once stopped.";return;}
+        quitting=true;Application.Current.Shutdown();
+    }
     void OnControllerUrlChanged(object sender, System.Windows.Controls.TextChangedEventArgs e) {if(LegacyConnection is not null)LegacyConnection.Visibility=string.IsNullOrWhiteSpace(ControllerUrl.Text)?Visibility.Visible:Visibility.Collapsed;}
     void OnStartStop(object sender, RoutedEventArgs e) { if(worker is null) Start(); else Stop(); }
     void Start() {
@@ -91,7 +103,7 @@ public partial class MainWindow : Window
         } catch(Exception e) {tunnelGeneration++;tunnelRetryScheduled=false;tunnelLifetime?.Cancel();tunnelLifetime?.Dispose();tunnelLifetime=null;tunnelArguments=null;if(tunnel is {HasExited:false})tunnel.Kill();tunnel?.Dispose();tunnel=null;Status.Text="Could not start: "+e.Message;}
     }
     void Stop() { if(worker is null || stopFile is null || stopping)return;try{File.WriteAllText(stopFile,"");stopping=true;StartStop.IsEnabled=false;Status.Text="Stopping after active work finishes…";}catch(Exception e){Status.Text="Could not request stop: "+e.Message;} }
-    void Finished(Process process) {tunnelGeneration++;tunnelRetryScheduled=false;tunnelLifetime?.Cancel();tunnelLifetime?.Dispose();tunnelLifetime=null;tunnelArguments=null;if(tunnel is {HasExited:false})tunnel.Kill();tunnel?.Dispose();tunnel=null;if(stopFile is not null)File.Delete(stopFile);var code=process.ExitCode;process.Dispose();worker=null;stopping=false;Settings.IsEnabled=true;RequestAccess.IsEnabled=true;StartStop.IsEnabled=true;StartStop.Content="Start worker";Status.Text=code==0?"Stopped":$"Worker exited ({code}); see worker.log.";}
+    void Finished(Process process) {tunnelGeneration++;tunnelRetryScheduled=false;tunnelLifetime?.Cancel();tunnelLifetime?.Dispose();tunnelLifetime=null;tunnelArguments=null;if(tunnel is {HasExited:false})tunnel.Kill();tunnel?.Dispose();tunnel=null;if(stopFile is not null)File.Delete(stopFile);var code=process.ExitCode;process.Dispose();worker=null;stopping=false;Settings.IsEnabled=true;RequestAccess.IsEnabled=true;StartStop.IsEnabled=true;StartStop.Content="Start worker";Status.Text=code==0?"Stopped":$"Worker exited ({code}); see worker.log.";if(quitting)Application.Current.Shutdown();}
     void CancelPairing() {try {if(pairStopFile is not null)File.WriteAllText(pairStopFile,"");RequestAccess.IsEnabled=false;PairingStatus.Text="Cancelling request…";}catch(Exception error){PairingStatus.Text="Could not cancel request: "+error.Message;}}
     static bool ValidControllerUrl(string value) => Uri.TryCreate(value,UriKind.Absolute,out var uri) && uri.Scheme == "https" && string.IsNullOrEmpty(uri.UserInfo) && uri.AbsolutePath == "/" && string.IsNullOrEmpty(uri.Query) && string.IsNullOrEmpty(uri.Fragment);
     async void OnRequestAccess(object sender, RoutedEventArgs e) {
@@ -123,5 +135,6 @@ public partial class MainWindow : Window
         finally {pairing=null;if(pairStopFile is not null)File.Delete(pairStopFile);pairStopFile=null;Settings.IsEnabled=true;StartStop.IsEnabled=true;RequestAccess.IsEnabled=true;RequestAccess.Content="Request access";}
     }
     void Log(string? line) {if(line is null)return;try{lock(directory)File.AppendAllText(Path.Combine(directory,"worker.log"),line+Environment.NewLine);}catch(IOException){}}
-    void OnClosing(object? sender, CancelEventArgs e) {if(pairing is not null){e.Cancel=true;CancelPairing();return;}if(worker is not null){e.Cancel=true;Stop();}}
+    // Why: the app lives in the notification area; closing this window only hides it. Quit is in the tray.
+    void OnClosing(object? sender, CancelEventArgs e) {if(quitting && worker is null)return;e.Cancel=true;Hide();}
 }

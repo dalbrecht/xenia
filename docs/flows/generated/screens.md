@@ -627,7 +627,10 @@ Used in flows:
 
 ![worker.panel on desktop](wireframes/worker.panel.desktop.svg)
 
-Files: none.
+Files:
+
+- macos: [apps/macos-worker/Sources/XeniaWorker/Views/WorkerPanel.swift](../../../apps/macos-worker/Sources/XeniaWorker/Views/WorkerPanel.swift)
+- windows: [apps/windows-worker/TrayPanel.xaml](../../../apps/windows-worker/TrayPanel.xaml)
 
 Screenshots: none.
 

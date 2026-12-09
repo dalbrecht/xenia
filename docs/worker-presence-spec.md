@@ -31,7 +31,7 @@ controller can open a terminal on any worker.
   `worker.json` (`policy`); environment variables still override. A pause is kept
   in a `paused` file, sent in the heartbeat and shown on the node page, and the
   node's Monti workers wait while it lasts.
-- **Panel apps (macOS first cut built).** The menu bar extra is a window-style panel over the
+- **Panel apps (macOS built; Windows tray built).** Windows: a NotifyIcon with a borderless flyout (`TrayPanel.xaml`) over the control channel's loopback port and secret (`ControlClient.cs`), the same controls as macOS minus service install, which comes with the Windows service and updater. Closing the settings window hides it; Quit is in the tray. The menu bar extra is a window-style panel over the
   control channel (`ControlClient.swift`): node, state icon (not running, unreachable,
   paused, idle, working), Allowed here, Pause or Resume, Rescan, Open controller,
   Settings and Quit. It works for the app's own engine and for a background service.
