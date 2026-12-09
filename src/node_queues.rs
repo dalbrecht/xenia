@@ -276,6 +276,17 @@ fn save(db: &Connection, v: &Value, at: i64, by: &str) -> Result<Value> {
     Ok(json!({"ok": true, "changed": changed, "skipped": skipped}))
 }
 
+/// When the cell was last saved, or None if it never was.
+fn saved_at(db: &Connection, node_id: &str, project_id: &str) -> Result<Option<i64>> {
+    db.query_row(
+        "SELECT updated FROM node_queues WHERE node_id=?1 AND project_id=?2",
+        [node_id, project_id],
+        |r| r.get(0),
+    )
+    .optional()
+    .map_err(sql)
+}
+
 /// This machine's queues for its heartbeat reply, so its panel and `xenia worker status`
 /// show the same settings as the controller.
 pub fn for_node(db: &Connection, node_id: &str) -> Result<Value> {
@@ -297,6 +308,7 @@ pub fn for_node(db: &Connection, node_id: &str) -> Result<Value> {
             "name": name,
             "mode": mode(db, node_id, pid)?.as_str(),
             "state": blocked(&node, pid, name).unwrap_or("ready"),
+            "updated": saved_at(db, node_id, pid)?,
         }));
     }
     Ok(json!(out))
@@ -315,6 +327,18 @@ pub fn apply_from_machine(db: &Connection, node_id: &str, changes: &Value, at: i
         if !change["project_id"].as_str().is_some_and(|p| !p.is_empty()) {
             refused.push("A queue change from the machine named no project".into());
             continue;
+        }
+        // Why: a change carries the cell's `updated` the machine saw when it was made. If the
+        // cell changed since (a newer edit on the controller, or this same change already
+        // applied before a lost reply), the retransmitted change is stale and is dropped.
+        let project_id = change["project_id"].as_str().unwrap_or("");
+        match saved_at(db, node_id, project_id) {
+            Ok(current) if json!(current) != change["based_on"] => continue,
+            Err(error) => {
+                refused.push(error);
+                continue;
+            }
+            Ok(_) => {}
         }
         let request = json!({
             "node_id": node_id,
@@ -537,10 +561,10 @@ mod tests {
             &db,
             "n1",
             &json!([
-                {"project_id":"p","mode":"auto"},
-                {"project_id":"b","mode":"on"},
-                {"project_id":null,"mode":"off"},
-                {"project_id":"p","mode":"maybe"}
+                {"project_id":"p","mode":"auto","based_on":null},
+                {"project_id":"b","mode":"on","based_on":null},
+                {"project_id":null,"mode":"off","based_on":null},
+                {"project_id":"q","mode":"maybe","based_on":null}
             ]),
             1_000,
         );
@@ -558,11 +582,33 @@ mod tests {
         let mine = for_node(&db, "n1").unwrap();
         assert_eq!(
             mine[0],
-            json!({"project_id":"q","name":"monti","mode":"on","state":"ready"})
+            json!({"project_id":"q","name":"monti","mode":"on","state":"ready","updated":null})
         );
         assert_eq!(mine[1]["state"], "blocked");
         assert_eq!(mine[2]["mode"], "auto");
+        assert_eq!(mine[2]["updated"], 1_000);
         assert_eq!(for_node(&db, "nobody").unwrap(), json!([]));
         assert!(apply_from_machine(&db, "n1", &Value::Null, 1).is_empty());
+    }
+
+    #[test]
+    fn a_retransmitted_machine_change_never_overwrites_a_newer_edit() {
+        let db = database();
+        let change = json!([{"project_id":"p","mode":"auto","based_on":null}]);
+        assert!(apply_from_machine(&db, "n1", &change, 1_000).is_empty());
+        // The reply was lost; the operator turns it Off; then the same change arrives again.
+        call(
+            &db,
+            "/api/nodes/queue",
+            json!({"node_id":"n1","project_id":"p","mode":"off"}),
+        )
+        .unwrap();
+        assert!(apply_from_machine(&db, "n1", &change, 1_010).is_empty());
+        assert_eq!(mode(&db, "n1", "p").unwrap(), Mode::Off);
+        // A change made after seeing the operator's edit applies.
+        let seen = for_node(&db, "n1").unwrap()[2]["updated"].clone();
+        let newer = json!([{"project_id":"p","mode":"on","based_on":seen}]);
+        apply_from_machine(&db, "n1", &newer, 1_020);
+        assert_eq!(mode(&db, "n1", "p").unwrap(), Mode::On);
     }
 }

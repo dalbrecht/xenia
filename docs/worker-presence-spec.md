@@ -49,7 +49,9 @@ controller can open a terminal on any worker.
   sent to the node. On the machine, every heartbeat reply carries its `queues`
   (project, mode, state); `xenia worker status` lists them and `xenia worker queue
   PROJECT off|on|auto` (or the panel, over the control channel's `queue` command)
-  sends a change with the next heartbeat as `queue_changes`. The controller applies
+  sends a change with the next heartbeat as `queue_changes`, each carrying the cell's
+  `updated` time it was based on; the controller drops a change whose cell has changed
+  since, so a retried heartbeat never overwrites a newer edit. The controller applies
   it within the same ceiling, records it as changed "On the machine", and the last
   change from either side wins.
 - **Terminal.** Browser and worker both open WebSockets to the controller, which

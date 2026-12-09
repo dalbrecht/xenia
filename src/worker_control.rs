@@ -151,7 +151,9 @@ impl Control {
         }
         queue["mode"] = json!(mode);
         queue["pending"] = json!(true);
-        let change = json!({"project_id": queue["project_id"], "mode": mode});
+        // `based_on` lets the controller drop this change if the cell changed since we saw it.
+        let change =
+            json!({"project_id": queue["project_id"], "mode": mode, "based_on": queue["updated"]});
         let queue = queue.clone();
         drop(queues);
         if let Ok(mut pending) = self.0.queue_changes.lock() {
@@ -570,7 +572,7 @@ mod tests {
             "{early}"
         );
         control.set_queues(&json!([
-            {"project_id": "p1", "name": "monti", "mode": "on", "state": "ready"},
+            {"project_id": "p1", "name": "monti", "mode": "on", "state": "ready", "updated": 5},
             {"project_id": "p2", "name": "xenia", "mode": "on", "state": "blocked"},
             {"project_id": "p3", "name": "jesinia", "mode": "on", "state": "not_checked_out"}
         ]));
@@ -601,13 +603,16 @@ mod tests {
             "auto"
         );
         let sent = control.take_queue_changes();
-        assert_eq!(sent, vec![json!({"project_id": "p1", "mode": "auto"})]);
+        assert_eq!(
+            sent,
+            vec![json!({"project_id": "p1", "mode": "auto", "based_on": 5})]
+        );
         // The heartbeat failed while a newer change was made: the newer one wins.
         control.answer(&json!({"command": "queue", "project": "monti", "mode": "off"}));
         control.return_queue_changes(sent);
         assert_eq!(
             control.take_queue_changes(),
-            vec![json!({"project_id": "p1", "mode": "off"})]
+            vec![json!({"project_id": "p1", "mode": "off", "based_on": null})]
         );
         control.set_queues(
             &json!([{"project_id": "p1", "name": "monti", "mode": "off", "state": "ready"}]),
