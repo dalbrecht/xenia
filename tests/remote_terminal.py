@@ -84,6 +84,10 @@ with tempfile.TemporaryDirectory(prefix="xrt-") as tmp:
             assert code == 200, opened
             return opened["id"]
 
+        def write(session, data):
+            code, out = call("terminal/write", {"id": session, "data": data}, browser, tailnet)
+            assert code == 200, out
+
         def read_until(session, *texts, after=0):
             seen = ""
             deadline = time.time() + 40
@@ -92,13 +96,12 @@ with tempfile.TemporaryDirectory(prefix="xrt-") as tmp:
                 assert code == 200, out
                 seen += out["data"]
                 after = out["next"]
+                # Windows' ConPTY asks where the cursor is and waits; a browser's terminal answers.
+                for _ in range(out["data"].count("\x1b[6n")):
+                    write(session, "\x1b[1;1R")
                 if all(t in seen for t in texts) or out["ended"]:
                     return seen, after, out["ended"]
             raise AssertionError(f"{texts!r} never appeared in {seen!r}")
-
-        def write(session, data):
-            code, out = call("terminal/write", {"id": session, "data": data}, browser, tailnet)
-            assert code == 200, out
 
         first = open_session()
         if windows:
