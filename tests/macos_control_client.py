@@ -1,4 +1,4 @@
-"""The macOS panel's control client against a real worker: status, pause, resume, rescan, not running."""
+"""The macOS panel's control client against a real worker: status, pause, resume, rescan, queue, not running."""
 import json, os, pathlib, socket, subprocess, tempfile, time, urllib.request
 
 with tempfile.TemporaryDirectory(prefix="xmc-") as tmp:
@@ -37,8 +37,8 @@ with tempfile.TemporaryDirectory(prefix="xmc-") as tmp:
 
     probe_env = {k: v for k, v in os.environ.items() if not k.startswith("XENIA_")} | {"XENIA_WORKER_HOME": str(home)}
 
-    def ask(command):
-        return subprocess.run([str(probe), command], env=probe_env, capture_output=True, text=True, timeout=30)
+    def ask(command, *fields):
+        return subprocess.run([str(probe), command, *fields], env=probe_env, capture_output=True, text=True, timeout=30)
 
     def node():
         return next(n for n in request("workspace", {"mode": "nodes"})["nodes"] if n["id"] == "mac")
@@ -61,9 +61,24 @@ with tempfile.TemporaryDirectory(prefix="xmc-") as tmp:
         assert json.loads(ask("resume").stdout)["paused"] is False
         until(lambda: node()["paused"] == 0)
         assert "Rescan" in json.loads(ask("rescan").stdout)["message"]
+        # One Off / On / Auto control per project, sent to the controller by the worker.
+        checkout = root / "projects" / "monti" / "app"
+        checkout.mkdir(parents=True)
+        git = {"cwd": checkout, "check": True, "capture_output": True}
+        subprocess.run(["git", "init", "-q"], **git)
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "--allow-empty", "-m", "init"], **git)
+        monti = request("projects", {"name": "monti", "repository": "app"})["id"]
+        until(lambda: any(q["project_id"] == monti and q["state"] == "ready" for q in json.loads(ask("status").stdout).get("queues", [])))
+        queued = json.loads(ask("queue", f"project={monti}", "mode=auto").stdout)
+        assert queued["queue"]["mode"] == "auto" and queued["queue"]["pending"] is True, queued
+        def cell():
+            return next(c for c in request("nodes/queues", {})["cells"] if c["node_id"] == "mac" and c["project_id"] == monti)
+        until(lambda: cell()["mode"] == "auto" and cell()["updated_by"] == "machine")
+        bad = ask("queue", f"project={monti}", "mode=maybe")
+        assert bad.returncode == 2 and "off, on or auto" in bad.stdout, bad
         refused = ask("format-disk")
         assert refused.returncode == 2 and "Unknown command" in refused.stdout, refused
-        print("macOS panel control client: status, pause, resume, rescan, refusal and not running: PASS")
+        print("macOS panel control client: status, pause, resume, rescan, queue, refusal and not running: PASS")
     finally:
         (root / "stop").touch()
         for proc in reversed(procs[1:]):

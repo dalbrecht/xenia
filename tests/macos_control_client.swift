@@ -3,9 +3,16 @@ import Foundation
 
 @main struct ControlProbe {
     static func main() {
-        let command = CommandLine.arguments.dropFirst().first ?? "status"
+        let arguments = Array(CommandLine.arguments.dropFirst())
+        let command = arguments.first ?? "status"
+        // Optional key=value pairs after the command, such as `queue project=monti mode=auto`.
+        var fields: [String: String] = [:]
+        for pair in arguments.dropFirst() {
+            let parts = pair.split(separator: "=", maxSplits: 1).map(String.init)
+            if parts.count == 2 { fields[parts[0]] = parts[1] }
+        }
         do {
-            let reply = try ControlClient.request(command)
+            let reply = try ControlClient.request(command, fields: fields)
             let data = try JSONSerialization.data(withJSONObject: reply)
             print(String(data: data, encoding: .utf8) ?? "{}")
         } catch let failure as ControlClient.Failure {
