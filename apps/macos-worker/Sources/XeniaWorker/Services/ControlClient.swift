@@ -113,9 +113,15 @@ enum ControlClient {
             }.value
             switch result {
             case .success(let value):
+                // Why: only status, pause and resume answer with a status snapshot; a rescan
+                // acknowledgement must not replace the node, controller and pause state.
+                if command == "rescan" {
+                    message = value["message"] as? String ?? "Rescan started"
+                    refresh()
+                    return
+                }
                 reply = value
-                if command == "rescan" { message = value["message"] as? String ?? "Rescan started" }
-                else if command != "status" { message = "" }
+                if command != "status" { message = "" }
                 if value["paused"] as? Bool == true { state = .paused }
                 else if value["connected"] as? Bool == false { state = .unreachable }
                 else if let running = value["running"] as? Int, running > 0 { state = .working(running) }
