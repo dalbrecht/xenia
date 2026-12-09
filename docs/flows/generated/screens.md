@@ -635,7 +635,9 @@ Used in flows:
 Files:
 
 - macos: [apps/macos-worker/Sources/XeniaWorker/Views/WorkerPanel.swift](../../../apps/macos-worker/Sources/XeniaWorker/Views/WorkerPanel.swift)
+- macos: [apps/macos-worker/Sources/XeniaWorker/App/XeniaWorkerApp.swift](../../../apps/macos-worker/Sources/XeniaWorker/App/XeniaWorkerApp.swift)
 - windows: [apps/windows-worker/TrayPanel.xaml](../../../apps/windows-worker/TrayPanel.xaml)
+- windows: [apps/windows-worker/App.xaml.cs](../../../apps/windows-worker/App.xaml.cs)
 
 Screenshots: none.
 

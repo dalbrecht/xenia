@@ -418,8 +418,10 @@ screens:
       - service-installing
       - service-install-failed
     files:
-      macos: [apps/macos-worker/Sources/XeniaWorker/Views/WorkerPanel.swift]
-      windows: [apps/windows-worker/TrayPanel.xaml]
+      macos:
+        - apps/macos-worker/Sources/XeniaWorker/Views/WorkerPanel.swift
+        - apps/macos-worker/Sources/XeniaWorker/App/XeniaWorkerApp.swift
+      windows: [apps/windows-worker/TrayPanel.xaml, apps/windows-worker/App.xaml.cs]
     layout:
       - {region: identity, kind: header, label: Node name and status}
       - {region: pause, kind: action, label: Pause or Resume}
@@ -477,7 +479,7 @@ screens:
         kind: section
         label: Projects this machine allows
         status: proposed
-      - {region: remote-terminal, kind: field, label: Allow remote terminal, status: proposed}
+      - {region: remote-terminal, kind: field, label: Allow remote terminal}
       - region: service
         kind: section
         label: Background worker service

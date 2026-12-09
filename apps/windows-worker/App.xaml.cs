@@ -30,9 +30,11 @@ public partial class App : Application
     /// Left click opens the flyout; right click gives Pause or Resume, Open controller, Settings and Quit.
     static Forms.NotifyIcon CreateTrayIcon(MainWindow main, TrayPanel panel)
     {
+        var plain = (Environment.ProcessPath is { } path ? System.Drawing.Icon.ExtractAssociatedIcon(path) : null) ?? System.Drawing.SystemIcons.Application;
+        var ringed = WithTerminalRing(plain);
         var icon = new Forms.NotifyIcon
         {
-            Icon = Environment.ProcessPath is { } path ? System.Drawing.Icon.ExtractAssociatedIcon(path) : System.Drawing.SystemIcons.Application,
+            Icon = plain,
             Text = "Xenia Worker",
             Visible = true,
         };
@@ -61,9 +63,36 @@ public partial class App : Application
             // NotifyIcon text is limited to 63 characters.
             var text = "Xenia Worker: " + panel.SummaryText;
             icon.Text = text.Length > 63 ? text[..63] : text;
+            // Why: an orange ring while a remote terminal is open, so someone at this PC can see it.
+            var wanted = panel.OpenTerminals > 0 ? ringed : plain;
+            if (!ReferenceEquals(icon.Icon, wanted)) icon.Icon = wanted;
         };
         return icon;
     }
+
+    /// The tray icon with an orange ring (Airframe `terminal-ring`) drawn around it.
+    static System.Drawing.Icon WithTerminalRing(System.Drawing.Icon plain)
+    {
+        var color = (System.Windows.Media.Color)Current.FindResource("DesignTerminalRing");
+        var size = Forms.SystemInformation.SmallIconSize;
+        using var bitmap = new System.Drawing.Bitmap(size.Width, size.Height);
+        using (var graphics = System.Drawing.Graphics.FromImage(bitmap))
+        {
+            graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            var inset = Math.Max(2, size.Width / 8);
+            graphics.DrawIcon(plain, new System.Drawing.Rectangle(inset, inset, size.Width - 2 * inset, size.Height - 2 * inset));
+            using var pen = new System.Drawing.Pen(System.Drawing.Color.FromArgb(color.A, color.R, color.G, color.B), Math.Max(2, size.Width / 10));
+            var half = pen.Width / 2;
+            graphics.DrawEllipse(pen, half, half, size.Width - pen.Width, size.Height - pen.Width);
+        }
+        // Why: Icon.FromHandle does not own the HICON; cloning gives an icon that does, so the handle is freed.
+        var handle = bitmap.GetHicon();
+        try { using var borrowed = System.Drawing.Icon.FromHandle(handle); return (System.Drawing.Icon)borrowed.Clone(); }
+        finally { DestroyIcon(handle); }
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool DestroyIcon(IntPtr handle);
 
     protected override void OnExit(ExitEventArgs e)
     {

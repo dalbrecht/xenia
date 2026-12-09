@@ -16,6 +16,11 @@ xenia worker status          # "Terminal: allowed, 1 open"
 
 `XENIA_ALLOW_TERMINAL=1` does the same for one run. The controller cannot turn it on.
 
+In the Mac and Windows worker apps it is **Allow remote terminal** under Settings > Local
+permissions, off by default; installing the background worker saves it into the worker's policy.
+While a session is open the menu bar or tray icon gets an orange ring and the panel shows
+"Remote terminal open" with **End**, which ends every session on that machine.
+
 ## Who can open one
 
 A browser can open a terminal only when all of these hold:
@@ -74,4 +79,5 @@ exited}` sends what the shell printed.
 `python3 tests/remote_terminal.py` runs a real controller, worker and shell on Linux, macOS and
 Windows CI; `tests/node_terminal_ui.cjs` opens, types in and ends a session from the node page's
 Terminal tab in Chromium and WebKit at phone and desktop widths. Not yet verified: a session
-through a real `tailscale serve`, and the ring on the menu bar and tray icons.
+through a real `tailscale serve`, and the ring and banner in the Mac and Windows apps (CI compiles
+them; nobody has looked at them on a real desktop yet).

@@ -1694,5 +1694,25 @@
         ]
       }
     }
+  },
+  "swatchd9661f": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.639969,
+        0.163738,
+        47.034919
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "emit": [
+          "css",
+          "json"
+        ]
+      }
+    }
   }
 }

@@ -18,6 +18,18 @@ struct WorkerPanel: View {
                     Text(presence.summary).font(.caption).foregroundStyle(.secondary)
                 }
             }
+            if !presence.terminals.isEmpty {
+                HStack(spacing: 8) {
+                    Image(systemName: "terminal").foregroundStyle(DesignTokens.terminalRing)
+                    Text(presence.terminals.count == 1 ? "Remote terminal open" : "\(presence.terminals.count) remote terminals open")
+                        .font(.caption.weight(.semibold))
+                    Spacer()
+                    Button("End") { presence.send("end_terminal") }
+                        .help("Ends every remote terminal session on this Mac now.")
+                }
+                .padding(8)
+                .overlay(RoundedRectangle(cornerRadius: 6).stroke(DesignTokens.terminalRing, lineWidth: 1))
+            }
             if presence.state != .notRunning {
                 LabeledContent("Allowed here", value: presence.allowed).font(.caption)
                 if let controller = presence.controller {

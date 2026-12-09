@@ -3,7 +3,7 @@ import Darwin
 import Foundation
 
 /// Talks to a running `xenia worker` over its private control socket
-/// (`~/.xenia-worker/control.sock`): status, pause, resume, rescan and queue.
+/// (`~/.xenia-worker/control.sock`): status, pause, resume, rescan, queue and end_terminal.
 /// The worker may be this app's own engine or the background service.
 enum ControlClient {
     struct Failure: LocalizedError {
@@ -96,6 +96,8 @@ enum ControlClient {
     /// One row per project, as the controller last reported it: `project_id`, `name`,
     /// `mode` (off, on, auto), `state` (ready, blocked, not_checked_out) and `pending`.
     var queues: [[String: Any]] { reply["queues"] as? [[String: Any]] ?? [] }
+    /// Remote terminal sessions open on this machine right now; the icon gets an orange ring while any is.
+    var terminals: [[String: Any]] { reply["terminals"] as? [[String: Any]] ?? [] }
     var allowed: String {
         let projects = (reply["policy"] as? [String: Any])?["projects"] as? [String] ?? []
         return projects.isEmpty ? "Every project" : projects.joined(separator: ", ")
@@ -125,8 +127,8 @@ enum ControlClient {
             case .success(let value):
                 // Why: only status, pause and resume answer with a status snapshot; a rescan
                 // acknowledgement must not replace the node, controller and pause state.
-                if command == "rescan" || command == "queue" {
-                    message = value["message"] as? String ?? (command == "rescan" ? "Rescan started" : "Saved")
+                if command == "rescan" || command == "queue" || command == "end_terminal" {
+                    message = value["message"] as? String ?? (command == "rescan" ? "Rescan started" : command == "end_terminal" ? "Remote terminal ended" : "Saved")
                     refresh()
                     return
                 }

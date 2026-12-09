@@ -148,10 +148,10 @@ Latest amendment 2026-12-08: Waiting workers show their code and are approved wi
 ### Remote terminal
 
 - Web controller: The node page's Terminal tab shows a session bar (open, how long, ends after 30 min idle, Open terminal or End session, and other sessions on the machine with End), the dark terminal screen, an Access section that either says why the session is allowed or lists each missing step with what to do (allow it on the machine; sign in with Tailscale again) and holds the Terminal sign-in limit select (1 hour, 1 day, 7 days, 30 days, 90 days, No limit), and a Session log of who, when, how long and how each ended. Never a dead button: Open terminal is disabled only while a step is listed.
-- macOS worker: Allow remote terminal is a setting in the worker app, off by default. While a session is open the menu bar icon gets an orange ring and the panel shows a banner with End.
-- Windows worker: Same as macOS, with the ring on the tray icon.
+- macOS worker: Allow remote terminal is a toggle in Settings > Local permissions, off by default, saved into the background worker's policy on install. While a session is open the menu bar icon is redrawn with an orange ring (terminal-ring token; the menu bar drops SwiftUI overlays) and the panel shows a banner, Remote terminal open (or N open), with End, which ends every session on this Mac.
+- Windows worker: Same as macOS: Allow remote terminal checkbox in Settings, orange ring drawn onto the notification-area icon, and the flyout banner with End.
 
-Latest amendment 2026-12-09: Web Terminal tab built: session bar, screen, Access steps with the sign-in limit select, Session log; relay is long-polled HTTPS, not WebSockets
+Latest amendment 2026-12-09: Mac and Windows apps built: Allow remote terminal setting, orange icon ring and panel banner with End
 
 ### Worker panel
 

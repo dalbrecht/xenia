@@ -98,6 +98,7 @@ import Foundation
             "XENIA_ALLOW_PROJECT_CHECKOUT": defaults.bool(forKey: "allowCheckout") ? "1" : "0",
             "XENIA_ALLOW_SETUP_SCRIPTS": defaults.bool(forKey: "allowSetup") ? "1" : "0",
             "XENIA_ALLOW_CONTAINERS": defaults.bool(forKey: "allowContainers") ? "1" : "0",
+            "XENIA_ALLOW_TERMINAL": defaults.bool(forKey: "allowTerminal") ? "1" : "0",
             "XENIA_ALLOWED_PROJECTS": defaults.string(forKey: "allowedProjects") ?? "",
             "XENIA_CAPACITY": String(max(1, defaults.integer(forKey: "capacity"))),
         ]

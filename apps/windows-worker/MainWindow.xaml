@@ -19,6 +19,7 @@
       <CheckBox x:Name="AllowCheckout" Content="Allow automatic project checkouts" Margin="0,0,0,6"/>
       <CheckBox x:Name="AllowSetup" Content="Allow repository setup scripts" Margin="0,0,0,6"/>
       <CheckBox x:Name="AllowContainers" Content="Allow Docker environments and services" Margin="0,0,0,6"/>
+      <CheckBox x:Name="AllowTerminal" Content="Allow remote terminal" Margin="0,0,0,6" ToolTip="Lets someone signed in to the controller through Tailscale open a shell on this PC as you. Off by default."/>
       <TextBlock Text="Allowed project directories (comma-separated; blank allows all)" TextWrapping="Wrap"/>
       <TextBox x:Name="AllowedProjects" Margin="0,3,0,10"/>
       <TextBlock Text="The controller cannot raise these local permissions or concurrency limit. Agent file and network access still follow its runner and OS settings." Foreground="Gray" TextWrapping="Wrap" Margin="0,0,0,10"/>

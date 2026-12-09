@@ -4,6 +4,13 @@
   <StackPanel Margin="16">
     <TextBlock x:Name="NodeName" Text="Xenia Worker" FontWeight="Bold" FontSize="14"/>
     <TextBlock x:Name="Summary" Text="No worker is running on this PC" Foreground="Gray" TextWrapping="Wrap" Margin="0,2,0,8"/>
+    <!-- Why: someone at this PC must see, and be able to end, a remote shell running as them. -->
+    <Border x:Name="TerminalBanner" Visibility="Collapsed" BorderBrush="{StaticResource DesignTerminalRingBrush}" BorderThickness="1" CornerRadius="6" Padding="8" Margin="0,0,0,8">
+      <DockPanel>
+        <Button Content="End" DockPanel.Dock="Right" Padding="10,2" Click="OnEndTerminal" ToolTip="Ends every remote terminal session on this PC now."/>
+        <TextBlock x:Name="TerminalText" Text="Remote terminal open" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{StaticResource DesignTerminalRingBrush}"/>
+      </DockPanel>
+    </Border>
     <StackPanel x:Name="Details" Visibility="Collapsed">
       <TextBlock x:Name="Allowed" TextWrapping="Wrap"/>
       <TextBlock x:Name="ControllerHost" TextWrapping="Wrap" Margin="0,2,0,0"/>

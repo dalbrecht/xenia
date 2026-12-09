@@ -85,6 +85,9 @@ public partial class TrayPanel : Window
     string Text(string key) => reply[key] is JsonValue value && value.TryGetValue<string>(out var text) ? text : "";
     bool Flag(string key) => reply[key] is JsonValue value && value.TryGetValue<bool>(out var flag) && flag;
 
+    /// Remote terminal sessions open on this PC right now; the tray icon gets an orange ring while any is.
+    public int OpenTerminals => (reply["terminals"] as JsonArray)?.Count ?? 0;
+
     public Uri? Controller => Uri.TryCreate(Text("controller"), UriKind.Absolute, out var uri) ? uri : null;
 
     /// Shows the flyout above the notification area, at the bottom right of the work area.
@@ -115,10 +118,10 @@ public partial class TrayPanel : Window
         try
         {
             var answer = await Task.Run(() => ControlClient.Request(command, fields));
-            if (command is "rescan" or "queue")
+            if (command is "rescan" or "queue" or "end_terminal")
             {
                 // Why: these answer with an acknowledgement, not a status snapshot.
-                ShowMessage(answer["message"]?.GetValue<string>() ?? "Saved");
+                ShowMessage(answer["message"]?.GetValue<string>() ?? (command == "end_terminal" ? "Remote terminal ended" : "Saved"));
                 Refresh();
                 return;
             }
@@ -158,6 +161,8 @@ public partial class TrayPanel : Window
         NodeName.Text = Text("name") is { Length: > 0 } name ? name : Text("node") is { Length: > 0 } node ? node : "Xenia Worker";
         Summary.Text = SummaryText;
         Details.Visibility = running ? Visibility.Visible : Visibility.Collapsed;
+        TerminalBanner.Visibility = OpenTerminals > 0 ? Visibility.Visible : Visibility.Collapsed;
+        TerminalText.Text = OpenTerminals == 1 ? "Remote terminal open" : $"{OpenTerminals} remote terminals open";
         StartAppWorker.Content = main.WorkerRunning ? "Stop worker" : "Start worker";
         // Why: with the service installed, a second worker started by the app would be the same machine twice.
         AppWorker.Visibility = running || serviceVersion is not null ? Visibility.Collapsed : Visibility.Visible;
@@ -217,6 +222,7 @@ public partial class TrayPanel : Window
 
     void OnPauseResume(object sender, RoutedEventArgs e) => Send(State == WorkerState.Paused ? "resume" : "pause");
     void OnRescan(object sender, RoutedEventArgs e) => Send("rescan");
+    void OnEndTerminal(object sender, RoutedEventArgs e) => Send("end_terminal");
     void OnOpenController(object sender, RoutedEventArgs e) => OpenControllerInBrowser();
 
     public void OpenControllerInBrowser()

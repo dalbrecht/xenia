@@ -2,4 +2,6 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <Thickness x:Key="DesignWorkerPadding">24</Thickness>
+  <Color x:Key="DesignTerminalRing">#FFD9661F</Color>
+  <SolidColorBrush x:Key="DesignTerminalRingBrush" Color="{StaticResource DesignTerminalRing}"/>
 </ResourceDictionary>
