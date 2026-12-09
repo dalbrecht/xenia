@@ -11,7 +11,8 @@ try{
 for(let i=0;i<100;i++){try{if((await api('state')).ok)break}catch{}await new Promise(r=>setTimeout(r,50))}
 const created=await(await api('pairing/create',{origin})).json();
 browser=await browserType.launch({headless:true});const context=await browser.newContext({serviceWorkers:'block',viewport:{width:390,height:844}});
-await context.route(origin+'/**',async route=>{const response=await route.fetch({url:base+new URL(route.request().url()).pathname});await route.fulfill({response})});
+// The page's pagehide sends pairing/end while the browser closes; that late request is not under test.
+await context.route(origin+'/**',async route=>{try{const response=await route.fetch({url:base+new URL(route.request().url()).pathname});await route.fulfill({response})}catch(error){if(!/disposed|closed/i.test(String(error)))throw error}});
 await context.addInitScript(({svg,syntheticVideo})=>{
  window.testCameraMode='denied';window.testStreams=[];
  // Linux WebKit's headless media pipeline can leave canvas-stream play pending.
