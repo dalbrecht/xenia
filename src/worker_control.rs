@@ -513,10 +513,41 @@ pub fn cli(args: &[String]) -> Result<(), String> {
             );
             Ok(())
         }
+        "adopt" => {
+            // The desktop app hands its pairing to the background service: token on stdin.
+            let mut flags = std::collections::HashMap::new();
+            let mut rest = args[1..].iter();
+            while let Some(flag) = rest.next() {
+                let value = rest.next().ok_or(format!("{flag} needs a value"))?;
+                flags.insert(flag.as_str(), value.as_str());
+            }
+            let controller = flags.get("--controller").ok_or(ADOPT_USAGE)?;
+            let node = flags.get("--node-id").ok_or(ADOPT_USAGE)?;
+            let mut token = String::new();
+            BufReader::new(std::io::Read::take(std::io::stdin(), 256))
+                .read_line(&mut token)
+                .map_err(|e| e.to_string())?;
+            let path = crate::enrollment::adopt(
+                &home,
+                controller,
+                node,
+                flags.get("--name").copied().unwrap_or(""),
+                &token,
+                &|name| std::env::var(name).ok(),
+            )?;
+            println!(
+                "Saved {}; install the service with `xenia-host.py install worker`.",
+                path.display()
+            );
+            Ok(())
+        }
         "--allow-help" | "help" | "-h" | "--help" => Err(USAGE.into()),
         _ => Err(USAGE.into()),
     }
 }
+
+const ADOPT_USAGE: &str =
+    "Usage: xenia worker adopt --controller URL --node-id ID [--name NAME] (credential on stdin)";
 
 pub const USAGE: &str = "Usage: xenia worker [status | pause | resume | rescan | allow PROJECT | block PROJECT | queue PROJECT off|on|auto]\nWith no command, runs the worker.";
 

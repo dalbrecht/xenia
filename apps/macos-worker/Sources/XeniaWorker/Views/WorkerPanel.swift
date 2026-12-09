@@ -7,6 +7,7 @@ import SwiftUI
 struct WorkerPanel: View {
     @ObservedObject var worker: WorkerManager
     @ObservedObject var presence: WorkerPresence
+    @ObservedObject var service: BackgroundService
 
     var body: some View {
         VStack(alignment: .leading, spacing: DesignTokens.workerGap) {
@@ -48,6 +49,20 @@ struct WorkerPanel: View {
                 Button(worker.running ? "Stop worker" : "Start worker") { worker.running ? worker.stop() : worker.start() }
                     .disabled(worker.stopping || worker.pairing || worker.accessingKeychain)
             }
+            if service.installed {
+                HStack {
+                    Text("Background worker \(service.version.map { "v\($0)" } ?? "")").font(.caption).foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Check for updates") { service.update() }.disabled(service.busy)
+                }
+            } else {
+                Button("Install background worker") { installService() }
+                    .disabled(service.busy || worker.running || worker.pairing)
+                    .help(worker.running ? "Stop the worker first; the background worker takes over as the same node." : "Keeps working when this app quits, and updates itself.")
+            }
+            if !service.message.isEmpty {
+                Text(service.message).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
             if !presence.message.isEmpty {
                 Text(presence.message).font(.caption).foregroundStyle(.secondary)
             }
@@ -65,6 +80,18 @@ struct WorkerPanel: View {
         }
         .padding(DesignTokens.workerGap)
         .frame(width: 320)
+        .onAppear { service.refresh() }
+    }
+
+    private func installService() {
+        Task {
+            do {
+                let token = try await Task.detached { try SecretStore.load() }.value
+                service.install(token: token)
+            } catch {
+                service.message = "Could not read this Mac's worker credential from Keychain (\(error.localizedDescription)); pair it again in Settings."
+            }
+        }
     }
 }
 

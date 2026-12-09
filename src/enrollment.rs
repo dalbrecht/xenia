@@ -241,6 +241,79 @@ pub fn save_policy(policy: Value) -> Result<std::path::PathBuf, String> {
         .map_err(|e| format!("{}: {e}", path.display()))?;
     Ok(path)
 }
+/// Hands a desktop app's pairing to the background worker service: writes `credential`
+/// (owner-only) and `worker.json` in `home` for an app that already holds an approved token,
+/// so the service runs as the same node without pairing again. The app's local permissions
+/// become worker.json's `policy`, read through `Policy::from_sources` so they are checked
+/// the same way. Refuses a home already paired as another node.
+pub fn adopt(
+    home: &std::path::Path,
+    controller: &str,
+    node: &str,
+    name: &str,
+    token: &str,
+    env: &dyn Fn(&str) -> Option<String>,
+) -> Result<std::path::PathBuf, String> {
+    let url = controller_origin(controller);
+    crate::transport::validate(&url)?;
+    if !component(node) || node.len() > 128 {
+        return Err("Node ID must be a simple name (letters, digits, -, _ or .)".into());
+    }
+    let token = token.trim();
+    if token.len() != 64 || !token.chars().all(|c| c.is_ascii_hexdigit()) {
+        return Err("The app's worker credential is not valid; pair the app again first".into());
+    }
+    let path = home.join("worker.json");
+    let mut saved = match std::fs::read(&path) {
+        Ok(bytes) => serde_json::from_slice::<Value>(&bytes)
+            .map_err(|e| format!("{}: {e}", path.display()))?,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => json!({}),
+        Err(e) => return Err(format!("{}: {e}", path.display())),
+    };
+    if !saved.is_object() {
+        saved = json!({});
+    }
+    if let Some(other) = saved["node_id"].as_str().filter(|n| *n != node) {
+        return Err(format!(
+            "{} is already paired as {other}. Revoke {other} in Xenia Nodes and delete {} first, or keep using that worker",
+            home.display(),
+            home.display()
+        ));
+    }
+    let policy = crate::policy::Policy::from_sources(env, &saved["policy"])?;
+    private_dir(home)?;
+    let credential = home.join("credential");
+    let staged = home.join(".credential.new");
+    let _ = std::fs::remove_file(&staged);
+    {
+        use std::io::Write;
+        let mut file = private_file(&staged).map_err(|e| format!("{}: {e}", staged.display()))?;
+        file.write_all(token.as_bytes())
+            .and_then(|()| file.sync_all())
+            .map_err(|e| format!("{}: {e}", staged.display()))?;
+    }
+    std::fs::rename(&staged, &credential).map_err(|e| format!("{}: {e}", credential.display()))?;
+    saved["controller"] = json!(url);
+    saved["node_id"] = json!(node);
+    saved["name"] = json!(if name.trim().is_empty() {
+        node
+    } else {
+        name.trim()
+    });
+    saved["credential_file"] = json!(credential.display().to_string());
+    saved["policy"] = json!({
+        "allowed_projects": policy.projects,
+        "allow_project_checkout": policy.project_checkout,
+        "allow_setup_scripts": policy.setup_scripts,
+        "allow_containers": policy.containers,
+        "allow_codex": policy.runners.iter().any(|r| r == "codex"),
+        "allow_claude": policy.runners.iter().any(|r| r == "claude"),
+        "max_workers": policy.max_workers,
+    });
+    std::fs::write(&path, format!("{saved:#}\n"))
+        .map_err(|e| format!("{}: {e}", path.display()))?;
+    Ok(path)
+}
 fn saved_worker() -> Result<Option<(std::path::PathBuf, Value)>, String> {
     let Some(home) = worker_home() else {
         return Ok(None);
@@ -552,6 +625,84 @@ fn pair(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn adopt_home() -> std::path::PathBuf {
+        std::env::temp_dir().join(format!("xa-{}", uuid::Uuid::new_v4().simple()))
+    }
+
+    #[test]
+    fn adopt_saves_the_apps_pairing_and_permissions_for_the_service() {
+        let home = adopt_home();
+        let token = "a".repeat(64);
+        let env = |k: &str| match k {
+            "XENIA_ALLOWED_PROJECTS" => Some("monti, xenia".to_owned()),
+            "XENIA_ALLOW_CODEX" => Some("0".to_owned()),
+            "XENIA_ALLOW_PROJECT_CHECKOUT" => Some("1".to_owned()),
+            "XENIA_CAPACITY" => Some("2".to_owned()),
+            _ => None,
+        };
+        let path = adopt(
+            &home,
+            "hub.example.ts.net:8443",
+            "mini",
+            "Mac mini",
+            &token,
+            &env,
+        )
+        .unwrap();
+        let saved: Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+        assert_eq!(saved["controller"], "https://hub.example.ts.net:8443");
+        assert_eq!(saved["node_id"], "mini");
+        assert_eq!(saved["name"], "Mac mini");
+        assert_eq!(
+            saved["policy"]["allowed_projects"],
+            json!(["monti", "xenia"])
+        );
+        assert_eq!(saved["policy"]["allow_codex"], false);
+        assert_eq!(saved["policy"]["allow_claude"], true);
+        assert_eq!(saved["policy"]["allow_project_checkout"], true);
+        assert_eq!(saved["policy"]["max_workers"], 2);
+        let credential = home.join("credential");
+        assert_eq!(read_credential(&credential).unwrap(), token);
+        // Adopting again as the same node replaces the credential; another node is refused.
+        let newer = "b".repeat(64);
+        adopt(
+            &home,
+            "https://hub.example.ts.net:8443",
+            "mini",
+            "",
+            &newer,
+            &|_| None,
+        )
+        .unwrap();
+        assert_eq!(read_credential(&credential).unwrap(), newer);
+        let saved: Value =
+            serde_json::from_slice(&std::fs::read(home.join("worker.json")).unwrap()).unwrap();
+        assert_eq!(saved["name"], "mini");
+        assert_eq!(
+            saved["policy"]["max_workers"], 2,
+            "saved permissions are kept"
+        );
+        let other = adopt(&home, "hub.example.ts.net", "book", "", &newer, &|_| None).unwrap_err();
+        assert!(other.contains("already paired as mini"), "{other}");
+    }
+
+    #[test]
+    fn adopt_refuses_bad_input() {
+        let home = adopt_home();
+        let token = "a".repeat(64);
+        for (controller, node, token, needle) in [
+            ("http://hub.example.ts.net", "mini", token.as_str(), "HTTPS"),
+            ("hub.example.ts.net", "../x", token.as_str(), "Node ID"),
+            ("hub.example.ts.net", "mini", "short", "pair the app again"),
+        ] {
+            let error = adopt(&home, controller, node, "", token, &|_| None).unwrap_err();
+            assert!(error.contains(needle), "{error}");
+        }
+        let bad_policy = |k: &str| (k == "XENIA_CAPACITY").then(|| "0".to_owned());
+        assert!(adopt(&home, "hub.example.ts.net", "mini", "", &token, &bad_policy).is_err());
+        assert!(!home.join("credential").exists());
+    }
 
     #[test]
     fn controller_origin_defaults_to_https() {

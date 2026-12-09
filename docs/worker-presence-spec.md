@@ -35,7 +35,12 @@ controller can open a terminal on any worker.
   control channel (`ControlClient.swift`): node, state icon (not running, unreachable,
   paused, idle, working), Allowed here, Pause or Resume, Rescan, Open controller,
   Settings and Quit. It works for the app's own engine and for a background service.
-  Queues per project, installing the service and the terminal ring come next.
+  Each project has an Off / On / Auto control. **Install background worker** hands the
+  app's pairing to the service (`xenia worker adopt --controller URL --node-id ID
+  [--name NAME]`, credential on stdin: writes `credential` and `worker.json` with the app's
+  permissions as `policy`, refuses a home paired as another node) and runs the bundled
+  `xenia-host.py install worker`; once installed the panel shows the version and
+  **Check for updates** (`xenia-host.py update`). The terminal ring comes with the terminal.
   Originally: `apps/macos-worker` becomes a menu bar companion and
   `apps/windows-worker` a tray companion over the control channel. They install
   and update the service and never host the engine, so quitting them stops no
