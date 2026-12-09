@@ -12,6 +12,7 @@ use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{sync_channel, SyncSender, TrySendError};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -21,7 +22,9 @@ type Report = Arc<dyn Fn(&str, &str, bool) -> bool + Send + Sync>;
 
 struct Local {
     master: Box<dyn MasterPty + Send>,
-    writer: Box<dyn Write + Send>,
+    /// Input goes through the session's own writer thread, so a program that stops reading
+    /// blocks only that thread, never the session map, the poll loop or `end`.
+    input: SyncSender<Vec<u8>>,
     killer: Box<dyn ChildKiller + Send + Sync>,
     started: i64,
     activity: Instant,
@@ -83,11 +86,24 @@ fn shell() -> CommandBuilder {
 
 impl Terminals {
     pub fn set_allowed(&self, allowed: bool) {
-        self.allowed.store(allowed, Ordering::SeqCst);
-        if !allowed {
-            for id in self.ids() {
-                self.end(&id);
+        // Why: the flag changes under the session lock that `open` inserts under, so an open
+        // already in flight when the owner turns terminals off cannot add a shell afterwards.
+        let ended: Vec<Local> = match self.sessions.lock() {
+            Ok(mut sessions) => {
+                self.allowed.store(allowed, Ordering::SeqCst);
+                if allowed {
+                    Vec::new()
+                } else {
+                    sessions.drain().map(|(_, local)| local).collect()
+                }
             }
+            Err(_) => {
+                self.allowed.store(allowed, Ordering::SeqCst);
+                Vec::new()
+            }
+        };
+        for mut local in ended {
+            let _ = local.killer.kill();
         }
     }
 
@@ -141,6 +157,9 @@ impl Terminals {
             .as_str()
             .ok_or("Terminal open without an id")?
             .to_owned();
+        if !self.allowed.load(Ordering::SeqCst) {
+            return Err("This machine no longer allows remote terminals".into());
+        }
         if self.sessions.lock().map_err(|e| e.to_string())?.len() >= MAX_PER_NODE {
             return Err("Two terminals are already open on this machine".into());
         }
@@ -154,17 +173,37 @@ impl Terminals {
         drop(pair.slave);
         let reader = pair.master.try_clone_reader().map_err(|e| e.to_string())?;
         let writer = pair.master.take_writer().map_err(|e| e.to_string())?;
-        let killer = child.clone_killer();
-        self.sessions.lock().map_err(|e| e.to_string())?.insert(
-            id.clone(),
-            Local {
-                master: pair.master,
-                writer,
-                killer,
-                started: crate::now(),
-                activity: Instant::now(),
-            },
-        );
+        let mut killer = child.clone_killer();
+        let (input, queued) = sync_channel::<Vec<u8>>(INPUT_QUEUE);
+        {
+            let mut sessions = self.sessions.lock().map_err(|e| e.to_string())?;
+            // Checked again under the lock `set_allowed` takes; see there.
+            let refusal = if !self.allowed.load(Ordering::SeqCst) {
+                Some("This machine no longer allows remote terminals")
+            } else if sessions.len() >= MAX_PER_NODE {
+                Some("Two terminals are already open on this machine")
+            } else {
+                None
+            };
+            if let Some(refusal) = refusal {
+                drop(sessions);
+                let _ = killer.kill();
+                let mut child = child;
+                let _ = child.wait();
+                return Err(refusal.into());
+            }
+            sessions.insert(
+                id.clone(),
+                Local {
+                    master: pair.master,
+                    input,
+                    killer,
+                    started: crate::now(),
+                    activity: Instant::now(),
+                },
+            );
+        }
+        std::thread::spawn(move || write_input(writer, queued));
         let (sessions, report) = (self.sessions.clone(), report.clone());
         std::thread::spawn(move || pump(&id, reader, child, &sessions, &*report));
         Ok(())
@@ -183,14 +222,19 @@ impl Terminals {
                 }
             }
             Some("input") => {
-                if let Ok(mut sessions) = self.sessions.lock() {
-                    if let Some(local) = sessions.get_mut(id) {
+                let input = self.sessions.lock().ok().and_then(|mut sessions| {
+                    sessions.get_mut(id).map(|local| {
                         local.activity = Instant::now();
-                        let _ = local
-                            .writer
-                            .write_all(event["data"].as_str().unwrap_or("").as_bytes());
-                        let _ = local.writer.flush();
-                    }
+                        local.input.clone()
+                    })
+                });
+                let data = event["data"].as_str().unwrap_or("").as_bytes().to_vec();
+                if let Some(Err(TrySendError::Full(_))) = input.map(|i| i.try_send(data)) {
+                    report(
+                        id,
+                        "\r\n[Xenia: input dropped; the program is not reading what is typed]\r\n",
+                        false,
+                    );
                 }
             }
             Some("resize") => {
@@ -220,6 +264,23 @@ impl Terminals {
             .unwrap_or_default();
         for id in idle {
             self.end(&id);
+        }
+    }
+}
+
+/// Input chunks a session holds while its program is not reading; more is dropped, and said so.
+const INPUT_QUEUE: usize = 256;
+
+/// Writes a session's input to its pseudo-terminal until the session ends (its sender drops)
+/// or the terminal closes.
+fn write_input(mut writer: Box<dyn Write + Send>, queued: std::sync::mpsc::Receiver<Vec<u8>>) {
+    for data in queued {
+        if writer
+            .write_all(&data)
+            .and_then(|()| writer.flush())
+            .is_err()
+        {
+            break;
         }
     }
 }
@@ -316,14 +377,25 @@ pub fn spawn(url: String, token: String, node: String, allowed: bool) -> Termina
                 if data.is_empty() && !exited {
                     return true;
                 }
-                let sent = call(
-                    &agent,
-                    &url,
-                    &token,
-                    "/api/worker/terminal/output",
-                    json!({"node_id": node, "id": id, "data": data, "exited": exited}),
-                );
-                !matches!(sent, Ok((404, _)))
+                let body = json!({"node_id": node, "id": id, "data": data, "exited": exited});
+                // Why: the bytes are already drained from the shell, so a lost delivery would
+                // drop output; retry briefly, and if the controller stays unreachable end the
+                // session (false) rather than carry on with a gap the browser cannot see.
+                for wait in [1, 2, 4, 8, 0] {
+                    match call(
+                        &agent,
+                        &url,
+                        &token,
+                        "/api/worker/terminal/output",
+                        body.clone(),
+                    ) {
+                        Ok((404, _)) => return false,
+                        Ok((status, _)) if status < 500 => return true,
+                        _ if wait == 0 => return false,
+                        _ => std::thread::sleep(Duration::from_secs(wait)),
+                    }
+                }
+                false
             })
         };
         let mut after = 0u64;
@@ -341,6 +413,8 @@ pub fn spawn(url: String, token: String, node: String, allowed: bool) -> Termina
                 json!({"node_id": node, "after": after}),
             ) {
                 Ok((200, reply)) => {
+                    // A poll answered after the owner turned terminals off opens nothing; `open`
+                    // checks again under the session lock.
                     for item in reply["events"].as_array().into_iter().flatten() {
                         if item["seq"].as_u64().is_some_and(|seq| seq > after) {
                             worker.apply(&item["event"], &report);
@@ -393,6 +467,7 @@ mod tests {
     #[test]
     fn a_session_runs_a_shell_and_reports_its_exit() {
         let terminals = Terminals::default();
+        terminals.set_allowed(true);
         let seen: Arc<Mutex<(String, bool)>> = Arc::default();
         let sink = seen.clone();
         let report: Report = Arc::new(move |_, data, exited| {
@@ -425,5 +500,28 @@ mod tests {
         }
         assert!(seen.lock().unwrap().1, "the exit was not reported");
         assert_eq!(terminals.list(), json!([]));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn turning_terminals_off_ends_sessions_and_refuses_new_ones() {
+        let terminals = Terminals::default();
+        let seen: Arc<Mutex<String>> = Arc::default();
+        let sink = seen.clone();
+        let report: Report = Arc::new(move |_, data, _| {
+            sink.lock().unwrap().push_str(data);
+            true
+        });
+        let open = json!({"type": "open", "id": "t1", "cols": 80, "rows": 24});
+        terminals.apply(&open, &report);
+        assert_eq!(terminals.list(), json!([]), "opened while not allowed");
+        assert!(seen.lock().unwrap().contains("no longer allows"));
+        terminals.set_allowed(true);
+        terminals.apply(&open, &report);
+        assert_eq!(terminals.list().as_array().unwrap().len(), 1);
+        terminals.set_allowed(false);
+        assert_eq!(terminals.list(), json!([]));
+        // Input for an ended session goes nowhere, without blocking.
+        terminals.apply(&json!({"type": "input", "id": "t1", "data": "x"}), &report);
     }
 }
