@@ -151,7 +151,7 @@ Latest amendment 2026-12-08: Waiting workers show their code and are approved wi
 - macOS worker: Allow remote terminal is a toggle in Settings > Local permissions, off by default, saved into the background worker's policy on install. While a session is open the menu bar icon is redrawn with an orange ring (terminal-ring token; the menu bar drops SwiftUI overlays) and the panel shows a banner, Remote terminal open (or N open), with End, which ends every session on this Mac.
 - Windows worker: Same as macOS: Allow remote terminal checkbox in Settings, orange ring drawn onto the notification-area icon, and the flyout banner with End.
 
-Latest amendment 2026-12-09: Mac and Windows apps built: Allow remote terminal setting, orange icon ring and panel banner with End
+Latest amendment 2026-12-09: Fidelity baseline for workspace.node-terminal (measured 0.557). The capture shows the tab before access is granted (the admin token has no Tailscale sign-in, so Access lists the steps and there is no session), while the comp shows an open session with its screen and log; demo data and the page header also differ. Lower this as the capture gains a signed-in session; the gate fails if it drifts further.
 
 ### Worker panel
 

@@ -16,7 +16,7 @@ const compsDir=path.join(root,'docs/design/comps/worker-presence');
 const screens={
  'workspace.node-inventory':{board:'NodeInventory.dc.html',tab:'Inventory'},
  'workspace.node-queues':{board:'NodeQueues.dc.html',tab:'Queues'},
- 'workspace.node-terminal':{board:'NodeTerminal.dc.html',tab:null},
+ 'workspace.node-terminal':{board:'NodeTerminal.dc.html',tab:'Terminal'},
 };
 const WEB_WIDE={width:1440,height:900};
 

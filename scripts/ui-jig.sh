@@ -65,7 +65,7 @@ case "${1:-check}" in
     pass="$(printf '%s\n' "$created" | sed -n 's#^wrote .*/passes/\([0-9]*\)-.*#\1#p' | head -n1)"
     [[ -n "$pass" ]] || { echo "could not read the pass id from: $created" >&2; exit 2; }
     # Only screens with a comp: the rest of the controller has no board to be compared with.
-    starboard capture --pass "$pass" workspace.node-inventory workspace.node-queues
+    starboard capture --pass "$pass" workspace.node-inventory workspace.node-queues workspace.node-terminal
     gantry fidelity --pass "$pass"
     ;;
   *) echo "Usage: bash scripts/ui-jig.sh install|generate|check|fidelity" >&2; exit 2 ;;
