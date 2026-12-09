@@ -109,7 +109,8 @@ with tempfile.TemporaryDirectory(prefix="xrt-") as tmp:
         else:
             write(first, 'echo "xenia-$((40+2))"; echo "tok=${XENIA_WORKER_TOKEN:-none}"\r')
         seen = read_until(first, "xenia-42", "tok=none")[0]
-        assert "xenia-42" in seen and "tok=none" in seen and "leaked" not in seen, seen
+        # Why: the echoed command line itself contains the word "leaked" on Windows.
+        assert "xenia-42" in seen and "tok=none" in seen and "tok=leaked" not in seen, seen
         until(lambda: "1 open" in cli("status").stdout, what="the machine to show the session")
 
         second = open_session()
