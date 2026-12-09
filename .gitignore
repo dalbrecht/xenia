@@ -18,3 +18,5 @@ __pycache__/
 # UIJig capture and fidelity output (frames worth keeping are recorded as Gantry evidence)
 /.starboard/
 /.gantry/
+tests/windows-control-probe/bin/
+tests/windows-control-probe/obj/

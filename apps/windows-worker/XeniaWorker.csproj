@@ -3,9 +3,16 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net8.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
+    <!-- Why: WPF has no notification-area icon; Windows Forms' NotifyIcon provides it. -->
+    <UseWindowsForms>true</UseWindowsForms>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>XeniaWorker</AssemblyName>
     <ApplicationIcon>../../assets/xenia.ico</ApplicationIcon>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- Keep WPF's Application, MessageBox and Button unambiguous; Windows Forms is used by alias. -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
 </Project>

@@ -410,6 +410,9 @@ screens:
       - service-not-installed
       - service-installing
       - service-install-failed
+    files:
+      macos: [apps/macos-worker/Sources/XeniaWorker/Views/WorkerPanel.swift]
+      windows: [apps/windows-worker/TrayPanel.xaml]
     layout:
       - {region: identity, kind: header, label: Node name and status}
       - {region: pause, kind: action, label: Pause or Resume}
