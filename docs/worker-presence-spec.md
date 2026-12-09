@@ -31,7 +31,12 @@ controller can open a terminal on any worker.
   `worker.json` (`policy`); environment variables still override. A pause is kept
   in a `paused` file, sent in the heartbeat and shown on the node page, and the
   node's Monti workers wait while it lasts.
-- **Panel apps.** `apps/macos-worker` becomes a menu bar companion and
+- **Panel apps (macOS first cut built).** The menu bar extra is a window-style panel over the
+  control channel (`ControlClient.swift`): node, state icon (not running, unreachable,
+  paused, idle, working), Allowed here, Pause or Resume, Rescan, Open controller,
+  Settings and Quit. It works for the app's own engine and for a background service.
+  Queues per project, installing the service and the terminal ring come next.
+  Originally: `apps/macos-worker` becomes a menu bar companion and
   `apps/windows-worker` a tray companion over the control channel. They install
   and update the service and never host the engine, so quitting them stops no
   run.
