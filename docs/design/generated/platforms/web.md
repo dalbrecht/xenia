@@ -56,7 +56,7 @@ Projects lists each project's checkout, execution environment (Native, Container
 
 Status: proposed.
 
-The node page's Terminal tab shows a dark terminal with a session bar (shell, user, directory, duration, idle limit, New tab, End session), an Access card saying why the session is allowed and the current sign-in limit, and a Session log of who, when, how long and how each ended. Not allowed on the machine and sign-in needed are states with the next step, never a dead button.
+The node page's Terminal tab shows a session bar (open, how long, ends after 30 min idle, Open terminal or End session, and other sessions on the machine with End), the dark terminal screen, an Access section that either says why the session is allowed or lists each missing step with what to do (allow it on the machine; sign in with Tailscale again) and holds the Terminal sign-in limit select (1 hour, 1 day, 7 days, 30 days, 90 days, No limit), and a Session log of who, when, how long and how each ended. Never a dead button: Open terminal is disabled only while a step is listed.
 
 ### [Standing agents](../../rulings/standing-agents.md)
 

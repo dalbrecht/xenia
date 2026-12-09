@@ -156,7 +156,7 @@ screens:
         items:
           - {label: Inventory, to: workspace.node-inventory}
           - {label: Queues, to: workspace.node-queues}
-          - {label: Terminal, to: workspace.node-terminal, status: proposed}
+          - {label: Terminal, to: workspace.node-terminal}
           - {label: Activity, status: proposed}
       - {region: rescan, kind: action, label: Rescan}
       - {region: machine, kind: card, label: Machine}
@@ -205,7 +205,7 @@ screens:
         items:
           - {label: Inventory, to: workspace.node-inventory}
           - {label: Queues, to: workspace.node-queues}
-          - {label: Terminal, to: workspace.node-terminal, status: proposed}
+          - {label: Terminal, to: workspace.node-terminal}
           - {label: Activity, status: proposed}
       - {region: layers, kind: section, label: What Allowed here and the queue mean}
       - {region: capacity, kind: field, label: Runs at a time}
@@ -221,10 +221,11 @@ screens:
     area: workspace
     purpose: Open a shell on a worker machine from the browser, over the controller, when the machine allows it.
     presentation: push
-    status: proposed
     platforms: [web]
     platformNote: Controller pages run in the browser; the machine's own panel is worker.panel.
     states: [not-allowed, sign-in-needed, connecting, open, ended, offline]
+    files:
+      web: [web/index.html, web/nodes.js, web/terminal.js, web/style.css]
     comp:
       web-wide: docs/design/comps/worker-presence/NodeTerminal.dc.html
     layout:
@@ -240,6 +241,7 @@ screens:
       - {region: header, kind: header, label: Node name and status}
       - region: node-actions
         kind: bar
+        status: proposed
         children:
           - {region: pause, kind: action, label: Pause or Resume}
           - region: open-terminal
@@ -252,13 +254,18 @@ screens:
           - {label: Inventory, to: workspace.node-inventory}
           - {label: Queues, to: workspace.node-queues}
           - {label: Terminal, to: workspace.node-terminal}
-          - {label: Activity}
+          - {label: Activity, status: proposed}
       - region: terminal
         kind: section
         children:
           - {region: session-bar, kind: bar, label: Session details and End session}
           - {region: screen, kind: media, label: Terminal screen}
-      - {region: access, kind: card, label: Why this session is allowed}
+      - region: access
+        kind: section
+        label: Why it is allowed, or the next step
+        children:
+          - {region: sign-in-again, kind: action, label: Sign in with Tailscale}
+          - {region: sign-in-limit, kind: field, label: Terminal sign-in limit}
       - {region: session-log, kind: list, label: Session log}
   workspace.nodes:
     title: Nodes
