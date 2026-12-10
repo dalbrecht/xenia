@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.6.0](https://github.com/dalbrecht/xenia/compare/v0.5.0...v0.6.0) (2026-12-10)
+
+
+### Features
+
+* **macos:** install and update the background worker from the app ([#63](https://github.com/dalbrecht/xenia/issues/63)) ([aadbbd9](https://github.com/dalbrecht/xenia/commit/aadbbd9acebcf93cfa48f60b21d9e2c4a24c0577))
+* **macos:** menu bar panel over the worker control channel ([#58](https://github.com/dalbrecht/xenia/issues/58)) ([000cd96](https://github.com/dalbrecht/xenia/commit/000cd96e2dffe78296ad303d03594ecaaf4646d4))
+* **macos:** set each project's queue from the menu bar panel ([#62](https://github.com/dalbrecht/xenia/issues/62)) ([a9cd31e](https://github.com/dalbrecht/xenia/commit/a9cd31ed91ea6dcd8c62c70213c61ce2bf9e63c6))
+* **terminal:** controller Terminal tab, app setting, icon ring and End ([#69](https://github.com/dalbrecht/xenia/issues/69)) ([3b85ef6](https://github.com/dalbrecht/xenia/commit/3b85ef653c5403ef0b81695eb4860d30065b98f7))
+* **terminal:** relay a remote shell through the controller ([#68](https://github.com/dalbrecht/xenia/issues/68)) ([9a61237](https://github.com/dalbrecht/xenia/commit/9a612372cfb673dcb6917b6244c4829271396a10))
+* **windows-worker:** install background worker from tray ([#66](https://github.com/dalbrecht/xenia/issues/66)) ([1dea8bf](https://github.com/dalbrecht/xenia/commit/1dea8bf04c5d474b5cff1a43fe2c73f5543d11ee))
+* **windows:** notification-area tray for the worker ([#64](https://github.com/dalbrecht/xenia/issues/64)) ([f2ba08a](https://github.com/dalbrecht/xenia/commit/f2ba08a26192449c10e76fe5110839aa699f34b9))
+* **worker-agents:** resuming a paused agent clears its cooldowns ([#71](https://github.com/dalbrecht/xenia/issues/71)) ([545ec71](https://github.com/dalbrecht/xenia/commit/545ec71c34c14d977f3b39ff5ff1978c769087d3))
+* **worker:** set a machine's queues from the machine ([#60](https://github.com/dalbrecht/xenia/issues/60)) ([e971b46](https://github.com/dalbrecht/xenia/commit/e971b46f11af8594bb61fee832fe30a1ad89473d))
+* **worker:** Windows background service and self-update ([#65](https://github.com/dalbrecht/xenia/issues/65)) ([59ff6a3](https://github.com/dalbrecht/xenia/commit/59ff6a3111a47af63958219465ac9a1e10a1b92d))
+
+
+### Bug Fixes
+
+* **macos:** fit the panel and Settings text, and don't offer a second worker ([#67](https://github.com/dalbrecht/xenia/issues/67)) ([17040e5](https://github.com/dalbrecht/xenia/commit/17040e502876013ba416422d18de738d58cc4312))
+* **terminal:** harden remote terminal access ([#70](https://github.com/dalbrecht/xenia/issues/70)) ([2b66334](https://github.com/dalbrecht/xenia/commit/2b663343396b5737eb6cb8358248cbc3c1ab675f))
+
 ## [0.5.0](https://github.com/dalbrecht/xenia/compare/v0.4.0...v0.5.0) (2026-12-08)
 
 
