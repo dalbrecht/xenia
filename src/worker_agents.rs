@@ -145,6 +145,13 @@ pub fn handle(
             Ok(json!({"id":id}))
         }
         "resume" => {
+            // Why: resuming a paused agent means its operator fixed the cause (a sign-in, a
+            // token), so the tickets that failed meanwhile get another chance at once.
+            db.execute(
+                "DELETE FROM worker_agent_cooldowns WHERE agent_id=?1 AND EXISTS(SELECT 1 FROM worker_agents WHERE id=?1 AND paused=1)",
+                [id],
+            )
+            .map_err(sql)?;
             db.execute("UPDATE worker_agents SET paused=0,pause_reason=NULL,failures=0,next_poll=0,updated=?2 WHERE id=?1", params![id, at]).map_err(sql)?;
             Ok(json!({"id":id}))
         }
@@ -1482,6 +1489,18 @@ mod tests {
             .as_str()
             .unwrap()
             .contains("3 runs in a row"));
+
+        // Resuming after fixing the cause retries the failed tickets straight away.
+        call(
+            &db,
+            &format!("/api/worker-agents/{id}/resume"),
+            json!({}),
+            at,
+        )
+        .unwrap();
+        monti.offer(json!([item(tickets[0], "xenia")]));
+        monti.pass(&db, at + 1);
+        assert_eq!(jobs(&db).len(), 4);
     }
 
     #[test]

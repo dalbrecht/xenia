@@ -125,7 +125,8 @@ succeeds, #19 moves the ticket to `in_review` with the branch in the note.
 
 - **Cooldown.** A ticket whose job failed, was canceled or was interrupted is
   released by #19 and becomes ready again. That agent skips it for 24 hours, so
-  it doesn't loop on the same ticket. Other agents may still take it.
+  it doesn't loop on the same ticket. Other agents may still take it. Resuming a paused agent clears its cooldowns, since the operator
+  has fixed the cause (such as an expired runner sign-in).
 - **Circuit breaker.** After 3 consecutive failed or interrupted jobs, the agent
   pauses itself with `pause_reason`, which the Workers list shows. A success
   resets the count. An operator cancel puts the ticket in cooldown but doesn't
