@@ -58,8 +58,10 @@ jobs:
           tar -xzf dist/*.tar.gz -C "$(cygpath -u "$RUNNER_TEMP" 2>/dev/null || echo "$RUNNER_TEMP")"
           "$(cygpath -u "$RUNNER_TEMP" 2>/dev/null || echo "$RUNNER_TEMP")"/xenia-*/xenia version
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: github.event_name == 'workflow_dispatch'
         with:
           name: xenia-${{ matrix.target }}
+          retention-days: 3
           path: dist/*.tar.gz
           if-no-files-found: error
 
