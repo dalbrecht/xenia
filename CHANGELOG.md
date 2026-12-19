@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.1](https://github.com/dalbrecht/xenia/compare/v0.6.0...v0.6.1) (2026-12-19)
+
+
+### Bug Fixes
+
+* **ci:** reduce Actions artifact storage ([#72](https://github.com/dalbrecht/xenia/issues/72)) ([bd0351c](https://github.com/dalbrecht/xenia/commit/bd0351cf74646224f778e0f7bdf98e77b1125c7d))
+
 ## [0.6.0](https://github.com/dalbrecht/xenia/compare/v0.5.0...v0.6.0) (2026-12-10)
 
 
