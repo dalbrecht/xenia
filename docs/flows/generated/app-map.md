@@ -9,7 +9,10 @@ flowchart LR
     workspace_agents["workspace.agents"]
     workspace_assignment["workspace.assignment"]
     workspace_attention["workspace.attention"]
+    workspace_capacity["workspace.capacity"]
+    workspace_confirm["workspace.confirm"]
     workspace_conversations["workspace.conversations"]
+    workspace_create__agent["workspace.create-agent"]
     workspace_environment["workspace.environment"]
     workspace_node__inventory["workspace.node-inventory"]
     workspace_node__queues["workspace.node-queues"]
@@ -17,6 +20,7 @@ flowchart LR
     workspace_nodes["workspace.nodes"]
     workspace_projects["workspace.projects"]
     workspace_queue["workspace.queue"]
+    workspace_run["workspace.run"]
   end
   subgraph area2["access"]
     access_compose["access.compose"]
@@ -37,6 +41,7 @@ flowchart LR
   workspace_agents --> workspace_agents
   workspace_agents --> workspace_attention
   workspace_agents --> workspace_conversations
+  workspace_agents --> workspace_create__agent
   workspace_agents --> workspace_nodes
   workspace_agents --> workspace_projects
   workspace_agents --> workspace_queue
@@ -47,6 +52,8 @@ flowchart LR
   workspace_attention --> workspace_nodes
   workspace_attention --> workspace_projects
   workspace_attention --> workspace_queue
+  workspace_capacity --> workspace_nodes
+  workspace_confirm --> workspace_nodes
   workspace_conversations --> access_compose
   workspace_conversations --> access_pair
   workspace_conversations --> workspace_agents
@@ -55,6 +62,7 @@ flowchart LR
   workspace_conversations --> workspace_nodes
   workspace_conversations --> workspace_projects
   workspace_conversations --> workspace_queue
+  workspace_create__agent --> workspace_agents
   workspace_environment --> workspace_projects
   workspace_node__inventory --> workspace_agents
   workspace_node__inventory --> workspace_attention
@@ -86,6 +94,7 @@ flowchart LR
   workspace_nodes --> access_worker
   workspace_nodes --> workspace_agents
   workspace_nodes --> workspace_attention
+  workspace_nodes --> workspace_confirm
   workspace_nodes --> workspace_conversations
   workspace_nodes --> workspace_node__inventory
   workspace_nodes --> workspace_nodes
@@ -106,4 +115,5 @@ flowchart LR
   workspace_queue --> workspace_nodes
   workspace_queue --> workspace_projects
   workspace_queue --> workspace_queue
+  workspace_run --> workspace_conversations
 ```

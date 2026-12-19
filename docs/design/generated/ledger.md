@@ -8,23 +8,23 @@ One row per pattern. Read its row before changing the UI it names.
 
 | Pattern | Owner | Web controller | macOS worker | Windows worker | Assertions | Open defects |
 | --- | --- | --- | --- | --- | --- | --- |
-| [Controller navigation](../rulings/controller-navigation.md) | system | ✓ | n/a | n/a | 1 | - |
-| [Controller sign-in](../rulings/controller-sign-in.md) | system | ✓ | n/a | n/a | 5 | - |
-| [Design tokens](../rulings/tokens.md) | split | ✓ | ✓ | ✓ | 3 | - |
-| [Execution history](../rulings/execution-history.md) | system | ✓ | n/a | n/a | 4 | - |
+| [Controller navigation](../rulings/controller-navigation.md) | system | ✓ | n/a | n/a | 1 | [D-0004](../defects/D-0004.md) |
+| [Controller sign-in](../rulings/controller-sign-in.md) | system | ✓ | n/a | n/a | 5 | [D-0006](../defects/D-0006.md) |
+| [Design tokens](../rulings/tokens.md) | split | ✓ | ✓ | ✓ | 3 | [D-0008](../defects/D-0008.md) |
+| [Execution history](../rulings/execution-history.md) | system | ✓ | n/a | n/a | 4 | [D-0003](../defects/D-0003.md) |
 | [Learned skills](../rulings/learned-skills.md) | split | ✓ | n/a | n/a | 2 | - |
 | [Monti workers](../rulings/monti-workers.md) | split | ✓ | n/a | n/a | 2 | - |
-| [New work](../rulings/new-work.md) | system | ✓ | n/a | n/a | 1 | - |
+| [New work](../rulings/new-work.md) | system | ✓ | n/a | n/a | 1 | [D-0002](../defects/D-0002.md), [D-0005](../defects/D-0005.md) |
 | [Node queues](../rulings/node-queues.md) | split | ✓ | n/a | n/a | 2 | - |
 | [Offline controller](../rulings/offline-controller.md) | system | ✓ | n/a | n/a | 1 | - |
-| [Operator approvals](../rulings/operator-approvals.md) | system | ✓ | n/a | n/a | 2 | - |
+| [Operator approvals](../rulings/operator-approvals.md) | system | ✓ | n/a | n/a | 2 | [D-0001](../defects/D-0001.md) |
 | [Phone pairing](../rulings/phone-pairing.md) | system | ✓ | n/a | n/a | 1 | - |
 | [Project environments](../rulings/project-environments.md) | system | ✓ | n/a | n/a | 2 | - |
 | [Standing agents](../rulings/standing-agents.md) | system | ✓ | n/a | n/a | 4 | - |
 | [Worker inventory](../rulings/worker-inventory.md) | split | ✓ | n/a | n/a | 2 | - |
-| [Worker nodes](../rulings/worker-nodes.md) | system | ✓ | n/a | n/a | 2 | - |
+| [Worker nodes](../rulings/worker-nodes.md) | system | ✓ | n/a | n/a | 2 | [D-0007](../defects/D-0007.md) |
 | [Worker pairing code](../rulings/worker-pairing-code.md) | split | ✓ | n/a | n/a | 1 | - |
-| [Worker settings](../rulings/worker-settings.md) | split | ✓ | ✓ | ✓ | 3 | - |
+| [Worker settings](../rulings/worker-settings.md) | split | ✓ | ✓ | ✓ | 3 | [D-0009](../defects/D-0009.md) |
 
 ### Controller navigation
 
@@ -142,8 +142,38 @@ Latest amendment 2026-12-08: Waiting workers show their code and are approved wi
 
 | Pattern | Owner | Web controller | macOS worker | Windows worker | Assertions | Open defects |
 | --- | --- | --- | --- | --- | --- | --- |
+| [Confirm dialog](../rulings/confirm-dialog.md) | system | · | n/a | n/a | 0 | - |
+| [Controller destinations](../rulings/controller-destinations.md) | system | · | n/a | n/a | 0 | - |
+| [Decision block](../rulings/decision-block.md) | system | · | n/a | n/a | 0 | - |
+| [Family look](../rulings/family-look.md) | split | · | · | · | 0 | - |
 | [Remote terminal](../rulings/remote-terminal.md) | split | · | · | · | 0 | - |
+| [Run page](../rulings/run-page.md) | system | · | n/a | n/a | 0 | - |
 | [Worker panel](../rulings/worker-panel.md) | split | n/a | · | · | 0 | - |
+| [Worker settings groups](../rulings/settings-groups.md) | split | n/a | · | · | 0 | - |
+
+### Confirm dialog
+
+- Web controller: A destructive action opens a designed dialog that says what is lost and names the action on its button. Focus starts on Cancel. Every dialog has a real Cancel beside its primary button. The browser's own confirm and prompt boxes are never used.
+- macOS worker: n/a: the controller runs in the browser; the macOS app only configures a worker
+- Windows worker: n/a: the controller runs in the browser; the Windows app only configures a worker
+
+### Controller destinations
+
+- Web controller: Five destinations: Inbox with a count, Runs, Machines, Projects, Agents. The queue is a tab in Runs. Inbox holds every run approval, question, proposed skill and outcome. New run is offered on every page. Pair a phone and Sign out sit at the foot of the sidebar.
+- macOS worker: n/a: the controller runs in the browser; the macOS app only configures a worker
+- Windows worker: n/a: the controller runs in the browser; the Windows app only configures a worker
+
+### Decision block
+
+- Web controller: Anything waiting for a person is drawn as one decision block in the awaiting-you tone (orchid): what is asked, the exact command or plan, where it runs, then the answers with the safer one first. Nothing else uses that tone. A command is allowed or denied; a plan or review is approved or sent back. A machine asking to join is one too.
+- macOS worker: n/a: the controller runs in the browser; the macOS app only configures a worker
+- Windows worker: n/a: the controller runs in the browser; the Windows app only configures a worker
+
+### Family look
+
+- Web controller: Monti and Xenia share reef-ui's Abyss look: ink-blue surfaces, one blue accent, six status tones chosen by meaning, and a right-edge accent chevron as the only selection mark. Dark is the default and light is complete. This replaces the light-only indigo look.
+- macOS worker: Native worker apps keep their system's own controls, fonts and surfaces, and take only the accent colour and spacing from the family.
+- Windows worker: Native worker apps keep their system's own controls, fonts and surfaces, and take only the accent colour and spacing from the family.
 
 ### Remote terminal
 
@@ -153,6 +183,12 @@ Latest amendment 2026-12-08: Waiting workers show their code and are approved wi
 
 Latest amendment 2026-12-09: Fidelity baseline for workspace.node-terminal (measured 0.557). The capture shows the tab before access is granted (the admin token has no Tailscale sign-in, so Access lists the steps and there is no session), while the comp shows an open session with its screen and log; demo data and the page header also differ. Lower this as the capture gains a signed-in session; the gate fails if it drifts further.
 
+### Run page
+
+- Web controller: A run opens on its own page at its own address: outcome first, then any decision, then the timeline, with changes, usage and worktree beside it. The worktree never competes with the outcome. A follow-up is offered once the run ends.
+- macOS worker: n/a: the controller runs in the browser; the macOS app only configures a worker
+- Windows worker: n/a: the controller runs in the browser; the Windows app only configures a worker
+
 ### Worker panel
 
 - Web controller: n/a: the controller runs in the browser; it shows whether a node's desktop app is connected in the node header
@@ -160,3 +196,9 @@ Latest amendment 2026-12-09: Fidelity baseline for workspace.node-terminal (meas
 - Windows worker: The same panel as a notification-area flyout opened by left click; right click gives Pause, Open controller, Settings and Quit.
 
 Latest amendment 2026-12-09: Adds the Background worker section on macOS: Install background worker hands the app's pairing to the service; once installed, the version and Check for updates
+
+### Worker settings groups
+
+- Web controller: n/a: worker settings live in the desktop apps
+- macOS worker: Group the settings: This machine, Connection, What runs may do, Projects, Background worker. The older SSH setup sits under Connect another way.
+- Windows worker: Group the settings: This machine, Connection, What runs may do, Projects, Background worker. The older SSH setup sits under Connect another way.

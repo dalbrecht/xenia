@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Windows worker panel</title>
+<script src="../../../../scripts/comp-runtime.js"></script>
+<link rel="stylesheet" href="./kit.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="kit" data-theme="{{theme}}" style="min-height:844px">
+<div style="font-family:'Segoe UI Variable','Segoe UI',system-ui;background:var(--surface-raised);min-height:inherit"><div class="col" style="padding:16px;gap:14px"><div class="row top"><div class="grow"><p class="b">windows-pc</p><p class="s m">Connected to xenia on this-mac</p></div><button type="button" style="min-height:28px;padding:2px 12px;border-radius:4px;border:1px solid var(--border-strong);background:var(--surface);font-weight:500">Pause</button></div>
+<div class="row" style="border:1px solid var(--status-attention-border);background:var(--status-attention-surface);border-radius:6px;padding:8px 10px"><div class="grow"><p class="b i-attention">Remote terminal open</p><p class="s">Signed in through Tailscale, 6 minutes</p></div><button type="button" style="min-height:28px;padding:2px 12px;border-radius:4px;border:1px solid var(--border-strong);background:var(--surface);font-weight:500">End</button></div>
+<section class="col g8"><div class="row"><h3>Running now</h3><span class="end s m num">3 of 4</span></div><div class="row"><span class="dot i-you"></span><p class="grow tr">Bump rusqlite and fix the migrations</p><span class="s i-you" style="white-space:nowrap">Needs you</span></div><div class="row"><span class="dot i-active"></span><p class="grow tr">Milestone burn-down chart</p><span class="s m">12m</span></div><div class="row"><span class="dot i-active"></span><p class="grow tr">Import GitHub issues into Monti</p><span class="s m">2m</span></div></section>
+<section class="col g8"><h3>Queues</h3><div class="row"><p class="grow">monti</p><span style="display:inline-flex;border:1px solid var(--border-strong);border-radius:4px;overflow:hidden"><button type="button" aria-pressed="false" style="border:0;min-height:26px;padding:0 10px;font-size:12px;background:transparent;font-weight:400">Off</button><button type="button" aria-pressed="false" style="border:0;min-height:26px;padding:0 10px;font-size:12px;background:transparent;font-weight:400">On</button><button type="button" aria-pressed="true" style="border:0;min-height:26px;padding:0 10px;font-size:12px;background:var(--surface-selected);font-weight:600">Auto</button></span></div><div class="row"><p class="grow">xenia</p><span style="display:inline-flex;border:1px solid var(--border-strong);border-radius:4px;overflow:hidden"><button type="button" aria-pressed="false" style="border:0;min-height:26px;padding:0 10px;font-size:12px;background:transparent;font-weight:400">Off</button><button type="button" aria-pressed="true" style="border:0;min-height:26px;padding:0 10px;font-size:12px;background:var(--surface-selected);font-weight:600">On</button><button type="button" aria-pressed="false" style="border:0;min-height:26px;padding:0 10px;font-size:12px;background:transparent;font-weight:400">Auto</button></span></div><div class="row"><p class="grow">reef-ui</p><span class="s m">Not checked out</span></div><div class="row" style="padding-top:4px"><p class="grow">Runs at a time</p><button type="button" style="min-height:28px;padding:2px 12px;border-radius:4px;border:1px solid var(--border-strong);background:var(--surface);font-weight:500">−</button><span class="num b" style="min-width:20px;text-align:center">4</span><button type="button" style="min-height:28px;padding:2px 12px;border-radius:4px;border:1px solid var(--border-strong);background:var(--surface);font-weight:500">+</button></div></section>
+<div class="row" style="border-top:1px solid var(--border);padding-top:12px"><div class="grow"><p>Background worker</p><p class="s m">Keeps working when this app quits</p></div><button type="button" style="min-height:28px;padding:2px 12px;border-radius:4px;border:1px solid var(--border-strong);background:var(--surface);font-weight:500">Check for updates</button></div>
+<div class="row" style="border-top:1px solid var(--border);padding-top:12px"><button type="button" style="min-height:28px;padding:2px 12px;border-radius:4px;border:1px solid var(--accent);background:var(--accent);color:var(--on-accent);font-weight:500">Open controller</button><span class="end row"><button type="button" style="min-height:28px;padding:2px 12px;border-radius:4px;border:1px solid var(--border-strong);background:var(--surface);font-weight:500">Settings…</button><button type="button" style="min-height:28px;padding:2px 12px;border-radius:4px;border:1px solid var(--border-strong);background:var(--surface);font-weight:500">Quit</button></span></div></div></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"light"},"$preview":{"width":360,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return { theme: this.props.theme ?? 'light' };
+}
+}
+</script>
+</body>
+</html>

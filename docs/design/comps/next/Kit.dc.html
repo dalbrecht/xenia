@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shared kit</title>
+<script src="../../../../scripts/comp-runtime.js"></script>
+<link rel="stylesheet" href="./kit.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="kit" data-theme="{{theme}}" style="min-height:700px">
+<div style="padding:32px" class="col g24"><div class="row"><h1>Shared kit, from reef Abyss</h1></div>
+<div style="display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:12px"><div class="col g8"><div style="height:56px;border-radius:6px;border:1px solid var(--border);background:var(--canvas)"></div><p class="s">Canvas</p></div><div class="col g8"><div style="height:56px;border-radius:6px;border:1px solid var(--border);background:var(--surface)"></div><p class="s">Surface</p></div><div class="col g8"><div style="height:56px;border-radius:6px;border:1px solid var(--border);background:var(--surface-raised)"></div><p class="s">Raised</p></div><div class="col g8"><div style="height:56px;border-radius:6px;border:1px solid var(--border);background:var(--surface-selected)"></div><p class="s">Selected</p></div><div class="col g8"><div style="height:56px;border-radius:6px;border:1px solid var(--border);background:var(--border)"></div><p class="s">Border</p></div><div class="col g8"><div style="height:56px;border-radius:6px;border:1px solid var(--border);background:var(--ink)"></div><p class="s">Ink</p></div><div class="col g8"><div style="height:56px;border-radius:6px;border:1px solid var(--border);background:var(--ink-muted)"></div><p class="s">Muted ink</p></div><div class="col g8"><div style="height:56px;border-radius:6px;border:1px solid var(--border);background:var(--accent)"></div><p class="s">Accent</p></div></div>
+<div class="three" style="gap:32px"><section class="col g16"><h2>Status, by meaning</h2><div class="row" style="gap:12px"><span style="width:104px"><span class="bdg ">Queued</span></span><span class="m">Nothing to do yet</span></div><div class="row" style="gap:12px"><span style="width:104px"><span class="bdg t-active">Running 4m</span></span><span class="m">An agent is working</span></div><div class="row" style="gap:12px"><span style="width:104px"><span class="bdg t-you">Needs you</span></span><span class="m">Paused until you act</span></div><div class="row" style="gap:12px"><span style="width:104px"><span class="bdg t-success">Succeeded</span></span><span class="m">Finished well</span></div><div class="row" style="gap:12px"><span style="width:104px"><span class="bdg t-attention">Offline</span></span><span class="m">Look when you can</span></div><div class="row" style="gap:12px"><span style="width:104px"><span class="bdg t-danger">Failed</span></span><span class="m">Did not work</span></div></section>
+<section class="col g16"><h2>Actions</h2><div class="row wrap"><button type="button" class="btn p">Start run</button><button type="button" class="btn">Cancel</button><button type="button" class="btn d">Revoke token</button><button type="button" class="btn q">Edit</button><button type="button" class="btn p" disabled>Approve</button></div><p class="s m">One filled button per task. 36 px with a pointer, 44 px on touch.</p><div class="seg"><button type="button" aria-pressed="false">Off</button><button type="button" aria-pressed="true">On</button><button type="button" aria-pressed="false">Auto</button></div><div class="fld"><label for="kf">Project folder</label><input class="in" id="kf" placeholder="sample-project"><span class="s m">The folder name on your machines.</span></div></section>
+<section class="col g16"><h2>The decision block</h2><section class="ask"><div class="hd"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 16H3zM12 10v4M12 16.500v.01"/></svg><span>Claude wants to run a command</span></div><code class="code">pnpm build</code><div class="row"><button type="button" class="btn">Deny</button><button type="button" class="btn p">Allow</button></div></section><p class="s m">The same block everywhere something waits for you. No other element uses this colour.</p></section></div>
+<div class="three" style="gap:32px"><section class="col g8"><h2>Type</h2><p style="font-size:18px;font-weight:650">Title, 18</p><p>Body, 14</p><p class="s">Small, 12</p><p class="xs">Compact, 11</p><p class="mono">Code, 12</p></section><section class="col g8"><h2>One word per thing</h2><p>Run, Machine, Project, Agent, Inbox</p><p>Allow or Deny a command. Approve a plan or a review.</p></section><section class="col g8"><h2>Selection</h2><ul class="list panel"><li class="sel"><span class="b">Selected row</span></li><li>Other row</li></ul></section></div></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":1440,"height":700}}'>
+class Component extends DCLogic {
+renderVals() {
+return { theme: this.props.theme ?? 'dark' };
+}
+}
+</script>
+</body>
+</html>

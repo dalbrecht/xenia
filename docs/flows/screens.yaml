@@ -32,6 +32,7 @@ screens:
           - {label: Projects, to: workspace.projects}
           - {label: Agents, to: workspace.agents}
           - {label: Attention, to: workspace.attention}
+      - {region: create, kind: action, label: Create agent, to: workspace.create-agent}
       - {region: agents, kind: list, label: Standing agents}
       - {region: settings, kind: section, label: Agent instructions and policy}
       - {region: tasks, kind: list, label: Durable tasks and recovery}
@@ -76,6 +77,37 @@ screens:
       - {region: approve-skill, kind: primary-action, label: Approve skill}
       - {region: outcomes, kind: list, label: Attention outbox}
       - {region: acknowledge, kind: action, label: Acknowledge outcome}
+  workspace.capacity:
+    title: Runs at a time
+    area: workspace
+    purpose: Set how many runs a machine takes, up to its own limit. Replaces the browser's prompt box.
+    presentation: dialog
+    status: proposed
+    platforms: [web]
+    platformNote: The controller runs in the browser; desktop apps configure workers.
+    states: [ready, error]
+    comp:
+      web-wide: docs/design/comps/next/XCapacity.dc.html
+      web-narrow: docs/design/comps/next/XCapacityNarrow.dc.html
+    layout:
+      - {region: count, kind: field, label: Runs at a time}
+      - {region: save, kind: primary-action, label: Save, to: workspace.nodes}
+  workspace.confirm:
+    title: Confirm a destructive action
+    area: workspace
+    purpose: Say what is lost before revoking a machine, deleting a worker or removing a worktree. Replaces the browser's own confirm box.
+    presentation: dialog
+    status: proposed
+    platforms: [web]
+    platformNote: The controller runs in the browser; desktop apps configure workers.
+    states: [ready, error]
+    comp:
+      web-wide: docs/design/comps/next/XConfirm.dc.html
+      web-narrow: docs/design/comps/next/XConfirmNarrow.dc.html
+    layout:
+      - {region: consequence, kind: text, label: What is lost}
+      - {region: cancel, kind: action, label: Cancel}
+      - {region: confirm, kind: primary-action, label: The action by name, to: workspace.nodes}
   workspace.conversations:
     title: Conversations
     area: workspace
@@ -104,6 +136,19 @@ screens:
           - {region: pair-phone, kind: action, label: Pair phone, to: access.pair}
       - {region: history, kind: list, label: Execution history}
       - {region: detail, kind: section, label: Timeline and operator decisions}
+  workspace.create-agent:
+    title: Create standing agent
+    area: workspace
+    purpose: Name a standing agent and choose its project and runner.
+    presentation: dialog
+    platforms: [web]
+    platformNote: The controller runs in the browser; desktop apps configure workers.
+    states: [ready, error]
+    files:
+      web: [web/agents.js]
+    layout:
+      - {region: fields, kind: form, label: 'Name, project, runner and instructions'}
+      - {region: create, kind: primary-action, label: Create agent, to: workspace.agents}
   workspace.environment:
     title: Project environment
     area: workspace
@@ -293,6 +338,11 @@ screens:
         label: Enrolled workers
         item: {region: node-row, kind: row, label: Worker, to: workspace.node-inventory}
       - {region: permissions, kind: section, label: Local worker permissions}
+      - region: revoke
+        kind: action
+        label: Revoke machine
+        to: workspace.confirm
+        status: proposed
       - {region: connect, kind: action, label: Connect worker, to: access.worker}
   workspace.projects:
     title: Projects
@@ -341,6 +391,24 @@ screens:
           - {label: Agents, to: workspace.agents}
           - {label: Attention, to: workspace.attention}
       - {region: runs, kind: list, label: Queued and active executions}
+  workspace.run:
+    title: Run
+    area: workspace
+    purpose: Follow one run on its own page, answer what it asks and continue it after it ends.
+    presentation: route
+    status: proposed
+    platforms: [web]
+    platformNote: The controller runs in the browser; desktop apps configure workers.
+    states: [queued, running, waiting, succeeded, failed, canceled]
+    comp:
+      web-wide: docs/design/comps/next/XRun.dc.html
+      web-narrow: docs/design/comps/next/XRunNarrow.dc.html
+    layout:
+      - {region: back, kind: action, label: Runs, to: workspace.conversations}
+      - {region: outcome, kind: header, label: 'Title, project, machine and outcome'}
+      - {region: decision, kind: section, label: What the run asks}
+      - {region: timeline, kind: list, label: Timeline}
+      - {region: details, kind: section, label: 'Changes, usage and worktree'}
   access.compose:
     title: New work
     area: access

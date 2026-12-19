@@ -2,4 +2,27 @@
 
 # Defects
 
-No open defects.
+## blocking
+
+### unread
+
+- [D-0001](../defects/D-0001.md) · Needs attention leaves out runs waiting for approval · web · [operator-approvals](../rulings/operator-approvals.md)
+- [D-0002](../defects/D-0002.md) · New work is missing on Nodes, Projects, Agents and Needs attention · web · [new-work](../rulings/new-work.md)
+
+## polish
+
+### unread
+
+- [D-0003](../defects/D-0003.md) · Work queue lists finished work · web · [execution-history](../rulings/execution-history.md)
+- [D-0006](../defects/D-0006.md) · Sign-in leads with Tailscale when it is off, and has three primary buttons · web · [controller-sign-in](../rulings/controller-sign-in.md)
+- [D-0007](../defects/D-0007.md) · Set capacity and destructive actions use browser prompt and confirm boxes · web · [worker-nodes](../rulings/worker-nodes.md)
+- [D-0008](../defects/D-0008.md) · The controller has no dark appearance · web · [tokens](../rulings/tokens.md)
+- [D-0009](../defects/D-0009.md) · Worker settings show about twenty fields with no groups · macos, windows · [worker-settings](../rulings/worker-settings.md)
+
+### unwired
+
+- [D-0005](../defects/D-0005.md) · Cancel and Done in dialogs look like close icons · web · [new-work](../rulings/new-work.md)
+
+### unseen
+
+- [D-0004](../defects/D-0004.md) · Phone navigation labels are 9 pixels and cut off · web · [controller-navigation](../rulings/controller-navigation.md)
