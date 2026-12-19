@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sign in</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./kit.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="kit" data-theme="{{theme}}" style="min-height:900px">
+<main style="min-height:inherit;display:grid;place-items:center;padding:24px 16px"><div class="col g24" style="width:100%;max-width:400px"><div class="col g4"><p class="m">reef · <span class="b" style="color:var(--ink)">Xenia</span></p><h1>Sign in</h1></div><div class="col g8"><a class="btn p" href="XInbox.dc.html">Sign in with Tailscale</a><p class="s m">Works on your own tailnet, with nothing to type. Shown only when the controller allows it.</p></div><div class="row s m"><span class="grow" style="border-top:1px solid var(--border)"></span>or<span class="grow" style="border-top:1px solid var(--border)"></span></div><div class="col"><div class="fld"><label for="f45">Controller token</label><input id="f45" class="in" type="password" autocomplete="off"></div><button type="button" class="btn " >Sign in with token</button></div><div class="col g8"><p class="s b">On a phone</p><div class="row wrap"><button type="button" class="btn " ><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM18 14h2M14 19v1"/></svg>Scan pairing code</button><button type="button" class="btn " >Paste link</button></div></div></div></main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+return { theme: this.props.theme ?? 'dark' };
+}
+}
+</script>
+</body>
+</html>

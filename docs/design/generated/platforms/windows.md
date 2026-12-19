@@ -4,11 +4,29 @@
 
 ## Rulings
 
+### [Confirm dialog](../../rulings/confirm-dialog.md)
+
+Status: proposed.
+
+n/a: the controller runs in the browser; the Windows app only configures a worker
+
+### [Controller destinations](../../rulings/controller-destinations.md)
+
+Status: proposed.
+
+n/a: the controller runs in the browser; the Windows app only configures a worker
+
 ### [Controller navigation](../../rulings/controller-navigation.md)
 
 n/a: the controller runs in the browser; the Windows app only configures a worker
 
 ### [Controller sign-in](../../rulings/controller-sign-in.md)
+
+n/a: the controller runs in the browser; the Windows app only configures a worker
+
+### [Decision block](../../rulings/decision-block.md)
+
+Status: proposed.
 
 n/a: the controller runs in the browser; the Windows app only configures a worker
 
@@ -19,6 +37,12 @@ Use WPF spacing resources adapted from the Airframe JSON contract; keep native c
 ### [Execution history](../../rulings/execution-history.md)
 
 n/a: the controller runs in the browser; the Windows app only configures a worker
+
+### [Family look](../../rulings/family-look.md)
+
+Status: proposed.
+
+Native worker apps keep their system's own controls, fonts and surfaces, and take only the accent colour and spacing from the family.
 
 ### [Learned skills](../../rulings/learned-skills.md)
 
@@ -58,6 +82,12 @@ Status: proposed.
 
 Same as macOS: Allow remote terminal checkbox in Settings, orange ring drawn onto the notification-area icon, and the flyout banner with End.
 
+### [Run page](../../rulings/run-page.md)
+
+Status: proposed.
+
+n/a: the controller runs in the browser; the Windows app only configures a worker
+
 ### [Standing agents](../../rulings/standing-agents.md)
 
 n/a: the controller runs in the browser; the Windows app only configures a worker
@@ -84,10 +114,16 @@ The same panel as a notification-area flyout opened by left click; right click g
 
 Use a scrolling WPF form with local permissions and Credential Manager-backed credentials.
 
+### [Worker settings groups](../../rulings/settings-groups.md)
+
+Status: proposed.
+
+Group the settings: This machine, Connection, What runs may do, Projects, Background worker. The older SSH setup sits under Connect another way.
+
 ## Primer
 
 No primer lines.
 
 ## Open defects
 
-No open defects.
+- [D-0009](../../defects/D-0009.md) · Worker settings show about twenty fields with no groups · macos, windows · [worker-settings](../../rulings/worker-settings.md)

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Xenia states</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./kit.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="kit" data-theme="{{theme}}" style="min-height:709px">
+<div class="pad" style="padding:24px"><h1 style="padding-bottom:16px">Xenia states</h1><div class="three" style="gap:24px"><section class="col g8"><h3>Inbox, empty</h3><div class="panel" style="min-height:164px;display:flex;flex-direction:column;justify-content:center"><div class="col g8" style="padding:24px;max-width:420px"><p class="b">Nothing needs you</p><p class="m">Run approvals, agent questions and skill proposals show up here.</p></div></div></section><section class="col g8"><h3>Runs, none yet</h3><div class="panel" style="min-height:164px;display:flex;flex-direction:column;justify-content:center"><div class="col g8" style="padding:24px;max-width:420px"><p class="b">No runs yet</p><p class="m">Start one and follow it here.</p><div class="row wrap" style="padding-top:4px"><button type="button" class="btn p" ><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New run</button></div></div></div></section><section class="col g8"><h3>Machines, none yet</h3><div class="panel" style="min-height:164px;display:flex;flex-direction:column;justify-content:center"><div class="col g8" style="padding:24px;max-width:420px"><p class="b">No machine is connected</p><p class="m">A machine does the work. Connect this one or another on your network.</p><div class="row wrap" style="padding-top:4px"><button type="button" class="btn p" >Connect machine</button></div></div></div></section><section class="col g8"><h3>Machines, offline</h3><div class="panel" style="min-height:164px;display:flex;flex-direction:column;justify-content:center"><ul class="list"><li><span class="dot i-attention"></span><div class="grow"><p class="b">windows-pc</p><p class="s m">Offline for 2 hours. 1 run waits for it.</p></div></li></ul></div></section><section class="col g8"><h3>Run, failed</h3><div class="panel" style="min-height:164px;display:flex;flex-direction:column;justify-content:center"><div class="pad"><div class="note" style="border-color:var(--status-danger-border);background:var(--status-danger-surface)"><span class="i-danger"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 16H3zM12 10v4M12 16.500v.01"/></svg></span><div><p class="b">cargo test failed twice</p><p>2 tests in pairing.rs. The worktree is kept on mini.</p></div></div></div></div></section><section class="col g8"><h3>Projects, environment missing</h3><div class="panel" style="min-height:164px;display:flex;flex-direction:column;justify-content:center"><div class="col g8" style="padding:24px;max-width:420px"><p class="b">monti has no environment yet</p><p class="m">Set its repository first. Then you can prepare it on a machine.</p><div class="row wrap" style="padding-top:4px"><button type="button" class="btn p" >Set up environment</button></div></div></div></section><section class="col g8"><h3>Terminal, not allowed</h3><div class="panel" style="min-height:164px;display:flex;flex-direction:column;justify-content:center"><div class="col g8" style="padding:24px;max-width:420px"><p class="b">This machine does not allow terminals</p><p class="m">Turn on Allow remote terminal in its Xenia Worker app. The controller cannot turn it on.</p></div></div></section><section class="col g8"><h3>Controller not reachable</h3><div class="panel" style="min-height:164px;display:flex;flex-direction:column;justify-content:center"><div class="col g8" style="padding:24px;max-width:420px"><p class="b">Lost the connection to Xenia</p><p class="m">Runs keep going on their machines. Trying again in 5 seconds.</p><div class="row wrap" style="padding-top:4px"><button type="button" class="btn " >Try now</button></div></div></div></section><section class="col g8"><h3>Sign in, wrong token</h3><div class="panel" style="min-height:164px;display:flex;flex-direction:column;justify-content:center"><div class="pad"><div class="fld"><label for="wt">Controller token</label><input id="wt" class="in" type="password" value="xxxxxxxx" style="border-color:var(--status-danger-ink)"><span class="s i-danger">That token was not accepted. Copy it again from the controller.</span></div></div></div></section></div></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":1440,"height":709}}'>
+class Component extends DCLogic {
+renderVals() {
+return { theme: this.props.theme ?? 'dark' };
+}
+}
+</script>
+</body>
+</html>

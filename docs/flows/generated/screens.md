@@ -55,6 +55,7 @@ Navigates to:
 - `workspace.agents`
 - `workspace.attention`
 - `workspace.conversations`
+- `workspace.create-agent`
 - `workspace.nodes`
 - `workspace.projects`
 - `workspace.queue`
@@ -64,6 +65,7 @@ Reached from:
 - `workspace.agents`
 - `workspace.attention`
 - `workspace.conversations`
+- `workspace.create-agent`
 - `workspace.node-inventory`
 - `workspace.node-queues`
 - `workspace.node-terminal`
@@ -73,6 +75,7 @@ Reached from:
 
 Used in flows:
 
+- [Create a standing agent](../flows/create-standing-agent.md)
 - [Review a learned skill](../flows/learned-skill.md)
 - [Add a Monti worker](../flows/monti-worker.md)
 - [Operate a standing agent](../flows/standing-agent.md)
@@ -149,6 +152,70 @@ Used in flows:
 - [Review a learned skill](../flows/learned-skill.md)
 - [Operate a standing agent](../flows/standing-agent.md)
 
+### Runs at a time (`workspace.capacity`)
+
+- Purpose: Set how many runs a machine takes, up to its own limit. Replaces the browser's prompt box.
+- Presentation: dialog
+- Status: proposed
+- Platforms: web
+
+![workspace.capacity on web-narrow](wireframes/workspace.capacity.web-narrow.svg)
+![workspace.capacity on web-wide](wireframes/workspace.capacity.web-wide.svg)
+
+Files: none.
+
+Screenshots: none.
+
+Comp:
+
+- web-narrow: [workspace.capacity comp on web-narrow](../../design/comps/next/XCapacityNarrow.dc.html)
+- web-wide: [workspace.capacity comp on web-wide](../../design/comps/next/XCapacity.dc.html)
+
+Fidelity: not judged
+
+Navigates to:
+
+- `workspace.nodes`
+
+Reached from: none.
+
+Used in flows:
+
+- [Change a machine safely](../flows/change-machine-safely.md)
+
+### Confirm a destructive action (`workspace.confirm`)
+
+- Purpose: Say what is lost before revoking a machine, deleting a worker or removing a worktree. Replaces the browser's own confirm box.
+- Presentation: dialog
+- Status: proposed
+- Platforms: web
+
+![workspace.confirm on web-narrow](wireframes/workspace.confirm.web-narrow.svg)
+![workspace.confirm on web-wide](wireframes/workspace.confirm.web-wide.svg)
+
+Files: none.
+
+Screenshots: none.
+
+Comp:
+
+- web-narrow: [workspace.confirm comp on web-narrow](../../design/comps/next/XConfirmNarrow.dc.html)
+- web-wide: [workspace.confirm comp on web-wide](../../design/comps/next/XConfirm.dc.html)
+
+Fidelity: not judged
+
+Navigates to:
+
+- `workspace.nodes`
+
+Reached from:
+
+- `workspace.nodes`
+
+Used in flows:
+
+- [Change a machine safely](../flows/change-machine-safely.md)
+
 ### Conversations (`workspace.conversations`)
 
 - Purpose: Browse executions, open history and send follow-ups.
@@ -190,11 +257,41 @@ Reached from:
 - `workspace.nodes`
 - `workspace.projects`
 - `workspace.queue`
+- `workspace.run`
 
 Used in flows:
 
+- [Follow a run on its own page](../flows/follow-a-run.md)
 - [Pair another browser](../flows/pair-phone.md)
 - [Run and supervise work](../flows/run-work.md)
+
+### Create standing agent (`workspace.create-agent`)
+
+- Purpose: Name a standing agent and choose its project and runner.
+- Presentation: dialog
+- Status: shipped
+- Platforms: web
+
+![workspace.create-agent on web-narrow](wireframes/workspace.create-agent.web-narrow.svg)
+![workspace.create-agent on web-wide](wireframes/workspace.create-agent.web-wide.svg)
+
+Files:
+
+- web: [web/agents.js](../../../web/agents.js)
+
+Screenshots: none.
+
+Navigates to:
+
+- `workspace.agents`
+
+Reached from:
+
+- `workspace.agents`
+
+Used in flows:
+
+- [Create a standing agent](../flows/create-standing-agent.md)
 
 ### Project environment (`workspace.environment`)
 
@@ -389,6 +486,7 @@ Navigates to:
 - `access.worker`
 - `workspace.agents`
 - `workspace.attention`
+- `workspace.confirm`
 - `workspace.conversations`
 - `workspace.node-inventory`
 - `workspace.nodes`
@@ -400,6 +498,8 @@ Reached from:
 - `access.worker`
 - `workspace.agents`
 - `workspace.attention`
+- `workspace.capacity`
+- `workspace.confirm`
 - `workspace.conversations`
 - `workspace.node-inventory`
 - `workspace.node-queues`
@@ -410,6 +510,7 @@ Reached from:
 
 Used in flows:
 
+- [Change a machine safely](../flows/change-machine-safely.md)
 - [Enroll and constrain a worker](../flows/enroll-worker.md)
 - [Manage a worker and its queues from either side](../flows/manage-worker-queues.md)
 - [Open a terminal on a worker](../flows/open-worker-terminal.md)
@@ -504,6 +605,37 @@ Used in flows:
 
 - [Add a Monti worker](../flows/monti-worker.md)
 - [Run and supervise work](../flows/run-work.md)
+
+### Run (`workspace.run`)
+
+- Purpose: Follow one run on its own page, answer what it asks and continue it after it ends.
+- Presentation: route
+- Status: proposed
+- Platforms: web
+
+![workspace.run on web-narrow](wireframes/workspace.run.web-narrow.svg)
+![workspace.run on web-wide](wireframes/workspace.run.web-wide.svg)
+
+Files: none.
+
+Screenshots: none.
+
+Comp:
+
+- web-narrow: [workspace.run comp on web-narrow](../../design/comps/next/XRunNarrow.dc.html)
+- web-wide: [workspace.run comp on web-wide](../../design/comps/next/XRun.dc.html)
+
+Fidelity: not judged
+
+Navigates to:
+
+- `workspace.conversations`
+
+Reached from: none.
+
+Used in flows:
+
+- [Follow a run on its own page](../flows/follow-a-run.md)
 
 ## access
 

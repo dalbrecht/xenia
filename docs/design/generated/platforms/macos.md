@@ -4,11 +4,29 @@
 
 ## Rulings
 
+### [Confirm dialog](../../rulings/confirm-dialog.md)
+
+Status: proposed.
+
+n/a: the controller runs in the browser; the macOS app only configures a worker
+
+### [Controller destinations](../../rulings/controller-destinations.md)
+
+Status: proposed.
+
+n/a: the controller runs in the browser; the macOS app only configures a worker
+
 ### [Controller navigation](../../rulings/controller-navigation.md)
 
 n/a: the controller runs in the browser; the macOS app only configures a worker
 
 ### [Controller sign-in](../../rulings/controller-sign-in.md)
+
+n/a: the controller runs in the browser; the macOS app only configures a worker
+
+### [Decision block](../../rulings/decision-block.md)
+
+Status: proposed.
 
 n/a: the controller runs in the browser; the macOS app only configures a worker
 
@@ -19,6 +37,12 @@ Use generated worker spacing and native semantic colors.
 ### [Execution history](../../rulings/execution-history.md)
 
 n/a: the controller runs in the browser; the macOS app only configures a worker
+
+### [Family look](../../rulings/family-look.md)
+
+Status: proposed.
+
+Native worker apps keep their system's own controls, fonts and surfaces, and take only the accent colour and spacing from the family.
 
 ### [Learned skills](../../rulings/learned-skills.md)
 
@@ -58,6 +82,12 @@ Status: proposed.
 
 Allow remote terminal is a toggle in Settings > Local permissions, off by default, saved into the background worker's policy on install. While a session is open the menu bar icon is redrawn with an orange ring (terminal-ring token; the menu bar drops SwiftUI overlays) and the panel shows a banner, Remote terminal open (or N open), with End, which ends every session on this Mac.
 
+### [Run page](../../rulings/run-page.md)
+
+Status: proposed.
+
+n/a: the controller runs in the browser; the macOS app only configures a worker
+
 ### [Standing agents](../../rulings/standing-agents.md)
 
 n/a: the controller runs in the browser; the macOS app only configures a worker
@@ -84,10 +114,16 @@ A menu bar extra with five icon states (idle, working with a run count, paused, 
 
 Use a scrolling native form with local permissions and Keychain-backed credentials.
 
+### [Worker settings groups](../../rulings/settings-groups.md)
+
+Status: proposed.
+
+Group the settings: This machine, Connection, What runs may do, Projects, Background worker. The older SSH setup sits under Connect another way.
+
 ## Primer
 
 No primer lines.
 
 ## Open defects
 
-No open defects.
+- [D-0009](../../defects/D-0009.md) · Worker settings show about twenty fields with no groups · macos, windows · [worker-settings](../../rulings/worker-settings.md)

@@ -4,6 +4,18 @@
 
 ## Rulings
 
+### [Confirm dialog](../../rulings/confirm-dialog.md)
+
+Status: proposed.
+
+A destructive action opens a designed dialog that says what is lost and names the action on its button. Focus starts on Cancel. Every dialog has a real Cancel beside its primary button. The browser's own confirm and prompt boxes are never used.
+
+### [Controller destinations](../../rulings/controller-destinations.md)
+
+Status: proposed.
+
+Five destinations: Inbox with a count, Runs, Machines, Projects, Agents. The queue is a tab in Runs. Inbox holds every run approval, question, proposed skill and outcome. New run is offered on every page. Pair a phone and Sign out sit at the foot of the sidebar.
+
 ### [Controller navigation](../../rulings/controller-navigation.md)
 
 Six destinations (Conversations, Work queue, Nodes, Projects, Agents, Attention): a sidebar on wide windows and a bar docked at the bottom at 700 pixels and narrower. The toolbar stays one row of icon buttons, each with an accessible name and a target of at least 44 pixels on phones and 40 on desktops.
@@ -12,6 +24,12 @@ Six destinations (Conversations, Work queue, Nodes, Projects, Agents, Attention)
 
 On the tailnet, a browser signs itself in from its Tailscale login with no typing; when Xenia refuses, the dialog says why and what to do and offers Sign in with Tailscale again. Otherwise connect with a controller token, a pairing link or a scanned QR code. The camera stops as soon as a scan ends or the dialog closes. Sign-out clears the stored token and every piece of workspace data on screen, and a response that arrives late cannot bring them back.
 
+### [Decision block](../../rulings/decision-block.md)
+
+Status: proposed.
+
+Anything waiting for a person is drawn as one decision block in the awaiting-you tone (orchid): what is asked, the exact command or plan, where it runs, then the answers with the safer one first. Nothing else uses that tone. A command is allowed or denied; a plan or review is approved or sent back. A machine asking to join is one too.
+
 ### [Design tokens](../../rulings/tokens.md)
 
 Use Airframe semantic colors; retain the existing light appearance.
@@ -19,6 +37,12 @@ Use Airframe semantic colors; retain the existing light appearance.
 ### [Execution history](../../rulings/execution-history.md)
 
 Conversations list executions and their turns in bounded pages, oldest turns on request. A follow-up goes only to the latest turn. Each job shows its outcome and its worktree state as separate badges.
+
+### [Family look](../../rulings/family-look.md)
+
+Status: proposed.
+
+Monti and Xenia share reef-ui's Abyss look: ink-blue surfaces, one blue accent, six status tones chosen by meaning, and a right-edge accent chevron as the only selection mark. Dark is the default and light is complete. This replaces the light-only indigo look.
 
 ### [Learned skills](../../rulings/learned-skills.md)
 
@@ -58,6 +82,12 @@ Status: proposed.
 
 The node page's Terminal tab shows a session bar (open, how long, ends after 30 min idle, Open terminal or End session, and other sessions on the machine with End), the dark terminal screen, an Access section that either says why the session is allowed or lists each missing step with what to do (allow it on the machine; sign in with Tailscale again) and holds the Terminal sign-in limit select (1 hour, 1 day, 7 days, 30 days, 90 days, No limit), and a Session log of who, when, how long and how each ended. Never a dead button: Open terminal is disabled only while a step is listed.
 
+### [Run page](../../rulings/run-page.md)
+
+Status: proposed.
+
+A run opens on its own page at its own address: outcome first, then any decision, then the timeline, with changes, usage and worktree beside it. The worktree never competes with the outcome. A follow-up is offered once the run ends.
+
 ### [Standing agents](../../rulings/standing-agents.md)
 
 Agents lists standing agents with their instructions, policy, durable tasks, memory, timers and source credentials; Attention lists operator outcomes to acknowledge. A task chosen while the list reloads stays chosen, and paging works across agents.
@@ -84,10 +114,23 @@ n/a: the controller runs in the browser; it shows whether a node's desktop app i
 
 The controller displays local policy in Nodes; it cannot increase worker permissions.
 
+### [Worker settings groups](../../rulings/settings-groups.md)
+
+Status: proposed.
+
+n/a: worker settings live in the desktop apps
+
 ## Primer
 
 No primer lines.
 
 ## Open defects
 
-No open defects.
+- [D-0001](../../defects/D-0001.md) · Needs attention leaves out runs waiting for approval · web · [operator-approvals](../../rulings/operator-approvals.md)
+- [D-0002](../../defects/D-0002.md) · New work is missing on Nodes, Projects, Agents and Needs attention · web · [new-work](../../rulings/new-work.md)
+- [D-0003](../../defects/D-0003.md) · Work queue lists finished work · web · [execution-history](../../rulings/execution-history.md)
+- [D-0004](../../defects/D-0004.md) · Phone navigation labels are 9 pixels and cut off · web · [controller-navigation](../../rulings/controller-navigation.md)
+- [D-0005](../../defects/D-0005.md) · Cancel and Done in dialogs look like close icons · web · [new-work](../../rulings/new-work.md)
+- [D-0006](../../defects/D-0006.md) · Sign-in leads with Tailscale when it is off, and has three primary buttons · web · [controller-sign-in](../../rulings/controller-sign-in.md)
+- [D-0007](../../defects/D-0007.md) · Set capacity and destructive actions use browser prompt and confirm boxes · web · [worker-nodes](../../rulings/worker-nodes.md)
+- [D-0008](../../defects/D-0008.md) · The controller has no dark appearance · web · [tokens](../../rulings/tokens.md)
