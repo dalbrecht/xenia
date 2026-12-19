@@ -5,7 +5,7 @@ The design pass across Monti and Xenia, drawn as one system. **Don approved the 
 - Canvas: https://claude.ai/artifact/PTWLZAVbaFjEq4Pf8fThKr
 - Findings: [evaluation](../../evaluation-2026-12-19.md)
 - Decisions: the `proposed` rulings whose text names this folder
-- Open a `.dc.html` file in a browser to see it; `kit.css` holds the shared look, from reef-ui's tokens. Set `data-theme` on the `.kit` element to `light` or `dark`.
+- Open a `.dc.html` file in a browser to see it; `kit.css` holds the shared look, from reef-ui's tokens. `scripts/comp-runtime.js` fills in each board's default theme. To see the other one, set `data-theme` on the `.kit` element to `light` or `dark`.
 
 Each board replaces its screen's `comp` in `docs/flows/screens.yaml` in the PR that builds that screen, and its ruling moves to `ruled` with a capture.
 
